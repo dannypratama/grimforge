@@ -15,9 +15,9 @@ Build **GrimForge** (`github.com/dannypratama/grimforge`): a **standalone, deter
    - Pure TypeScript core (`src/`) + language-agnostic verified AQW knowledge catalogs (`data/*.json`) + a single all-in-one Grimlite Ri Lua plugin (`plugins/grimforge.lua`).
    - Users load **one plugin** in Grimlite Ri and click **Sync Account**, **Auto-Enhance**, or **Smart Loadout** without touching a terminal.
    - CLI (`grimforge`) powers headless sync, auditing, `.gbot` patching/compilation, and multi-account synergy.
-2. **Stage 2 / Phase 4 — Branded Desktop Client (`dannypratama/grimforge-client`, GPL-3.0):**
-   - A dedicated downstream fork of [Grimlite Ri](https://github.com/Froztt13/Grimlite-Ri) (`GPL-3.0-or-later`, with full upstream attribution) that embeds GrimForge natively as built-in tabs—eliminating manual plugin loading and Node.js installation entirely.
-   - Enabled cleanly because `data/*.json` catalogs and pure `JSON in → JSON out` core contracts with golden test fixtures are designed to be port-ready from Day 1.
+2. **Stage 2 / Phase 4 — Branded Desktop Client (`dannypratama/grimforge-client`, GPL-3.0) — *Implemented & Hardened*:**
+   - A dedicated downstream fork of [Grimlite Ri](https://github.com/Froztt13/Grimlite-Ri) (`GPL-3.0-or-later`, with full upstream attribution and root `LICENSE`) that embeds `grimforge_core` and `grimforge_ui` natively as a 64px Left Rail + slide-over dock—eliminating manual plugin loading and Node.js installation entirely.
+   - Keeps upstream `ruffle/`, `host/`, `bot/`, and `frontend/` untouched for clean upstream merges.
 
 ## Core Pillars
 | Pillar | Responsibility |

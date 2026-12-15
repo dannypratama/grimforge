@@ -16,9 +16,9 @@ on:
         type: boolean
         default: true
       build_android:
-        description: "Build Android (ARMv8 / arm64-v8a)"
+        description: "Build Android (ARMv8 / arm64-v8a — upstream Grimlite Ri APK; GrimForge UI not yet integrated)"
         type: boolean
-        default: true
+        default: false
       publish_release:
         description: "Publish artifacts to GitHub Release"
         type: boolean
@@ -49,12 +49,15 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
+          components: clippy
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Run GrimForge & bot tests
-        run: cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot
+      - name: Run GrimForge lints & tests
+        run: |
+          cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings
+          cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot -p grimlite_egui
 
       - name: Build GrimForge (release)
         run: |
@@ -62,7 +65,7 @@ jobs:
             --no-default-features \
             --features software_video,external_video,lzma,jpegxr,fontconfig-dlopen
 
-      - name: Package Grimlite Ri.app
+      - name: Package GrimForge.app
         run: |
           chmod +x scripts/build-macos-app.sh
           ./scripts/build-macos-app.sh --release --no-build
@@ -70,7 +73,7 @@ jobs:
       - name: Build grimlite-headless (release)
         run: cargo build --release -p grimlite-headless
 
-      - name: Package Grimlite Ri Headless.app
+      - name: Package GrimForge Headless.app
         run: |
           chmod +x scripts/build-macos-headless-app.sh
           ./scripts/build-macos-headless-app.sh --release --no-build
@@ -81,8 +84,10 @@ jobs:
           if [ -z "$VERSION" ]; then
             VERSION="v$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
           fi
+          test -f LICENSE
           mkdir -p dist/macos_stage dist/macos_headless_stage
-          cp -R "target/release/bundle/Grimlite Ri.app" "dist/macos_stage/"
+          cp -R "target/release/bundle/GrimForge.app" "dist/macos_stage/"
+          cp "LICENSE" "dist/macos_stage/"
           if [ -d "bots" ]; then
             cp -R "bots" "dist/macos_stage/bots"
             find "dist/macos_stage/bots" -name '.DS_Store' -delete
@@ -90,7 +95,8 @@ jobs:
           ditto -c -k --sequesterRsrc \
             "dist/macos_stage" \
             "dist/grimforge-${VERSION}-macos-arm64.zip"
-          cp -R "target/release/bundle/Grimlite Ri Headless.app" "dist/macos_headless_stage/"
+          cp -R "target/release/bundle/GrimForge Headless.app" "dist/macos_headless_stage/"
+          cp "LICENSE" "dist/macos_headless_stage/"
           ditto -c -k --sequesterRsrc \
             "dist/macos_headless_stage" \
             "dist/grimforge-headless-${VERSION}-macos-arm64.zip"
@@ -299,7 +305,7 @@ jobs:
           fi
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk \
-            "dist/grimforge-${VERSION}-android-arm64-v8a.apk"
+            "dist/grimlite-ri-${VERSION}-android-arm64-v8a.apk"
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4

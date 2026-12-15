@@ -2970,8 +2970,9 @@ mod tests {
         );
         wait_idle(&bridge);
         assert!(matches!(bridge.status(), BridgeStatus::Error(_)));
+        assert_eq!(bridge.next_worker_id.load(Ordering::Acquire), 2);
 
-        // 2. Disable panic and enqueue second sync -> worker automatically respawns and succeeds!
+        // 2. Disable panic and enqueue second sync -> replacement worker starts automatically and succeeds.
         state.lock().panic_on_call = false;
         bridge.enqueue_sync(
             Arc::clone(&catalog),
@@ -2986,8 +2987,10 @@ mod tests {
             bridge.snapshot().expect("respawned worker synced").username,
             "phoenix"
         );
+        // Exactly 1 initial worker + 1 replacement worker (no duplicates).
+        assert_eq!(bridge.next_worker_id.load(Ordering::Acquire), 3);
 
-        // 3. Shutdown prevents any further respawn.
+        // 3. Shutdown prevents any further respawn (worker ID counter stays unchanged).
         bridge.shutdown();
         bridge.enqueue_sync(
             catalog,
@@ -3000,6 +3003,7 @@ mod tests {
             bridge.status(),
             BridgeStatus::Error(ref m) if m.contains("shut down")
         ));
+        assert_eq!(bridge.next_worker_id.load(Ordering::Acquire), 3);
     }
 
     #[test]

@@ -6,48 +6,45 @@ See [glossary.md](./glossary.md) for canonical domain vocabulary and [adr/](./ad
 
 ---
 
-## 1. System Overview & Data Flow
+## 1. Native Rust Desktop Architecture (`grimforge-client`, Implemented)
+
+GrimForge runs natively inside the Rust/Ruffle/`egui` desktop client (`dannypratama/grimforge-client`, GPL-3.0-or-later) while keeping upstream directories (`ruffle/`, `host/`, `bot/`, `frontend/`) completely untouched:
 
 ```mermaid
-flowchart TD
-    subgraph InGame["Grimlite Ri (Lua 5.4 — plugins/grimforge.lua)"]
-        L1["1. Dump Telemetry -> raw/*.json"]
-        L2["2. Trigger grimforge sync & reload loadouts.lua"]
-        L3["3. Apply Loadout / Auto-Race / Explicit Auto-Enhance"]
+flowchart LR
+    subgraph Desktop["app/src/gui.rs & egui_ui (Thin Seam)"]
+        NAV["Top Tab Bar & AQW Command Bar (show_nav_bar)"]
+        SHELL["grimforge_ui::GrimForgeShell (64px Left Rail + Slide-Over Dock)"]
+        TOOLS["Native Inline Tool Hosting (show_tool_windows, 0-frame lag)"]
+        DLG["Tokio AsyncFileDialog (.gbot pick/save) -> mpsc::Sender"]
     end
 
-    subgraph Adapters["I/O Adapters (Real Seams)"]
-        WS["WorkspaceStore (fs / in-memory)"]
-        CP["CharPageFetcher (HTTP / fixture fake)"]
+    subgraph Bridge["grimforge_ui::bridge (1 Dedicated Worker per Tab)"]
+        W["grimforge-worker (BridgeCommand + generation + RAII BusyGuard + wait_until)"]
+        TR["FlashTransport trait (BotTransport prod / MockTransport tests)"]
+        ST["grimforge_ui::storage::StorageRoot (atomic preferences.json, last_snapshot.json.gz, 12h CharPage cache, reports/)"]
     end
 
-    subgraph Core["Pure Core Modules (src/core/ — JSON in -> JSON out, Zero I/O)"]
-        TN["TelemetryNormalizer\nnormalizeTelemetry + diffSnapshots"]
-        EA["EnhancementAdvisor\nplanEnhancements"]
-        LS["LoadoutSolver\nsolveLoadouts + renderLuaManifest"]
-        AA["AccountAuditor\nauditAccount + renderAuditMarkdown"]
-        GC["GbotCompiler (Slice 2)\npatchGbot + compileMissionSpec + validateGbot"]
-        SP["SynergyPlanner (Slice 3)\nplanSynergy"]
+    subgraph Core["grimforge_core (Pure Rust — JSON in -> Data out, Zero I/O)"]
+        CAT["Embedded data/*.json (OnceLock)"]
+        PIPE["telemetry -> enhancements -> loadout -> auditor"]
+        GBOT["gbot (patch_gbot / compile_mission_spec / validate_gbot)"]
+        SYN["synergy (Multi-Tab -> MaidRemakeConfig)"]
     end
 
-    CAT["Language-Agnostic Catalogs\ndata/*.json (Zod-validated)"]
+    FLASH["Arc<grimlite_bot::Bot> -> Ruffle Flash Host"]
 
-    L1 --> WS
-    WS --> TN
-    CP -. optional .-> TN
-    CAT --> EA & LS & AA & GC & SP
-    TN --> EA --> LS --> AA
-    LS --> L2
-    AA --> WS
-    LS --> WS
-    GC --> WS
-    L2 --> L3
+    NAV --> SHELL --> TOOLS
+    SHELL <--> W
+    W <--> TR <--> FLASH
+    W <--> ST
+    W --> PIPE & GBOT & SYN
+    CAT --> PIPE & GBOT & SYN
+    SHELL -. GbotDialogRequest .-> DLG -. GbotDialogEvent .-> SHELL
 ```
 
-### Phase 4 Portability Guarantee (`dannypratama/grimforge-client`)
-- Everything inside `src/core/` is **In-process pure computation** (`JSON in → JSON out`, zero Node `fs`, `http`, or CLI imports).
-- Everything inside `data/` is **language-agnostic JSON** validated by strict schemas.
-- Every core module is verified against **golden JSON fixtures** under `tests/fixtures/`, ensuring exact behavioral parity when embedded or ported to a Phase 4 Rust crate (`crates/grimforge-core`).
+### Historical Stage 1 Reference (`dannypratama/grimforge`)
+Sections below also preserve the original Stage 1 TypeScript/Lua design contracts that guided the 1:1 port into `grimforge_core/` and `grimforge_ui/`.
 
 ---
 

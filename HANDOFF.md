@@ -11,7 +11,12 @@ Read this file first before proposing plans or writing code. It captures locked 
 - **Step 3 — Milestone 1 (Asset Cleanup, Migration & Walking Skeleton):** Done & verified.
 - **Step 3 — Milestone 2 (Port `grimforge_core` via TDD — 100% Fixture Parity):** Done & verified (`24/24` tests).
 - **Step 3 — Milestone 3 (Live Flash Bridge & Native `egui` UI):** Done & verified (`grimforge_ui` 8/8, `grimforge_core` 24/24, `grimlite_bot` 52/52, `clippy` 0 warnings, `target/debug/grimlite-ri.exe` compiled and startup smoke-tested cleanly).
-- **Step 3 — Milestone 4 (Full Rebrand, Packaging & Release):** Done & verified (`grimforge_core` 24/24, `grimforge_ui` 9/9, `grimlite_bot` 52/52, `grimlite_egui` 23/23, `prompt::tests` 3/3, `clippy` 0 warnings; release `dist/windows/release/GrimForge.exe` + `dist/grimforge-v0.5.2-windows-x64.zip` built & smoke-tested cleanly; remote `origin` connected to `https://github.com/dannypratama/grimforge-client.git`).
+- **Step 3 — Milestone 4 (Full Rebrand, Packaging & Release):** Done & verified.
+- **v0.6 Hardening — Waves 1–4:** Done & verified:
+  - **Wave 1 (Legal, Account Safety & Core Correctness):** Official GNU GPL-3.0 `LICENSE` at repo root + enforced in packaging; `is_member_only`/`proc_id`/`is_member` telemetry + catalog referential integrity + `embedded_catalog()` singleton; Pareto pruning, member filter, class readiness, `.gbot` banked-class preflight & upstream `sName`-only Server contract; `bridge.rs` fail-closed `live_room_id`, live Gold & combat (`intState == 2`) guards, and verified Auto-Bank/Equip.
+  - **Wave 2 (Concurrency, Zero-Clone 60 FPS & Dock UX):** Single dedicated `grimforge-worker` per tab + `FlashTransport` mockable trait + `generation` cancellation + RAII `BusyGuard` & `WorkerSlotGuard` + non-blocking `Drop` + `wait_until` polling; `Arc<AccountAnalysis>`/`Arc<NormalizedSnapshot>`, lazy Party snapshots, cached `SynergyPlan`/`pretty_json`/`NavLabels`, `OnceLock` display font; Tokio `AsyncFileDialog` for `.gbot` pick/save; fixed `open_accounts_panel`, top-bar click-outside hit-test, 0-frame-lag inline tool hosting (`show_nav_bar` + `show_tool_windows`), and `auto_match_map_race` guards.
+  - **Wave 3 (Local Persistence, Account Settings & Maid Feedback):** `grimforge_ui/src/storage.rs` (`StorageRoot`, `<sanitized>_<8hex>` account isolation, atomic `preferences.json`, gzipped `last_snapshot.json.gz`, 12h TTL CharPage cache, safe `<StorageRoot>/reports/` export); Account Settings UI (`en-US`/`id-ID`); accurate multi-tab `MaidPushReport`.
+  - **Wave 4 (CI Automation, Cross-Platform Packaging & Docs Sync):** Automated `push`/`pull_request` CI workflow (`.github/workflows/ci.yml`), macOS (`GrimForge.app`) & Linux (`grimforge-*.tar.gz`) branding + `LICENSE` bundling, Android APK relabeling guard, legacy `auditor.rs` copy cleanup, and docs sync.
 
 ---
 
@@ -21,11 +26,11 @@ Read this file first before proposing plans or writing code. It captures locked 
   - Neutral obsidian/charcoal chrome (`#333333`, `#262626`, `#1C1C1C`, `#151515`, `#0D0D0D`, `#000000`), zero blue-slate tint.
   - Metallic AQW gold frames & section headers (`#FFF2A6`, `#FCDB5D`, `#DBA730`, `#C8962E`, `#9F6915`, `#5D3218`).
   - Authentic AQW glossy crimson primary buttons (`#B81A14` -> `#8A0000` -> `#D41818` -> `#EF463E`, gold border `#C8962E`, black-outlined white text), obsidian-gold secondary buttons, gunmetal steel `OFF` buttons, square ruby-gold checkboxes, bronze-gold active tabs (`#634020` -> `#34200E`), and ruby-gold scrollbars (`#CE0000` thumb with gold rim).
-- **Layout & Navigation (Split Right Rail, Zero Modals, Zero `PRO`/`CORE` Badges):**
+- **Layout & Navigation (Split Left Rail, Zero Modals, Zero `PRO`/`CORE` Badges):**
   - **Row 1:** Compact multi-account tab bar (`28px`).
-  - **Row 2:** Single-row AQW command bar (`38px`) with Emblem + metallic gold wordmark, live character status + ping, `Start Bot`/`Botting`, `Auto Attack`, `Maid` checkbox, `Cell`/`Pad` quick-jump + refresh, `Bank`, and `Hide Panel`.
-  - **Main Split:** Unobstructed AQW Flash viewport on the left/center; collapsible `455px` docked panel on the right (expandable `Wider` on `Bot` & `Packets`) beside a `64px` right navigation rail.
-  - **8 Split 1-Click Rail Panels (No `PRO`/`CORE` labels/badges anywhere, separated only by a subtle thin gold divider):**
+  - **Row 2:** Single-row AQW command bar (`38px`) with Emblem + metallic gold wordmark, GrimForge quick actions (`Sync`, `Enhance`, `Loadout`), live character status + ping, `Start Bot`/`Botting`, `Auto Attack`, `Maid` checkbox, `Cell`/`Pad` quick-jump + refresh, and `Bank`.
+  - **Main Split:** `64px` left navigation rail (`LEFT_RAIL_WIDTH`) beside an auto-closing collapsible slide-over dock (`455px` default, `760px` wide on `Bot`/`Packets`/`Tools`/`Maid`/`Options`) with unobstructed AQW Flash viewport on the right.
+  - **8 Split 1-Click Left Rail Panels (No `PRO`/`CORE` labels/badges anywhere, separated only by a subtle thin gold divider):**
     1. `Audit` — Account Telemetry, Enhancement Level Audit, Tier 0 Book of Lore checks, Progression Gaps & Milestones (each with a direct `Build .gbot` action), plus the inline **Account-Tailored `.gbot` Generator** (`Steps` / `.gbot JSON` preview, `EnhLvl` warning, `Save .gbot`, and 1-click `Load into Bot`).
     2. `Loadout` — Target Goal & Role Preset (`Farm`, `Solo`, `Support`), AC-only safe Auto-Bank, Auto-Match Map Race, Inventory & Bank Boost Stack Solver (with `EnhLvl` safety guard), Enhancement Advisor (`Standard` / `Awe` / `Forge`), and 1-click `Auto-Enhance All 4 Slots`.
     3. `Party` — Universal `.gbot` Patcher & Multi-Account Synergy Maid coordinator.
@@ -93,5 +98,5 @@ Read this file first before proposing plans or writing code. It captures locked 
 - **Workspace:** `D:\Apps\Game\GrimForge` (`upstream` = `https://github.com/Froztt13/Grimlite-Ri.git`, shallow `ruffle/` submodule).
 - **Stage 1 Reference Engine:** `D:\Apps\Game\AQWorlds` (`src/core/`, `data/`, `tests/fixtures/`, `docs/`).
 - **Toolchain:** `rustc 1.99.1`, MSVC 2022 C++ Build Tools, LLVM 23.1.7 (`LIBCLANG_PATH=C:\Program Files\LLVM\bin`).
-- **Baseline:** `cargo test -p grimlite_bot` (52/52), `cargo test -p grimlite_egui` (23/23), `cargo test -p grimforge_core` (24/24), `cargo test -p grimforge_ui` (9/9), `prompt::tests` (3/3), `cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings` (0 warnings), and release `.\scripts\build-windows-exe.ps1 -Profile release -Target app -Zip` + startup smoke test all pass cleanly.
+- **Baseline:** `cargo test -p grimlite_bot` (52/52), `cargo test -p grimlite_egui` (24/24), `cargo test -p grimforge_core` (28/28), `cargo test -p grimforge_ui` (32/32), `prompt::tests` (3/3), `cargo fmt --check -p grimforge_core -p grimforge_ui`, and `cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings` (0 warnings) all pass cleanly.
 - **Privacy Rule:** Keep `accounts/`, `dist/`, and `references/` gitignored; automated tests use synthetic fixtures only.

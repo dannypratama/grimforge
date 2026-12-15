@@ -587,7 +587,7 @@ pub fn render_audit_markdown(report: &AuditReport) -> String {
             .collect::<Vec<_>>()
             .join("`, `");
         lines.push(format!(
-            "> **Pending Telemetry:** Missing `{joined}`. Click **Sync Account** in `plugins/grimforge.lua` to capture complete telemetry."
+            "> **Pending Telemetry:** Missing `{joined}`. Click **Sync** in the GrimForge command bar to capture complete telemetry."
         ));
     }
     lines.push(String::new());
@@ -839,7 +839,7 @@ pub fn render_audit_markdown(report: &AuditReport) -> String {
                 .to_string(),
         );
         lines.push(format!(
-            "> Strict safety policy blocks `Weapon`/`he`/`ba` items more than `{}` levels behind Lv `{}`. Enhance high-value pieces below to unlock them automatically in `loadouts.lua`.",
+            "> Strict safety policy blocks `Weapon`/`he`/`ba` items more than `{}` levels behind Lv `{}`. Enhance high-value pieces below to unlock them automatically in GrimForge Smart Loadouts.",
             report.loadouts.max_enh_level_delta, report.reference_level
         ));
         lines.push(String::new());

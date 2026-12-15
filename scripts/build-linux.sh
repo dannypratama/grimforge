@@ -120,6 +120,11 @@ if [[ "$BUILD_APP" -eq 1 ]]; then
     chmod +x "$APP_STAGE_DIR/grimlite-ri"
     stage_desktop_assets "$APP_STAGE_DIR" "grimlite-ri.desktop"
 
+    if [[ ! -f "$ROOT_DIR/LICENSE" ]]; then
+        echo "Error: Required GPL-3.0 LICENSE file not found at $ROOT_DIR/LICENSE" >&2
+        exit 1
+    fi
+    cp "$ROOT_DIR/LICENSE" "$APP_STAGE_DIR/LICENSE"
     if [[ -d "$ROOT_DIR/bots" ]]; then
         cp -R "$ROOT_DIR/bots" "$APP_STAGE_DIR/bots"
         find "$APP_STAGE_DIR/bots" -name '.DS_Store' -delete
@@ -138,18 +143,23 @@ if [[ "$BUILD_HEADLESS" -eq 1 ]]; then
     cp "$HEADLESS_BIN" "$HEADLESS_STAGE_DIR/grimlite-headless"
     chmod +x "$HEADLESS_STAGE_DIR/grimlite-headless"
     stage_desktop_assets "$HEADLESS_STAGE_DIR" "grimlite-headless.desktop"
+    if [[ ! -f "$ROOT_DIR/LICENSE" ]]; then
+        echo "Error: Required GPL-3.0 LICENSE file not found at $ROOT_DIR/LICENSE" >&2
+        exit 1
+    fi
+    cp "$ROOT_DIR/LICENSE" "$HEADLESS_STAGE_DIR/LICENSE"
     echo "==> Staged headless app: $HEADLESS_STAGE_DIR"
 fi
 
 if [[ "$DO_ARCHIVE" -eq 1 ]]; then
     mkdir -p "$DIST_DIR"
     if [[ "$BUILD_APP" -eq 1 ]]; then
-        APP_ARCHIVE="$DIST_DIR/grimlite-ri-${VERSION}-linux-${ARCH}.tar.gz"
+        APP_ARCHIVE="$DIST_DIR/grimforge-${VERSION}-linux-${ARCH}.tar.gz"
         tar -czf "$APP_ARCHIVE" -C "$APP_STAGE_DIR" .
         echo "==> Created archive: $APP_ARCHIVE"
     fi
     if [[ "$BUILD_HEADLESS" -eq 1 ]]; then
-        HEADLESS_ARCHIVE="$DIST_DIR/grimlite-headless-${VERSION}-linux-${ARCH}.tar.gz"
+        HEADLESS_ARCHIVE="$DIST_DIR/grimforge-headless-${VERSION}-linux-${ARCH}.tar.gz"
         tar -czf "$HEADLESS_ARCHIVE" -C "$HEADLESS_STAGE_DIR" .
         echo "==> Created archive: $HEADLESS_ARCHIVE"
     fi

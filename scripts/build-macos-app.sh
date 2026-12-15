@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
-APP_NAME="Grimlite Ri"
+APP_NAME="GrimForge"
 BIN_NAME="grimlite-ri"
 
 PROFILE="release"
@@ -61,6 +61,12 @@ ICNS_SRC="$ROOT_DIR/app/assets/GrimliteRi.icns"
 if [[ -f "$ICNS_SRC" ]]; then
     cp "$ICNS_SRC" "$RESOURCES_DIR/GrimliteRi.icns"
 fi
+
+if [[ ! -f "$ROOT_DIR/LICENSE" ]]; then
+    echo "Error: Required GPL-3.0 LICENSE file not found at $ROOT_DIR/LICENSE" >&2
+    exit 1
+fi
+cp "$ROOT_DIR/LICENSE" "$RESOURCES_DIR/LICENSE"
 
 # Copy example .gbot scripts into Contents/Resources/bots
 if [[ -d "$ROOT_DIR/bots" ]]; then
