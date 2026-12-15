@@ -167,6 +167,37 @@ pub fn equip_loadout(
     }
 }
 
+/// Syncs live account data first and then immediately equips the best gear for the active preset.
+pub fn sync_and_equip(
+    ctx: &Context,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    state: &PanelState,
+) {
+    if bridge.is_busy() {
+        return;
+    }
+    if let Some(cat) = catalog {
+        bridge.spawn_sync_and_equip(
+            Arc::clone(bot),
+            Arc::clone(cat),
+            state.preferences.clone(),
+            state.selected_preset,
+            state.selected_role,
+            ctx.clone(),
+        );
+    }
+}
+
+/// Attempts to open the in-game Book of Lore window via live Flash UI methods, or guides the user.
+pub fn open_book_of_lore(ctx: &Context, bot: &Arc<Bot>, bridge: &FlashBridge) {
+    if bridge.is_busy() {
+        return;
+    }
+    bridge.spawn_open_book_of_lore(Arc::clone(bot), ctx.clone());
+}
+
 /// Reads the monsters in the current room and equips the matching race boost gear.
 pub fn match_race(
     ctx: &Context,

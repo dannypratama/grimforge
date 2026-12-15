@@ -308,6 +308,12 @@ pub struct AccountPreferences {
     pub loadout_policy: LoadoutPolicy,
     #[serde(default)]
     pub quickstart_dismissed: bool,
+    /// Years-Played Book of Lore milestones explicitly marked as claimed by the player.
+    #[serde(default)]
+    pub claimed_milestones: Vec<u16>,
+    /// Optional explicit override for Undead Legion membership detection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legion_member_override: Option<bool>,
 }
 
 impl AccountPreferences {
@@ -323,6 +329,8 @@ impl AccountPreferences {
             unlocked_forge: Vec::new(),
             loadout_policy: LoadoutPolicy::default(),
             quickstart_dismissed: false,
+            claimed_milestones: Vec::new(),
+            legion_member_override: None,
         }
     }
 }

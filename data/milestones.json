@@ -10,7 +10,7 @@
       "years": 6,
       "badgeName": "6 Years Played",
       "rewards": ["LightMage", "Dark Sun Mage"],
-      "checkAnyItem": ["Light Mage", "LightMage", "Dark Sun Mage"],
+      "checkAnyItem": ["Light Mage", "LightMage", "Dark Sun Mage", "Light Mage Armor", "Dark Sun Mage Armor"],
       "highlight": "+25% XP / Gold / Rep / Class Points gear",
       "priority": "medium"
     },
@@ -18,7 +18,7 @@
       "years": 7,
       "badgeName": "7 Years Played",
       "rewards": ["Bright Star Cape", "Dark Star Cape"],
-      "checkAnyItem": ["Bright Star Cape", "Dark Star Cape"],
+      "checkAnyItem": ["Bright Star Cape", "Dark Star Cape", "Light Mage", "LightMage", "Dark Sun Mage"],
       "highlight": "+25% XP / Gold / Rep / Class Points capes",
       "priority": "medium"
     },
@@ -26,7 +26,7 @@
       "years": 8,
       "badgeName": "8 Years Played",
       "rewards": ["NostalgiaQuest Access (/join nostalgiaquest)"],
-      "checkAnyItem": ["Dual Blinding Light of Destiny", "Dual Necrotic Sword of Doom", "Dual Exalted Apotheosis"],
+      "checkAnyItem": ["Golden 8th Birthday Candle", "Dual Blinding Light of Destiny", "Dual Necrotic Sword of Doom", "Dual Exalted Apotheosis", "Dual Unarmed", "Dual Burning Blade", "Dual Blades of the Fallen"],
       "highlight": "Dual Wield weapon conversion for multiple Forge copies",
       "priority": "high",
       "map": "nostalgiaquest"
@@ -43,7 +43,7 @@
       "years": 10,
       "badgeName": "10 Years Played",
       "rewards": ["HighSeas Commander"],
-      "checkAnyItem": ["HighSeas Commander"],
+      "checkAnyItem": ["HighSeas Commander", "Enchanted Naval Commander", "Enchanted Cutlass", "Enchanted Tricorn", "Enchanted Tricorn and Locks"],
       "highlight": "Free veteran class at /join highseas",
       "priority": "medium",
       "map": "highseas"
@@ -51,17 +51,17 @@
     {
       "years": 11,
       "badgeName": "11 Years Played",
-      "rewards": ["1,000 Free ACs", "Blades of Honor"],
-      "checkAnyItem": ["Blades of Honor"],
-      "highlight": "1,000 Free ACs + Blades of Honor (+25% dmgAll zero-grind weapon)",
+      "rewards": ["1,000 Free ACs", "Blade of Honor"],
+      "checkAnyItem": ["Blade of Honor", "Blades of Honor", "Blade of Adulation", "Bladed Cape of Honor", "Honor Guard"],
+      "highlight": "1,000 Free ACs + Blade of Honor (+25% dmgAll zero-grind weapon)",
       "priority": "critical"
     },
     {
       "years": 15,
       "badgeName": "15 Years Played",
       "rewards": ["Milestone IoDA (+1 Bonus IoDA on first 6 redemptions)"],
-      "checkAnyItem": ["Epic Item of Digital Awesomeness", "Bonus Item of Digital Awesomeness"],
-      "highlight": "Free Milestone IoDA + Bonus IoDA — check IoDA anti-regret guide first!",
+      "checkAnyItem": ["Epic Item of Digital Awesomeness", "Bonus Item of Digital Awesomeness", "Golden Item of Digital Awesomeness", "Platinum Item of Digital Awesomeness", "Malignant DoomKnight", "Malignant Doomknight", "Gift Twilly"],
+      "highlight": "Free Milestone IoDA + Bonus IoDA - check IoDA anti-regret guide first!",
       "priority": "critical"
     }
   ],

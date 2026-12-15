@@ -36,8 +36,8 @@ pub enum CoreError {
 }
 
 pub use ai_bridge::{
-    AiStrategyPlan, ImportedAiPlan, export_ai_context_prompt, extract_json_block,
-    parse_and_compile_ai_plan,
+    AiStrategyPlan, ImportedAiPlan, export_ai_context_prompt, export_ai_context_prompt_with_goal,
+    extract_json_block, parse_and_compile_ai_plan,
 };
 pub use auditor::{
     AccountCounts, ApplicableSecret, AuditInput, AuditReport, DynamicTip, IodaAdvice,

@@ -275,3 +275,80 @@ fn dynamic_tips_cite_real_account_numbers_items_and_structured_tip_actions() {
         grimforge_core::TipAction::OpenMissionBuilder { ref mission_id, .. } if mission_id == "rep-blacksmithing"
     ));
 }
+
+#[test]
+fn detects_legion_membership_and_book_of_lore_claimed_items_and_manual_overrides() {
+    let catalog = load_embedded_catalog().unwrap();
+    let json = r#"{
+        "username": "neosterix",
+        "capturedAt": "2026-12-16T00:00:00Z",
+        "player": { "level": 95, "gold": 5000000, "acs": 2500, "dCreated": "2014-01-01T00:00:00Z" },
+        "charPageBadges": ["11 Years Played"],
+        "factions": [],
+        "inventory": [
+            { "ItemID": 1, "sName": "Infinite Legion Dark Caster", "sES": "ar", "sType": "Class", "bEquip": 1, "bCoins": 1, "iQty": 302500, "EnhLvl": 95, "EnhPatternID": 9 },
+            { "ItemID": 2, "sName": "Blade of Honor", "sES": "Weapon", "sType": "Sword", "sMeta": "dmgAll:1.25", "bEquip": 1, "bCoins": 1, "EnhLvl": 95, "EnhPatternID": 9 },
+            { "ItemID": 3, "sName": "Golden 8th Birthday Candle", "sES": "pe", "sType": "Item", "bEquip": 0, "bCoins": 1, "EnhLvl": 1 }
+        ],
+        "bank": [],
+        "house": []
+    }"#;
+
+    let raw: RawTelemetryBundle = serde_json::from_str(json).unwrap();
+    let snap = normalize_telemetry(&raw, &NormalizeOptions::default());
+    let mut prefs = AccountPreferences::for_username("neosterix");
+    // Manually mark 9 Years Played as claimed even without Shadowfall Fortress in dump.
+    prefs.claimed_milestones.push(9);
+
+    let enh = plan_enhancements(&PlanEnhancementsInput {
+        snapshot: &snap,
+        preferences: &prefs,
+        catalog: &catalog,
+        target_item_names: &[],
+    });
+    let loadouts = solve_loadouts(&SolveLoadoutsInput {
+        snapshot: &snap,
+        preferences: &prefs,
+        catalog: &catalog,
+        enhancement_plan: &enh,
+    });
+    let report = audit_account(&AuditInput {
+        snapshot: &snap,
+        previous_snapshot: None,
+        preferences: &prefs,
+        catalog: &catalog,
+        loadouts: &loadouts,
+        enhancements: &enh,
+    });
+
+    // Legion membership detected via Infinite Legion Dark Caster -> suppresses BOTH Legion tips & secrets.
+    assert!(report.is_legion_member);
+    assert_eq!(
+        report.legion_evidence.as_deref(),
+        Some("Infinite Legion Dark Caster")
+    );
+    assert!(
+        !report
+            .dynamic_tips
+            .iter()
+            .any(|t| t.id == "dynamic-acs-legion"),
+        "dynamic-acs-legion must not appear when account is already a Legion member"
+    );
+    assert!(
+        !report
+            .applicable_secrets
+            .iter()
+            .any(|s| s.id == "legion-120ac-trick"),
+        "legion-120ac-trick secret must not appear when account is already a Legion member"
+    );
+
+    // 11y ("Blade of Honor" singular), 8y ("Golden 8th Birthday Candle"), and 9y (manual override) are all claimed!
+    let unclaimed_years: Vec<u16> = report
+        .unclaimed_milestones
+        .iter()
+        .map(|m| m.years)
+        .collect();
+    assert!(!unclaimed_years.contains(&11));
+    assert!(!unclaimed_years.contains(&8));
+    assert!(!unclaimed_years.contains(&9));
+}

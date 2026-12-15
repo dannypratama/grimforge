@@ -17,7 +17,7 @@ use grimforge_core::{
     AccountPreferences, AuditInput, AuditReport, EnhanceableSlot, EnhancementPlan, EnhancementStep,
     EnhancementTier, GameCatalog, GearReadiness, GearSlot, LoadoutBundle, LoadoutPreset,
     NormalizeOptions, NormalizedSnapshot, PlanEnhancementsInput, PresetKey,
-    ProtectionPolicySummary, RawTelemetryBundle, SolveLoadoutsInput, audit_account,
+    ProtectionPolicySummary, RawTelemetryBundle, RoleKey, SolveLoadoutsInput, audit_account,
     embedded_catalog, normalize_telemetry, plan_enhancements, solve_loadouts,
 };
 use grimlite_bot::Bot;
@@ -178,6 +178,18 @@ enum BridgeCommand {
         preset: LoadoutPreset,
         policy: ProtectionPolicySummary,
         allow_auto_bank: bool,
+        ctx: Option<Context>,
+    },
+    SyncAndEquip {
+        generation: u64,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        preset_key: PresetKey,
+        role_key: Option<RoleKey>,
+        ctx: Option<Context>,
+    },
+    OpenBookOfLore {
+        generation: u64,
         ctx: Option<Context>,
     },
     MatchMapRace {
@@ -723,6 +735,45 @@ impl FlashBridge {
         );
     }
 
+    /// Runs a live account sync first and then equips the active preset from the fresh analysis.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_sync_and_equip(
+        &self,
+        bot: Arc<Bot>,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        preset_key: PresetKey,
+        role_key: Option<RoleKey>,
+        ctx: Context,
+    ) {
+        self.ensure_transport_from_bot(&bot);
+        self.enqueue(
+            "Syncing newly claimed items & equipping optimal gear...".to_string(),
+            Some(ctx.clone()),
+            move |generation| BridgeCommand::SyncAndEquip {
+                generation,
+                catalog,
+                preferences,
+                preset_key,
+                role_key,
+                ctx: Some(ctx),
+            },
+        );
+    }
+
+    /// Probes live AQW Flash UI methods to open Book of Lore, falling back to a clear guide message.
+    pub fn spawn_open_book_of_lore(&self, bot: Arc<Bot>, ctx: Context) {
+        self.ensure_transport_from_bot(&bot);
+        self.enqueue(
+            "Opening Book of Lore...".to_string(),
+            Some(ctx.clone()),
+            move |generation| BridgeCommand::OpenBookOfLore {
+                generation,
+                ctx: Some(ctx),
+            },
+        );
+    }
+
     /// Queues monster-race detection and matching loadout equip on the dedicated worker thread.
     pub fn spawn_match_map_race(
         &self,
@@ -1024,6 +1075,81 @@ fn run_worker_loop(
                         }
                         guard.commit(BridgeStatus::Ready(msg));
                     }
+                    Err(err) => guard.commit(BridgeStatus::Error(err)),
+                }
+            }
+            BridgeCommand::SyncAndEquip {
+                generation,
+                catalog,
+                mut preferences,
+                preset_key,
+                role_key,
+                ctx,
+            } => {
+                if shared.is_stale(generation) {
+                    continue;
+                }
+                let mut guard = BusyGuard::new(&shared, generation, ctx);
+                let sync_res = run_sync_worker(
+                    transport.as_ref(),
+                    http_client.as_ref(),
+                    &catalog,
+                    &mut preferences,
+                    true,
+                    false,
+                    &shared,
+                    generation,
+                );
+                if let Err(err) = sync_res {
+                    guard.commit(BridgeStatus::Error(err));
+                    continue;
+                }
+                if shared.is_stale(generation) {
+                    continue;
+                }
+                let fresh = shared.inner.lock().analysis.clone();
+                let Some(analysis) = fresh else {
+                    guard.commit(BridgeStatus::Error(
+                        "Synced account, but no analysis was produced.".to_string(),
+                    ));
+                    continue;
+                };
+                let target_preset = role_key
+                    .and_then(|role| analysis.loadouts.role_presets.get(&role))
+                    .or_else(|| analysis.loadouts.presets.get(&preset_key))
+                    .cloned();
+                let Some(preset) = target_preset else {
+                    guard.commit(BridgeStatus::Ready(
+                        "Synced account. No matching boost loadout preset found.".to_string(),
+                    ));
+                    continue;
+                };
+                let equip_res = run_apply_loadout_worker(
+                    transport.as_ref(),
+                    &preset,
+                    &analysis.loadouts.protection_policy,
+                    preferences.loadout_policy.allow_auto_bank,
+                    &shared,
+                    generation,
+                );
+                match equip_res {
+                    Ok(msg) => {
+                        if !shared.is_stale(generation) {
+                            shared.inner.lock().last_applied_preset = Some(preset.key.clone());
+                        }
+                        guard.commit(BridgeStatus::Ready(format!("Synced & {msg}")));
+                    }
+                    Err(err) => guard.commit(BridgeStatus::Error(err)),
+                }
+            }
+            BridgeCommand::OpenBookOfLore { generation, ctx } => {
+                if shared.is_stale(generation) {
+                    continue;
+                }
+                let mut guard = BusyGuard::new(&shared, generation, ctx);
+                let res = run_open_book_of_lore_worker(transport.as_ref());
+                match res {
+                    Ok(msg) => guard.commit(BridgeStatus::Ready(msg)),
                     Err(err) => guard.commit(BridgeStatus::Error(err)),
                 }
             }
@@ -1425,6 +1551,42 @@ fn fetch_charpage_badges_http(
     Vec::new()
 }
 
+const BOOK_OF_LORE_CANDIDATES: &[&str] = &[
+    "showBook",
+    "world.showBook",
+    "openBook",
+    "world.openBook",
+    "toggleBook",
+    "world.toggleBook",
+    "ui.mcInterface.showBook",
+    "ui.mcInterface.openBook",
+];
+
+fn run_open_book_of_lore_worker(transport: &dyn FlashTransport) -> Result<String, String> {
+    if !transport.is_logged_in() {
+        return Err("Sign in to the game first to open Book of Lore.".to_string());
+    }
+    for &path in BOOK_OF_LORE_CANDIDATES {
+        let is_null = transport
+            .call_str("isNull", &[FlashArg::from(path)])
+            .unwrap_or_else(|_| "true".to_string());
+        if is_null.trim().eq_ignore_ascii_case("false")
+            && transport
+                .call_str("callGameFunction0", &[FlashArg::from(path)])
+                .is_ok()
+        {
+            return Ok(
+                "Opened Book of Lore. Go to Achievement Badges to claim your milestone rewards."
+                    .to_string(),
+            );
+        }
+    }
+    Ok(
+        "Click the Book icon on AQW's bottom-right menu bar -> Achievement Badges to claim milestones."
+            .to_string(),
+    )
+}
+
 /// Ensures `world.bankinfo.items` is loaded for the current session without unnecessarily
 /// popping open or leaving behind the Bank UI window:
 /// 1. Already populated (`"[...]"` non-empty) or already loaded this session (`"[]"` for 0-item
@@ -1474,7 +1636,8 @@ fn ensure_bank_synced(
             if shared.is_stale(generation) {
                 return bank_raw;
             }
-            if is_json_array(&bank_raw) {
+            if is_non_empty_json_array(&bank_raw) || (!was_array_before && is_json_array(&bank_raw))
+            {
                 shared.inner.lock().bank_loaded_this_session = true;
                 return bank_raw;
             }
@@ -1487,7 +1650,7 @@ fn ensure_bank_synced(
 
     // Step 2: Fallback toggle via `openBank` (`world.toggleBank()`).
     let was_array_before = is_json_array(&bank_raw);
-    if !silent_succeeded || !is_json_array(&bank_raw) {
+    if !silent_succeeded || !is_non_empty_json_array(&bank_raw) {
         let opened_by_grimforge = transport.call_str("openBank", &[]).is_ok();
         if opened_by_grimforge {
             wait_until(
@@ -3798,7 +3961,8 @@ mod tests {
         );
         let catalog = Arc::new(load_embedded_catalog().unwrap());
 
-        // 1st Sync: sends silent `loadBank`, trusts `"[]"`, does NOT fall back to `openBank`.
+        // 1st Sync: sends silent `loadBank`; because `"[]"` was already present before Step 1,
+        // falls back once to `openBank` (+ auto-close) and then marks the session loaded.
         bridge.enqueue_sync(
             Arc::clone(&catalog),
             AccountPreferences::for_username("emptybank"),
@@ -3825,10 +3989,10 @@ mod tests {
                 .iter()
                 .filter(|m| m.as_str() == "openBank")
                 .count(),
-            0
+            2
         );
 
-        // 2nd Sync: `bank_loaded_this_session` is true -> skips `loadBank` completely.
+        // 2nd Sync: `bank_loaded_this_session` is true -> skips `loadBank` & `openBank` completely.
         bridge.enqueue_sync(
             Arc::clone(&catalog),
             AccountPreferences::for_username("emptybank"),
@@ -3838,6 +4002,15 @@ mod tests {
         );
         wait_idle(&bridge);
         assert_eq!(state.lock().sent_packets.len(), 1);
+        assert_eq!(
+            state
+                .lock()
+                .called_methods
+                .iter()
+                .filter(|m| m.as_str() == "openBank")
+                .count(),
+            2
+        );
 
         // Logout / account switch resets `bank_loaded_this_session`.
         bridge.cancel_and_reset_session();

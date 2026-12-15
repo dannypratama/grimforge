@@ -9,7 +9,7 @@ use crate::panels::{AuditTab, PanelState};
 use crate::rail::RailPanel;
 use crate::theme::{
     AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_metric_tile, aqw_primary_button,
-    aqw_secondary_button, help_tooltip, kv_row, section_header,
+    aqw_secondary_button, aqw_text_input, help_tooltip, kv_row, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
 use egui::{
@@ -20,8 +20,8 @@ use grimforge_core::catalog::ClassTier;
 use grimforge_core::{
     AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, EnhanceableSlot, EquipmentSlot,
     GameCatalog, ItemLocation, MissionReadiness, PresetKey, Priority, SnapshotDiff, TipAction,
-    YearsSource, compile_mission_spec, evaluate_mission_readiness, export_ai_context_prompt,
-    parse_and_compile_ai_plan,
+    YearsSource, compile_mission_spec, evaluate_mission_readiness,
+    export_ai_context_prompt_with_goal, parse_and_compile_ai_plan,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -568,6 +568,44 @@ fn show_overview_tab(
             ),
             AqwPalette::TEXT_PRIMARY,
         );
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
+            ui.label(
+                RichText::new(format!("{}:", s.lbl_legion_status))
+                    .size(11.5)
+                    .color(AqwPalette::TEXT_MUTED),
+            );
+            let (status_txt, status_col) = if report.is_legion_member {
+                let txt = match &report.legion_evidence {
+                    Some(ev) => format!("{} ({ev})", s.val_legion_joined),
+                    None => s.val_legion_joined.to_string(),
+                };
+                (txt, AqwPalette::ONLINE_GREEN)
+            } else {
+                (s.val_legion_not_joined.to_string(), AqwPalette::TEXT_MUTED)
+            };
+            ui.label(
+                RichText::new(status_txt)
+                    .size(11.5)
+                    .strong()
+                    .color(status_col),
+            );
+            if !report.is_legion_member {
+                if aqw_secondary_button(ui, s.btn_mark_legion, false, vec2(104.0, 20.0)).clicked() {
+                    state.preferences.legion_member_override = Some(true);
+                    if let Some(cat) = catalog {
+                        bridge.recompute_with_preferences(cat, &state.preferences);
+                    }
+                }
+            } else if state.preferences.legion_member_override.is_some()
+                && aqw_secondary_button(ui, s.btn_reset_legion, false, vec2(62.0, 20.0)).clicked()
+            {
+                state.preferences.legion_member_override = None;
+                if let Some(cat) = catalog {
+                    bridge.recompute_with_preferences(cat, &state.preferences);
+                }
+            }
+        });
     });
 
     section_header(ui, s.sec_enh_audit);
@@ -654,7 +692,7 @@ fn show_book_of_lore_tab(
     catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
     data: &AccountAnalysis,
-    state: &PanelState,
+    state: &mut PanelState,
     s: &Strings,
 ) {
     let report = &data.audit;
@@ -710,10 +748,12 @@ fn show_book_of_lore_tab(
             .years_played
             .iter()
             .map(|m| {
-                let claimed = m
+                let manually_claimed = state.preferences.claimed_milestones.contains(&m.years);
+                let auto_claimed = m
                     .check_any_item
                     .iter()
                     .any(|item| owned_lower.contains(&item.to_ascii_lowercase()));
+                let claimed = manually_claimed || auto_claimed;
                 let state_rank = if claimed {
                     1
                 } else if report
@@ -724,15 +764,15 @@ fn show_book_of_lore_tab(
                 } else {
                     2
                 };
-                (m, state_rank)
+                (m, state_rank, manually_claimed)
             })
             .collect();
-        entries.sort_by_key(|(m, rank)| (*rank, std::cmp::Reverse(m.years)));
+        entries.sort_by_key(|(m, rank, _)| (*rank, std::cmp::Reverse(m.years)));
 
         ui.add_space(4.0);
         aqw_card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
-            for (m, state_rank) in entries {
+            for (m, state_rank, manually_claimed) in entries {
                 let (badge_txt, badge_col) = match state_rank {
                     0 => (s.bol_unclaimed, priority_style(m.priority, s).1),
                     1 => (s.bol_claimed, AqwPalette::ONLINE_GREEN),
@@ -826,10 +866,7 @@ fn show_book_of_lore_tab(
                             )
                             .clicked()
                             {
-                                bot.spawn_flash_action(
-                                    "callGameFunction0",
-                                    vec![FlashArg::from("showBookOfLore")],
-                                );
+                                actions::open_book_of_lore(ctx, bot, bridge);
                             }
 
                             ui.add_enabled_ui(!busy, |ui| {
@@ -841,11 +878,30 @@ fn show_book_of_lore_tab(
                                 )
                                 .clicked()
                                 {
-                                    actions::sync(ctx, bot, catalog, bridge, state);
-                                    actions::equip_loadout(ctx, bot, bridge, state, data);
+                                    actions::sync_and_equip(ctx, bot, catalog, bridge, state);
                                 }
                             });
+
+                            if aqw_secondary_button(ui, s.btn_mark_claimed, false, vec2(96.0, 22.0))
+                                .clicked()
+                            {
+                                if !state.preferences.claimed_milestones.contains(&m.years) {
+                                    state.preferences.claimed_milestones.push(m.years);
+                                }
+                                bridge.recompute_with_preferences(cat, &state.preferences);
+                            }
                         });
+                    } else if state_rank == 1 && manually_claimed {
+                        ui.add_space(2.0);
+                        if aqw_secondary_button(ui, s.btn_unmark_claimed, false, vec2(74.0, 20.0))
+                            .clicked()
+                        {
+                            state
+                                .preferences
+                                .claimed_milestones
+                                .retain(|&y| y != m.years);
+                            bridge.recompute_with_preferences(cat, &state.preferences);
+                        }
                     }
                 });
             }
@@ -991,48 +1047,58 @@ fn show_gaps_tab(
                         .color(AqwPalette::TEXT_SECONDARY),
                 );
                 ui.add_space(2.0);
-                ui.add_enabled_ui(!busy, |ui| {
-                    let btn_w = (tip.action.label().len() as f32 * 7.2 + 24.0).clamp(112.0, 220.0);
-                    if aqw_secondary_button(ui, tip.action.label(), false, vec2(btn_w, 22.0))
-                        .clicked()
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+                    ui.add_enabled_ui(!busy, |ui| {
+                        let btn_w =
+                            (tip.action.label().len() as f32 * 7.2 + 24.0).clamp(112.0, 220.0);
+                        if aqw_secondary_button(ui, tip.action.label(), false, vec2(btn_w, 22.0))
+                            .clicked()
+                        {
+                            match &tip.action {
+                                TipAction::OpenShop { shop_id, .. } => {
+                                    bot.spawn_flash_action(
+                                        "loadShop",
+                                        vec![FlashArg::from(*shop_id as i32)],
+                                    );
+                                }
+                                TipAction::JoinMap { map, .. } => {
+                                    bot.spawn_flash_action(
+                                        "joinMap",
+                                        vec![
+                                            FlashArg::from(map.as_str()),
+                                            FlashArg::from("Enter"),
+                                            FlashArg::from("Spawn"),
+                                        ],
+                                    );
+                                }
+                                TipAction::OpenMissionBuilder { mission_id, .. } => {
+                                    state.selected_mission_id = mission_id.clone();
+                                    state.audit_tab = AuditTab::Builder;
+                                    rebuild_selected_mission(
+                                        catalog.map(Arc::as_ref),
+                                        data,
+                                        state,
+                                        bridge,
+                                    );
+                                }
+                                TipAction::RunAutoEnhance { .. } => {
+                                    actions::auto_enhance(ctx, bot, catalog, bridge, state, data);
+                                }
+                                TipAction::OpenBookOfLore { .. } => {
+                                    actions::open_book_of_lore(ctx, bot, bridge);
+                                    state.audit_tab = AuditTab::BookOfLore;
+                                }
+                            }
+                        }
+                    });
+                    if tip.id == "dynamic-acs-legion"
+                        && aqw_secondary_button(ui, s.btn_mark_legion, false, vec2(114.0, 22.0))
+                            .clicked()
                     {
-                        match &tip.action {
-                            TipAction::OpenShop { shop_id, .. } => {
-                                bot.spawn_flash_action(
-                                    "loadShop",
-                                    vec![FlashArg::from(*shop_id as i32)],
-                                );
-                            }
-                            TipAction::JoinMap { map, .. } => {
-                                bot.spawn_flash_action(
-                                    "joinMap",
-                                    vec![
-                                        FlashArg::from(map.as_str()),
-                                        FlashArg::from("Enter"),
-                                        FlashArg::from("Spawn"),
-                                    ],
-                                );
-                            }
-                            TipAction::OpenMissionBuilder { mission_id, .. } => {
-                                state.selected_mission_id = mission_id.clone();
-                                state.audit_tab = AuditTab::Builder;
-                                rebuild_selected_mission(
-                                    catalog.map(Arc::as_ref),
-                                    data,
-                                    state,
-                                    bridge,
-                                );
-                            }
-                            TipAction::RunAutoEnhance { .. } => {
-                                actions::auto_enhance(ctx, bot, catalog, bridge, state, data);
-                            }
-                            TipAction::OpenBookOfLore { .. } => {
-                                bot.spawn_flash_action(
-                                    "callGameFunction0",
-                                    vec![FlashArg::from("showBookOfLore")],
-                                );
-                                state.audit_tab = AuditTab::BookOfLore;
-                            }
+                        state.preferences.legion_member_override = Some(true);
+                        if let Some(cat) = catalog {
+                            bridge.recompute_with_preferences(cat, &state.preferences);
                         }
                     }
                 });
@@ -1067,6 +1133,16 @@ fn show_gaps_tab(
                         state.selected_mission_id = "bboa-aranx".to_string();
                         state.audit_tab = AuditTab::Builder;
                         rebuild_selected_mission(catalog.map(Arc::as_ref), data, state, bridge);
+                    }
+                } else if secret.id == "legion-120ac-trick" {
+                    ui.add_space(2.0);
+                    if aqw_secondary_button(ui, s.btn_mark_legion, false, vec2(114.0, 22.0))
+                        .clicked()
+                    {
+                        state.preferences.legion_member_override = Some(true);
+                        if let Some(cat) = catalog {
+                            bridge.recompute_with_preferences(cat, &state.preferences);
+                        }
                     }
                 }
             });
@@ -1413,41 +1489,85 @@ fn show_builder_tab(
         }
     });
 
-    // Zero-API-Key AI Strategy Bridge (Export Sanitized Context -> Paste & Validate AI JSON Plan)
+    // AI Strategy Assistant (No API Key Required — Visible Account Context -> Validated Bot)
     section_header(ui, s.sec_ai_bridge);
     aqw_card(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 5.0;
-        wrap_label(
-            ui,
-            RichText::new(
-                "1. Copy your sanitized account context prompt -> 2. Ask ChatGPT / Gemini / Claude -> 3. Paste its JSON reply below to validate & compile safely.",
-            )
-            .size(11.0)
-            .color(AqwPalette::TEXT_SECONDARY),
-        );
-        if aqw_secondary_button(ui, s.btn_copy_ai_prompt, false, vec2(178.0, 24.0)).clicked() {
-            let prompt = export_ai_context_prompt(&data.audit, cat);
-            ui.ctx().copy_text(prompt);
-            bridge.set_ready_message(
-                "Copied sanitized AI Context Prompt to clipboard (paste into ChatGPT/Gemini/Claude).",
-            );
-        }
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new("Privacy-safe JSON workflow")
-                    .size(10.5)
-                    .color(AqwPalette::TEXT_MUTED),
+        ui.spacing_mut().item_spacing.y = 6.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
+            wrap_label(
+                ui,
+                RichText::new(s.ai_bridge_intro)
+                    .size(11.5)
+                    .color(AqwPalette::TEXT_SECONDARY),
             );
             help_tooltip(ui, s.tip_ai_bridge);
         });
+
+        ui.label(
+            RichText::new(s.lbl_ai_goal)
+                .size(11.0)
+                .strong()
+                .color(AqwPalette::GOLD_TEXT),
+        );
+        aqw_text_input(
+            ui,
+            &mut state.ai_goal_input,
+            s.ph_ai_goal,
+            ui.available_width(),
+        );
+
+        let context_prompt = export_ai_context_prompt_with_goal(
+            &data.audit,
+            cat,
+            Some(state.ai_goal_input.as_str()),
+        );
+
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
+            ui.label(
+                RichText::new(s.lbl_ai_context)
+                    .size(11.0)
+                    .strong()
+                    .color(AqwPalette::GOLD_TEXT),
+            );
+            if aqw_secondary_button(ui, s.btn_copy_ai_prompt, false, vec2(162.0, 22.0)).clicked() {
+                ui.ctx().copy_text(context_prompt.clone());
+                bridge.set_ready_message(
+                    "Account Context copied to clipboard. Paste it into ChatGPT, Gemini, or Claude.",
+                );
+            }
+        });
+
+        aqw_inset_box(ui, |ui| {
+            ScrollArea::vertical()
+                .id_salt("grimforge_ai_context_preview")
+                .max_height(104.0)
+                .show(ui, |ui| {
+                    wrap_label(
+                        ui,
+                        RichText::new(&context_prompt)
+                            .monospace()
+                            .size(10.5)
+                            .color(AqwPalette::TEXT_SECONDARY),
+                    );
+                });
+        });
+
+        ui.label(
+            RichText::new(s.lbl_ai_reply)
+                .size(11.0)
+                .strong()
+                .color(AqwPalette::GOLD_TEXT),
+        );
         ui.add(
             TextEdit::multiline(&mut state.ai_plan_input)
                 .desired_rows(4)
                 .desired_width(ui.available_width())
                 .code_editor()
-                .hint_text("Paste AI JSON response (```json { \"schemaVersion\": 1, ... } ```)"),
+                .hint_text(s.ph_ai_reply),
         );
-        if aqw_primary_button(ui, s.btn_import_ai_plan, vec2(188.0, 26.0)).clicked() {
+        if aqw_primary_button(ui, s.btn_import_ai_plan, vec2(194.0, 26.0)).clicked() {
             let ctx = BotAdaptContext {
                 catalog: cat,
                 snapshot: &data.snapshot,
@@ -1472,7 +1592,7 @@ fn show_builder_tab(
                     state.ai_plan_summary = Some(imported.plan.summary);
                     state.ai_plan_warnings = imported.warnings;
                     bridge.set_ready_message(
-                        "Validated & compiled AI Strategy Plan — preview above and click Load into Bot.",
+                        "AI Strategy Plan validated and compiled. Review above and click Load into Bot.",
                     );
                 }
                 Err(err) => bridge.set_error_message(err.to_string()),

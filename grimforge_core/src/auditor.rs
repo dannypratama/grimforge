@@ -146,6 +146,10 @@ pub struct AuditReport {
     pub acs: Option<i64>,
     pub estimated_years_played: Option<u16>,
     pub years_source: YearsSource,
+    #[serde(default)]
+    pub is_legion_member: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legion_evidence: Option<String>,
     pub missing_sources: Vec<TelemetrySource>,
     pub counts: AccountCounts,
     pub unclaimed_milestones: Vec<UnclaimedMilestone>,
@@ -304,6 +308,73 @@ fn estimate_years_played(
     (None, YearsSource::Unknown)
 }
 
+const LEGION_PROOF_ITEMS: &[&str] = &[
+    "Undead Champion",
+    "Legion Revenant",
+    "Infinite Legion Dark Caster",
+    "Legion DoomKnight",
+    "Legion BladeMaster Assassin",
+    "Shogun Paragon Pet",
+    "Bright Paragon Pet",
+    "Arcane Dark Caster",
+    "Evolved Dark Caster",
+    "Timeless Dark Caster",
+    "SoulForge Hammer",
+    "Legion Castle",
+    "Exalted Soul Cleaver",
+    "Exalted Harbinger",
+    "Harbinger",
+    "SwordMaster",
+    "Dage's Desolation",
+    "Caladbolg",
+    "Altar of Caladbolg",
+    "Legion Titan",
+    "Paragon Fiend",
+    "Exalted Legion Champion",
+    "Undead Warrior",
+];
+
+fn detect_legion_membership(
+    snapshot: &NormalizedSnapshot,
+    preferences: &AccountPreferences,
+) -> (bool, Option<String>) {
+    if let Some(explicit) = preferences.legion_member_override {
+        let reason = if explicit {
+            Some("Confirmed by player".to_string())
+        } else {
+            None
+        };
+        return (explicit, reason);
+    }
+
+    for &marker in LEGION_PROOF_ITEMS {
+        if snapshot
+            .items
+            .iter()
+            .any(|i| i.name.eq_ignore_ascii_case(marker))
+        {
+            return (true, Some(marker.to_string()));
+        }
+    }
+
+    if let Some(tokens) = snapshot
+        .items
+        .iter()
+        .find(|i| i.name.eq_ignore_ascii_case("legion token") && i.quantity >= 250)
+    {
+        return (true, Some(format!("{} Legion Tokens", tokens.quantity)));
+    }
+
+    if let Some(badge) = snapshot.char_page_badges.iter().find(|b| {
+        let lower = b.to_ascii_lowercase();
+        lower.contains("undead legion") || lower.contains("fail to the king")
+    }) {
+        return (true, Some(format!("Badge: {badge}")));
+    }
+
+    (false, None)
+}
+
 /// Runs a complete progression audit across Book of Lore milestones, meta classes,
 /// enhancements, boost loadouts, Account-Aware Secrets, and IoDA picks.
 pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
@@ -311,6 +382,7 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
     let catalog = input.catalog;
     let loadouts = input.loadouts;
     let enhancements = input.enhancements;
+    let preferences = input.preferences;
 
     let owned_item_names: HashSet<String> = snapshot
         .items
@@ -319,6 +391,7 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
         .collect();
     let (estimated_years_played, years_source) =
         estimate_years_played(snapshot, catalog, &owned_item_names);
+    let (is_legion_member, legion_evidence) = detect_legion_membership(snapshot, preferences);
 
     let max_owned_dmg_all = snapshot
         .items
@@ -332,10 +405,11 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
             if m.years > years {
                 continue;
             }
-            let already_claimed = m
-                .check_any_item
-                .iter()
-                .any(|name| owned_item_names.contains(&name.to_ascii_lowercase()));
+            let manually_claimed = preferences.claimed_milestones.contains(&m.years);
+            let already_claimed = manually_claimed
+                || m.check_any_item
+                    .iter()
+                    .any(|name| owned_item_names.contains(&name.to_ascii_lowercase()));
             if !already_claimed {
                 unclaimed_milestones.push(UnclaimedMilestone {
                     years: m.years,
@@ -401,11 +475,21 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
         &unclaimed_milestones,
         blacksmithing_rank,
         max_owned_dmg_all,
+        is_legion_member,
     );
     dynamic_tips.sort_by_key(|t| priority_rank(t.priority));
 
-    // Deduplicate static secrets already covered by richer dynamic tips.
+    // Deduplicate static secrets already covered by richer dynamic tips or explicit state.
     let mut covered_secret_ids: HashSet<&'static str> = HashSet::new();
+    if is_legion_member {
+        covered_secret_ids.insert("legion-120ac-trick");
+    }
+    if preferences.claimed_milestones.contains(&11) {
+        covered_secret_ids.insert("bol-11y-free-dmgall");
+    }
+    if preferences.claimed_milestones.contains(&8) {
+        covered_secret_ids.insert("bol-8y-nostalgiaquest");
+    }
     for tip in &dynamic_tips {
         match tip.id.as_str() {
             "dynamic-boost-ladder" => {
@@ -414,6 +498,9 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
             }
             "dynamic-faction-blacksmithing" => {
                 covered_secret_ids.insert("forge-blacksmithing");
+            }
+            "dynamic-acs-legion" => {
+                covered_secret_ids.insert("legion-120ac-trick");
             }
             _ => {}
         }
@@ -518,6 +605,8 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
         acs: snapshot.acs,
         estimated_years_played,
         years_source,
+        is_legion_member,
+        legion_evidence,
         missing_sources: snapshot.missing_sources.clone(),
         counts: AccountCounts {
             inventory: inv_count,
@@ -563,6 +652,7 @@ fn build_dynamic_tips(
     unclaimed_milestones: &[UnclaimedMilestone],
     blacksmithing_rank: Option<u8>,
     max_owned_dmg_all: f64,
+    is_legion_member: bool,
 ) -> Vec<DynamicTip> {
     let mut tips = Vec::new();
     let ref_level = enhancements.reference_level;
@@ -800,12 +890,10 @@ fn build_dynamic_tips(
     // 7. ACs balance advice (real AC count)
     if let Some(acs) = snapshot.acs {
         let owns_lightcaster = owned_item_names.contains("lightcaster");
-        let owns_legion_revs = owned_item_names.contains("legion revenant");
-        let owns_undead_warrior = owned_item_names.contains("undead warrior");
-        if acs >= 1_200 && !owns_legion_revs && !owns_undead_warrior {
+        if acs >= 1_200 && !is_legion_member {
             tips.push(DynamicTip {
                 id: "dynamic-acs-legion".to_string(),
-                title: format!("You Have {} ACs — Join Undead Legion", format_commas(acs)),
+                title: format!("You Have {} ACs - Join Undead Legion", format_commas(acs)),
                 category: "ACs".to_string(),
                 priority: Priority::High,
                 message: format!(

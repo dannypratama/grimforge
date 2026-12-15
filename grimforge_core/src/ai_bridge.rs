@@ -44,6 +44,15 @@ pub struct ImportedAiPlan {
 /// Builds a compact, privacy-safe AI Context Prompt summarizing the player's real account state
 /// (zero credentials, tokens, or raw dumps) plus the strict `AiStrategyPlan` JSON output contract.
 pub fn export_ai_context_prompt(report: &AuditReport, catalog: &GameCatalog) -> String {
+    export_ai_context_prompt_with_goal(report, catalog, None)
+}
+
+/// Same as [`export_ai_context_prompt`], optionally embedding a custom player goal or question.
+pub fn export_ai_context_prompt_with_goal(
+    report: &AuditReport,
+    catalog: &GameCatalog,
+    user_goal: Option<&str>,
+) -> String {
     let classes_list: Vec<String> = report
         .owned_meta_classes
         .iter()
@@ -83,12 +92,27 @@ pub fn export_ai_context_prompt(report: &AuditReport, catalog: &GameCatalog) -> 
         report.enhancements.unlocked_forge.join(", ")
     };
 
+    let legion_status = if report.is_legion_member {
+        match &report.legion_evidence {
+            Some(ev) => format!("Joined ({ev})"),
+            None => "Joined".to_string(),
+        }
+    } else {
+        "Not Joined".to_string()
+    };
+    let goal_block = user_goal
+        .map(str::trim)
+        .filter(|g| !g.is_empty())
+        .map(|g| format!("\n### Player Goal\n{g}\n"))
+        .unwrap_or_default();
+
     format!(
         r#"You are an AdventureQuest Worlds (AQW) progression strategist helping configure GrimForge (a deterministic AQW companion & `.gbot` compiler).
 
-### Account Snapshot (Sanitized — No Credentials)
+### Account Snapshot (Privacy-Safe, No Credentials)
 - Level: {level}
 - Gold: {gold} | ACs: {acs}
+- Undead Legion: {legion_status}
 - Active Class: {active_class} (Combat Mode: {mode})
 - Strongest dmgAll Stack: {boost_all}
 - Blacksmithing Rank: {bs_rank}
@@ -97,12 +121,12 @@ pub fn export_ai_context_prompt(report: &AuditReport, catalog: &GameCatalog) -> 
 - Missing Core/Endgame Classes: {missing}
 - Top Account Gaps:
 {tips}
-
+{goal_block}
 ### Built-In GrimForge Mission IDs
 {mission_ids}
 
 ### Task
-Recommend the single highest-ROI next farming or progression mission for this account right now.
+Recommend the single highest-ROI next farming or progression mission for this account right now (honoring Player Goal above if provided).
 Respond ONLY with a single JSON code block matching this exact schema (choose EITHER `missionId` from the list above OR a `customMission` with safe `ensureMap`, `ensureCell`, `kill`, `killFor`, `acceptQuest`, `completeQuest`, `mapItem`, `rest` steps):
 
 ```json
@@ -125,6 +149,7 @@ Respond ONLY with a single JSON code block matching this exact schema (choose EI
             .acs
             .map(|a| a.to_string())
             .unwrap_or_else(|| "unknown".to_string()),
+        legion_status = legion_status,
         active_class = report
             .enhancements
             .active_class
@@ -152,6 +177,7 @@ Respond ONLY with a single JSON code block matching this exact schema (choose EI
         } else {
             top_tips.join("\n")
         },
+        goal_block = goal_block,
         mission_ids = mission_ids.join(", "),
     )
 }
