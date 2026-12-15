@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "blod-spirit-orbs",
+  "name": "BLoD — Spirit Orbs & Bone Dust Farm",
+  "description": "Farm Bone Dust and Undead Essence in /join battleunderb for Spirit Orbs toward Blinding Light of Destiny (+75% Undead).",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15",
+    "notes": "Pair with Artix's 'Bone-afide' / 'Finding Fragments' quests in /join necropolis."
+  },
+  "role": "farm",
+  "recommendedPreset": "undead",
+  "minLevel": 45,
+  "targetItems": ["Blinding Light of Destiny"],
+  "map": "battleunderb",
+  "cell": "Enter",
+  "pad": "Spawn",
+  "quests": [2082, 2083],
+  "drops": ["Bone Dust", "Undead Essence", "Undead Energy"],
+  "steps": [
+    { "type": "ensureMap", "map": "battleunderb", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

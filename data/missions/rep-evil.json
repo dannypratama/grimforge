@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "rep-evil",
+  "name": "Evil Rep (SDKA & Shadowfall Unlocks)",
+  "description": "Farm Evil Reputation in /join castleundead using repeatable Gravelyn quests.",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "role": "farm",
+  "recommendedPreset": "rep",
+  "minLevel": 20,
+  "targetFaction": { "name": "Evil", "targetRank": 10 },
+  "map": "castleundead",
+  "cell": "Enter",
+  "pad": "Spawn",
+  "quests": [364],
+  "drops": [],
+  "steps": [
+    { "type": "ensureMap", "map": "castleundead", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

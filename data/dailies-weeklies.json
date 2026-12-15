@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": false,
+    "source": "aqw-hub",
+    "verifiedAt": "2026-12-15",
+    "notes": "High-ROI daily and weekly checklists with ownership checks so completed grinds auto-hide."
+  },
+  "tasks": [
+    {
+      "id": "daily-lord-of-order",
+      "name": "Lord of Order (10 Daily Quests)",
+      "cadence": "daily",
+      "priority": "critical",
+      "map": "battleoff",
+      "summary": "Complete Mirror Drakath's 10 sequential daily quests to unlock the #1 Ultra Boss support class.",
+      "completedIfAnyItem": ["Lord of Order"]
+    },
+    {
+      "id": "daily-timeinn-exalted-apotheosis",
+      "name": "TimeInn Ultra Trio (Exalted Apotheosis +51%)",
+      "cadence": "daily",
+      "priority": "critical",
+      "map": "timeinn",
+      "summary": "Defeat Ultra Ezrajal, Ultra Warden, and Ultra Engineer daily for Exalted Insignias (24 days -> +51% dmgAll weapon).",
+      "missionId": "timeinn-exalted-apotheosis",
+      "completedIfAnyItem": ["Exalted Apotheosis", "Dual Exalted Apotheosis"]
+    },
+    {
+      "id": "daily-friendship-npcs",
+      "name": "Battleodium Friendship NPCs",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "greyguard",
+      "summary": "Gift favorite items to Maya, Drakath, Gravelyn, Sally, and Liniria for free daily Boosts, Void Auras, Blood Gems, and Legion Tokens.",
+      "completedIfAnyItem": []
+    },
+    {
+      "id": "daily-void-aura",
+      "name": "Shadowfall Void Aura Daily (NSoD)",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "shadowfall",
+      "summary": "Complete Braeus's daily 'Shadowfall's Shadow' (+50 Void Auras free / +100 with Member) toward Necrotic Sword of Doom.",
+      "missionId": "void-aura-daily",
+      "completedIfAnyItem": ["Necrotic Sword of Doom", "Dual Necrotic Swords of Doom"]
+    },
+    {
+      "id": "daily-originul",
+      "name": "Originul Nulgath Reagents Daily",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "originul",
+      "summary": "Fast daily Nulgath reagent quest ('Wrong Turn at Voidbuquerque') rewarding Tainted Gems, Dark Crystal Shards, Diamonds, and Blood Gems.",
+      "completedIfAnyItem": []
+    },
+    {
+      "id": "daily-shadowscythe-general",
+      "name": "Shadow Shield Daily (ShadowScythe General)",
+      "cadence": "daily",
+      "priority": "medium",
+      "map": "shadowfall",
+      "summary": "Collect daily Shadow Shields from Gravelyn until 100 shields for ShadowScythe General (strong 6-target AoE mid-game class).",
+      "completedIfAnyItem": ["ShadowScythe General"]
+    },
+    {
+      "id": "daily-pyromancer-tokens",
+      "name": "Shurpu Blaze Token Daily (Pyromancer -> Blaze Binder)",
+      "cadence": "daily",
+      "priority": "medium",
+      "map": "xancave",
+      "summary": "Collect 2 Shurpu Blaze Tokens daily from Warlic until 84 tokens to merge Pyromancer (prerequisite for Blaze Binder).",
+      "completedIfAnyItem": ["Pyromancer", "Blaze Binder"]
+    },
+    {
+      "id": "weekly-ultra-tyndarius",
+      "name": "Ultra Avatar Tyndarius (Daily/Weekly Insignias)",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "ultratyndarius",
+      "summary": "Earn Avatar Tyndarius Insignias for Infernal Flame Pyromancer (+35% dmgAll armor) and Empowered weapons.",
+      "completedIfAnyItem": ["Infernal Flame Pyromancer"]
+    },
+    {
+      "id": "weekly-champion-drakath",
+      "name": "Ultra Champion Drakath (Weekly)",
+      "cadence": "weekly",
+      "priority": "critical",
+      "map": "championdrakath",
+      "summary": "Weekly Champion Drakath Insignias unlock Chaos Avenger (top solo/Ultra class) and Empowered gear.",
+      "completedIfAnyItem": ["Chaos Avenger"]
+    },
+    {
+      "id": "weekly-ultra-dage",
+      "name": "Ultra Dage the Evil (Weekly)",
+      "cadence": "weekly",
+      "priority": "high",
+      "map": "ultradage",
+      "summary": "Weekly Dage the Evil Insignias accelerate Legion Revenant and unlock Empowered Legion +51% weapons.",
+      "completedIfAnyItem": []
+    },
+    {
+      "id": "weekly-ultra-nulgath",
+      "name": "Ultra Nulgath (Weekly)",
+      "cadence": "weekly",
+      "priority": "high",
+      "map": "ultranulgath",
+      "summary": "Weekly Nulgath Insignias accelerate Void Highlord and unlock Empowered Nulgath +51% weapons.",
+      "completedIfAnyItem": []
+    },
+    {
+      "id": "weekly-ultra-drago",
+      "name": "Ultra King Drago (Weekly)",
+      "cadence": "weekly",
+      "priority": "medium",
+      "map": "ultradrago",
+      "summary": "Weekly King Drago Insignias for Arcana's Concerto Forge prerequisite and Arcana Invoker.",
+      "completedIfAnyItem": []
+    },
+    {
+      "id": "weekly-ultra-darkon",
+      "name": "Ultra Darkon (Weekly)",
+      "cadence": "weekly",
+      "priority": "medium",
+      "map": "ultradarkon",
+      "summary": "Weekly Darkon Insignias for Arcana's Concerto Forge weapon and Arcana Invoker.",
+      "completedIfAnyItem": []
+    },
+    {
+      "id": "weekly-ultra-speaker",
+      "name": "Ultra First Speaker (Weekly)",
+      "cadence": "weekly",
+      "priority": "high",
+      "map": "ultraspeaker",
+      "summary": "Weekly Malgor Insignias for Dauntless Forge weapon and Radiant Goddess of War armor.",
+      "completedIfAnyItem": ["Radiant Goddess of War"]
+    }
+  ]
+}

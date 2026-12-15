@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "timeinn-exalted-apotheosis",
+  "name": "TimeInn — Exalted Node & Relic Farm",
+  "description": "Farm Exalted Nodes in /join timeinn before running the daily Ultra Trio (Ezrajal, Warden, Engineer) for Exalted Apotheosis (+51% dmgAll).",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15",
+    "notes": "Use Party/Maid for the three daily Ultra bosses; this mission farms the solo Exalted Node materials."
+  },
+  "role": "farm",
+  "recommendedPreset": "all",
+  "minLevel": 80,
+  "targetItems": ["Exalted Apotheosis"],
+  "map": "timeinn",
+  "cell": "r3",
+  "pad": "Left",
+  "quests": [8225],
+  "drops": ["Exalted Node"],
+  "steps": [
+    { "type": "ensureMap", "map": "timeinn", "cell": "r3", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r3", "pad": "Left" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

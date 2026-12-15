@@ -10,6 +10,7 @@
   },
   "role": "farm",
   "recommendedPreset": "exp_cp",
+  "minLevel": 50,
   "map": "shadowbattleon",
   "cell": "Enter",
   "pad": "Spawn",

@@ -4,7 +4,7 @@
     "verified": true,
     "source": "live-dump",
     "verifiedAt": "2026-12-15",
-    "notes": "Shop #763 (Lvl 50+ Lucky Enh), #765 (Lvl 50+ Wizard Enh), #633 (Hybrid Awe Enh), #636 (Wizard Awe Enh), #639 (Lucky Awe Enh), and #147 (legacy <=Lv50 Lucky) verified live in Grimlite Ri v0.5.2."
+    "notes": "Shop #763 (Lvl 50+ Lucky Enh), #765 (Lvl 50+ Wizard Enh), #633 (Hybrid Awe Enh), #636 (Wizard Awe Enh), #639 (Lucky Awe Enh), and #147 (legacy <=Lv50 Lucky) verified live in Grimlite Ri v0.5.2. Forge shop entries (#2142-#2144) are advisory verified:false until live-dumped."
   },
   "shops": [
     { "id": 147, "name": "Lucky Enhancement Shop (Legacy <= Lv 50)", "category": "enhancement_standard_low", "verified": true },
@@ -20,6 +20,9 @@
     { "id": 636, "name": "Wizard Awe Enh", "category": "enhancement_awe", "verified": true },
     { "id": 637, "name": "Thief Awe Enh", "category": "enhancement_awe", "verified": false },
     { "id": 638, "name": "Healer Awe Enh", "category": "enhancement_awe", "verified": false },
-    { "id": 639, "name": "Lucky Awe Enh", "category": "enhancement_awe", "verified": true }
+    { "id": 639, "name": "Lucky Awe Enh", "category": "enhancement_awe", "verified": true },
+    { "id": 2142, "name": "Forge Weapon Enhancements (/join forge)", "category": "enhancement_forge", "verified": false },
+    { "id": 2143, "name": "Forge Helm Enhancements (/join forge)", "category": "enhancement_forge", "verified": false },
+    { "id": 2144, "name": "Forge Cape Enhancements (/join forge)", "category": "enhancement_forge", "verified": false }
   ]
 }

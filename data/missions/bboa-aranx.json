@@ -11,6 +11,8 @@
   },
   "role": "solo",
   "recommendedPreset": "all",
+  "minLevel": 80,
+  "targetItems": ["Burning Blade of Abezeth"],
   "map": "celestialarenad",
   "cell": "r2",
   "pad": "Left",

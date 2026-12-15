@@ -3,7 +3,8 @@
   "provenance": {
     "verified": true,
     "source": "live-dump",
-    "verifiedAt": "2026-12-15"
+    "verifiedAt": "2026-12-15",
+    "notes": "Standard (#763, #765) and Awe (#633, #636, #639) shops verified via live dump; all Forge entries remain verified:false advisory until confirmed via live dump."
   },
   "patterns": {
     "1": "Adventurer",
@@ -35,30 +36,34 @@
       "Pneuma": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_pneuma", "summary": "High Int magic DPS boost (casters)" },
       "Anima": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_anima", "summary": "High Str/Dex physical DPS boost" },
       "Examen": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_examen", "summary": "Wis/Int mana sustainability & crit for casters" },
+      "Hearty": { "slot": "he", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_helm_hearty", "summary": "Massive Endurance/HP scaling for tanking, Ultra survival, and HP-scaling classes" },
       "Vainglory": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_vainglory", "summary": "+15% outgoing damage (general farming & solo)" },
-      "Lament": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_lament", "summary": "+20% crit chance (low-crit DPS classes)" },
+      "Lament": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_lament", "summary": "+20% crit chance (low-crit DPS & Chrono classes)" },
       "Penitence": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_penitence", "summary": "+25% damage resistance (Ultra Boss survival)" },
+      "Avarice": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_avarice", "summary": "+10% haste & reduced mana cost for high-speed farming" },
       "Absolution": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_absolution", "summary": "+50% healing output (supports/healers)" },
-      "Lacerate": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_lacerate", "summary": "Early Forge weapon debuff & guaranteed hit proc" },
-      "Smite": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_smite", "summary": "Early Forge burst nuke on skill 5" },
+      "Lacerate": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_lacerate", "summary": "Early Forge weapon debuff & guaranteed hit proc on Skill 2" },
+      "Smite": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_smite", "summary": "Early Forge burst nuke on Skill 5" },
+      "Praxis": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_praxis", "summary": "Stacking physical damage ramp on Skill 2 for prolonged boss & Ultra fights" },
       "Valiance": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_valiance", "summary": "Universal BiS +30% core stats & +15% Luck proc" },
       "Elysium": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_elysium", "summary": "Endgame magic burst + mana regen (ArchMage / casters)" },
       "Dauntless": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_dauntless", "summary": "Extreme physical DPS + lifesteal (requires Ultra Speaker)" },
-      "Ravenous": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_ravenous", "summary": "Scaling execute endgame Forge weapon" }
+      "Ravenous": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_ravenous", "summary": "Scaling execute & universal endgame Forge weapon" },
+      "Arcana's Concerto": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_arcanas_concerto", "summary": "Team-wide +22% incoming damage debuff on target (Ultra Boss staple)" }
     }
   },
   "recipes": {
     "farm_lucky_hv": {
       "label": "Fast Physical / Hybrid Farmer (Lucky + Health Vamp -> Forge)",
       "ar": { "standard": "Lucky" },
-      "Weapon": { "standard": "Lucky", "awe": "Health Vamp", "forge": ["Valiance", "Ravenous", "Smite"] },
+      "Weapon": { "standard": "Lucky", "awe": "Health Vamp", "forge": ["Valiance", "Ravenous", "Smite", "Lacerate"] },
       "he": { "standard": "Lucky", "forge": ["Vim", "Anima"] },
-      "ba": { "standard": "Lucky", "forge": ["Vainglory", "Lament"] }
+      "ba": { "standard": "Lucky", "forge": ["Vainglory", "Avarice", "Lament"] }
     },
     "physical_lucky": {
       "label": "Physical / Endgame Solo DPS (Lucky + Spiral Carve -> Forge)",
       "ar": { "standard": "Lucky" },
-      "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Dauntless", "Valiance", "Ravenous", "Smite"] },
+      "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Dauntless", "Ravenous", "Valiance", "Smite", "Praxis"] },
       "he": { "standard": "Lucky", "forge": ["Vim", "Anima"] },
       "ba": { "standard": "Lucky", "forge": ["Vainglory", "Lament"] }
     },
@@ -67,28 +72,70 @@
       "ar": { "standard": "Wizard" },
       "Weapon": { "standard": "Wizard", "awe": "Spiral Carve", "forge": ["Valiance", "Elysium", "Lacerate"] },
       "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen"] },
-      "ba": { "standard": "Wizard", "forge": ["Vainglory", "Penitence"] }
+      "ba": { "standard": "Wizard", "forge": ["Vainglory", "Avarice", "Penitence"] }
+    },
+    "farm_caster_elysium": {
+      "label": "High-Speed Caster Farmer (Wizard + Health Vamp/Mana Vamp -> Elysium)",
+      "ar": { "standard": "Wizard" },
+      "Weapon": { "standard": "Wizard", "awe": "Health Vamp", "forge": ["Elysium", "Valiance", "Lacerate"] },
+      "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen"] },
+      "ba": { "standard": "Wizard", "forge": ["Avarice", "Vainglory"] }
     },
     "support_lucky": {
       "label": "Ultra / Party Support — Lucky Base (Lucky + Awe Blast -> Forge)",
       "ar": { "standard": "Lucky" },
-      "Weapon": { "standard": "Lucky", "awe": "Awe Blast", "forge": ["Valiance", "Lacerate"] },
-      "he": { "standard": "Lucky", "forge": ["Anima", "Vim"] },
+      "Weapon": { "standard": "Lucky", "awe": "Awe Blast", "forge": ["Valiance", "Arcana's Concerto", "Lacerate"] },
+      "he": { "standard": "Lucky", "forge": ["Anima", "Vim", "Hearty"] },
       "ba": { "standard": "Lucky", "forge": ["Penitence", "Absolution"] }
     },
     "support_wizard": {
       "label": "Ultra / Party Support — Wizard Base (Wizard + Awe Blast -> Forge)",
       "ar": { "standard": "Wizard" },
-      "Weapon": { "standard": "Wizard", "awe": "Awe Blast", "forge": ["Valiance", "Lacerate"] },
-      "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen"] },
+      "Weapon": { "standard": "Wizard", "awe": "Awe Blast", "forge": ["Valiance", "Arcana's Concerto", "Lacerate"] },
+      "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen", "Hearty"] },
       "ba": { "standard": "Wizard", "forge": ["Absolution", "Penitence"] }
+    },
+    "ultra_support_lucky": {
+      "label": "Ultra Boss Support — Lucky Tank/Debuff (Awe Blast -> Arcana's Concerto / Penitence)",
+      "ar": { "standard": "Lucky" },
+      "Weapon": { "standard": "Lucky", "awe": "Awe Blast", "forge": ["Arcana's Concerto", "Valiance", "Lacerate", "Praxis"] },
+      "he": { "standard": "Lucky", "forge": ["Hearty", "Vim", "Anima"] },
+      "ba": { "standard": "Lucky", "forge": ["Penitence", "Absolution"] }
+    },
+    "ultra_support_wizard": {
+      "label": "Ultra Boss Support — Wizard Caster (Awe Blast -> Arcana's Concerto / Penitence)",
+      "ar": { "standard": "Wizard" },
+      "Weapon": { "standard": "Wizard", "awe": "Awe Blast", "forge": ["Arcana's Concerto", "Valiance", "Elysium", "Lacerate"] },
+      "he": { "standard": "Wizard", "forge": ["Pneuma", "Hearty", "Examen"] },
+      "ba": { "standard": "Wizard", "forge": ["Penitence", "Absolution"] }
+    },
+    "ultra_dps_physical": {
+      "label": "Ultra Boss Physical DPS (Lucky + Spiral Carve -> Dauntless / Valiance / Penitence)",
+      "ar": { "standard": "Lucky" },
+      "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Dauntless", "Valiance", "Ravenous", "Praxis"] },
+      "he": { "standard": "Lucky", "forge": ["Anima", "Vim", "Hearty"] },
+      "ba": { "standard": "Lucky", "forge": ["Penitence", "Vainglory", "Lament"] }
     },
     "dodge_thief": {
       "label": "High-Dodge Soloist (Thief / Lucky + Health Vamp -> Vim)",
       "ar": { "standard": "Thief" },
-      "Weapon": { "standard": "Lucky", "awe": "Health Vamp", "forge": ["Valiance", "Lacerate"] },
+      "Weapon": { "standard": "Lucky", "awe": "Health Vamp", "forge": ["Valiance", "Lacerate", "Dauntless"] },
       "he": { "standard": "Thief", "forge": ["Vim"] },
-      "ba": { "standard": "Lucky", "forge": ["Vainglory", "Lament"] }
+      "ba": { "standard": "Lucky", "forge": ["Lament", "Vainglory"] }
+    },
+    "tank_healer": {
+      "label": "HP-Scaling / Healer Bruiser (Healer -> Elysium / Hearty / Penitence)",
+      "ar": { "standard": "Healer" },
+      "Weapon": { "standard": "Wizard", "awe": "Health Vamp", "forge": ["Elysium", "Valiance"] },
+      "he": { "standard": "Healer", "forge": ["Hearty", "Pneuma"] },
+      "ba": { "standard": "Healer", "forge": ["Penitence", "Vainglory", "Absolution"] }
+    },
+    "chrono_nuke": {
+      "label": "Chronomancer Burst DPS (Lucky + Spiral Carve -> Dauntless / Valiance / Lament)",
+      "ar": { "standard": "Lucky" },
+      "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Dauntless", "Valiance", "Ravenous", "Smite"] },
+      "he": { "standard": "Lucky", "forge": ["Vim", "Anima", "Examen"] },
+      "ba": { "standard": "Lucky", "forge": ["Lament", "Vainglory"] }
     }
   }
 }

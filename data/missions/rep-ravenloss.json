@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "rep-ravenloss",
+  "name": "Ravenloss Rep (Arachnomancer Support)",
+  "description": "Farm Ravenloss Reputation in /join weaverwar to unlock Arachnomancer (+100% DoT / party debuff support).",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "role": "farm",
+  "recommendedPreset": "rep",
+  "minLevel": 40,
+  "targetFaction": { "name": "Ravenloss", "targetRank": 10 },
+  "map": "weaverwar",
+  "cell": "Enter",
+  "pad": "Spawn",
+  "quests": [3445],
+  "drops": [],
+  "steps": [
+    { "type": "ensureMap", "map": "weaverwar", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": false,
+    "source": "aqw-hub",
+    "verifiedAt": "2026-12-15",
+    "notes": "Curated dmgAll (+15% -> +51%) and Racial (+30% -> +75%) boost gear progression ladders with fastest farm routes."
+  },
+  "dmgAllLadder": [
+    {
+      "id": "dmgall-15-burning-blade",
+      "itemName": "Burning Blade",
+      "boostPercent": 15,
+      "slot": "Weapon",
+      "minLevel": 1,
+      "map": "lostruinswar",
+      "route": "Fast early drop from Diabolical Warlord in /join lostruinswar (5% drop rate, no quest required).",
+      "checkAnyItem": ["Burning Blade"]
+    },
+    {
+      "id": "dmgall-25-blades-of-honor",
+      "itemName": "Blades of Honor",
+      "boostPercent": 25,
+      "slot": "Weapon",
+      "minLevel": 1,
+      "map": "battleon",
+      "route": "Zero-grind claim from Book of Lore -> Achievement Badges -> 11 Years Played shop.",
+      "checkAnyItem": ["Blades of Honor", "Blade of Honor"]
+    },
+    {
+      "id": "dmgall-30-bboa",
+      "itemName": "Burning Blade of Abezeth",
+      "boostPercent": 30,
+      "slot": "Weapon",
+      "minLevel": 80,
+      "map": "celestialarenad",
+      "route": "Solo Aranx in /join celestialarenad (5% drop rate). Best mid-game stepping stone before +51%.",
+      "missionId": "bboa-aranx",
+      "checkAnyItem": ["Burning Blade of Abezeth"]
+    },
+    {
+      "id": "dmgall-35-archfiend-doomlord",
+      "itemName": "ArchFiend DoomLord",
+      "boostPercent": 35,
+      "slot": "co",
+      "minLevel": 80,
+      "map": "tercessuinotlim",
+      "route": "Armor-slot +35% dmgAll (stacks with +75% racial weapons!). Also consider Infernal Flame Pyromancer (+35% dmgAll armor, /join ultratyndarius).",
+      "checkAnyItem": ["ArchFiend DoomLord", "Infernal Flame Pyromancer", "Radiant Goddess of War"]
+    },
+    {
+      "id": "dmgall-51-exalted-apotheosis",
+      "itemName": "Exalted Apotheosis",
+      "boostPercent": 51,
+      "slot": "Weapon",
+      "minLevel": 80,
+      "map": "timeinn",
+      "route": "Fastest free +51% dmgAll weapon: 24 days of /join timeinn daily Ultra Trio (Ezrajal, Warden, Engineer).",
+      "missionId": "timeinn-exalted-apotheosis",
+      "checkAnyItem": [
+        "Exalted Apotheosis",
+        "Dual Exalted Apotheosis",
+        "Necrotic Sword of Doom",
+        "Dual Necrotic Swords of Doom",
+        "Hollowborn Sword of Doom",
+        "Necrotic Sword of the Abyss",
+        "Necrotic Blade of the Underworld",
+        "Sin of the Abyss",
+        "Empowered Overfiend Blade of Nulgath",
+        "Empowered Ungodly Reavers of Nulgath",
+        "Providence"
+      ]
+    },
+    {
+      "id": "dmgall-51-nsod",
+      "itemName": "Necrotic Sword of Doom",
+      "boostPercent": 51,
+      "slot": "Weapon",
+      "minLevel": 80,
+      "map": "shadowfall",
+      "route": "Farm Void Auras via daily /join shadowfall quests (or SDKA if Member). Authentic farmed NSoD unlocks 5+ extra +51% weapon variants for different Forge procs.",
+      "missionId": "void-aura-daily",
+      "checkAnyItem": ["Necrotic Sword of Doom", "Dual Necrotic Swords of Doom"]
+    }
+  ],
+  "racialLadder": [
+    {
+      "id": "racial-30-polly-roger",
+      "itemName": "Polly Roger",
+      "race": "TaggedAll",
+      "boostPercent": 30,
+      "slot": "pe",
+      "minLevel": 80,
+      "map": "frozenlair",
+      "route": "Pet-slot +30% to Undead, Chaos, Dragonkin, Elemental, and Human (Talk Like a Pirate Day seasonal — stacks multiplicatively with +51% dmgAll weapons!).",
+      "checkAnyItem": ["Polly Roger"]
+    },
+    {
+      "id": "racial-50-chaorrupter",
+      "itemName": "Chaorrupter Unlocked",
+      "race": "Chaos",
+      "boostPercent": 50,
+      "slot": "Weapon",
+      "minLevel": 1,
+      "map": "chaoswar",
+      "route": "Quick +50% Chaos weapon from /join chaoswar (free-player version; Legend version is +50% as well).",
+      "checkAnyItem": ["Chaorrupter Unlocked", "Empowered Chaos Avenger's Greatsword"]
+    },
+    {
+      "id": "racial-75-blod",
+      "itemName": "Blinding Light of Destiny",
+      "race": "Undead",
+      "boostPercent": 75,
+      "slot": "Weapon",
+      "minLevel": 50,
+      "map": "necropolis",
+      "route": "Farm 10,500 Spirit Orbs in /join battleunderb and follow Artix's BLoD questline in /join necropolis (+75% vs Undead; also prerequisite for Drakath's Armor & ArchPaladin shortcut).",
+      "missionId": "blod-spirit-orbs",
+      "checkAnyItem": ["Blinding Light of Destiny", "Ultimate Blinding Light of Destiny", "Dual Blinding Light of Destiny"]
+    },
+    {
+      "id": "racial-75-dragonblade",
+      "itemName": "DragonBlade of Nulgath",
+      "race": "Dragonkin",
+      "boostPercent": 75,
+      "slot": "Weapon",
+      "minLevel": 60,
+      "map": "evilwarnul",
+      "route": "Top +75% Dragonkin weapon (or free alternative: Fire Champion's Armor +50% Dragonkin armor via /join firewar / /join dragonkoiz).",
+      "checkAnyItem": ["DragonBlade of Nulgath", "Ebony DragonBlade of Nulgath", "Fire Champion's Armor"]
+    },
+    {
+      "id": "racial-75-sdka",
+      "itemName": "Sepulchure's DoomKnight Armor",
+      "race": "Human",
+      "boostPercent": 51,
+      "slot": "co",
+      "minLevel": 50,
+      "map": "necropolis",
+      "route": "Member-only armor (+51% vs Human) that unlocks the fastest Void Aura farm for Necrotic Sword of Doom. Free alternative: Prince Darkon's Poleaxe (+75% Human weapon).",
+      "checkAnyItem": ["Sepulchure's DoomKnight Armor", "Prince Darkon's Poleaxe", "ShadowFlame Dragon Blade"]
+    },
+    {
+      "id": "racial-75-rgow",
+      "itemName": "Radiant Goddess of War",
+      "race": "TaggedAll",
+      "boostPercent": 50,
+      "slot": "co",
+      "minLevel": 100,
+      "map": "ultraspeaker",
+      "route": "BiS endgame armor (+50% to all 5 tagged races + +50% XP/CP/Gold/Rep). Requires Goddess of War + Malgor / Ultra Speaker Insignias.",
+      "checkAnyItem": ["Radiant Goddess of War"]
+    }
+  ]
+}

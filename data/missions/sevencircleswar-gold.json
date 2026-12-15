@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "sevencircleswar-gold",
+  "name": "SevenCirclesWar Gold & EXP Farm",
+  "description": "High-speed repeatable Gold and EXP farming in /join sevencircleswar turning in Wrath & Violence medals.",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15",
+    "notes": "Requires Seven Circles storyline completion to access /join sevencircleswar."
+  },
+  "role": "farm",
+  "recommendedPreset": "gold",
+  "minLevel": 60,
+  "map": "sevencircleswar",
+  "cell": "Enter",
+  "pad": "Spawn",
+  "quests": [7979, 7980, 7981],
+  "drops": ["Wrath Against the Machine", "Souls of Heresy"],
+  "steps": [
+    { "type": "ensureMap", "map": "sevencircleswar", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

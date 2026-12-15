@@ -47,12 +47,29 @@ fn validates_all_tracked_data_json_catalogs_into_typed_game_catalog() {
     );
     assert!(catalog.secrets.secrets.len() >= 5);
     assert!(catalog.ioda_picks.anti_regret_rules.len() >= 2);
+    assert!(catalog.boost_ladder.dmg_all_ladder.len() >= 5);
+    assert!(catalog.boost_ladder.racial_ladder.len() >= 5);
+    assert!(
+        catalog
+            .factions
+            .factions
+            .iter()
+            .any(|f| f.name == "Blacksmithing")
+    );
+    assert!(catalog.dailies_weeklies.tasks.len() >= 10);
+    assert!(
+        catalog
+            .ultras
+            .ultras
+            .iter()
+            .any(|u| u.id == "ultra-speaker")
+    );
 }
 
 #[test]
 fn validates_and_compiles_every_embedded_mission_spec() {
     let catalog = load_embedded_catalog().unwrap();
-    assert!(catalog.missions.len() >= 3);
+    assert_eq!(catalog.missions.len(), 20);
 
     let v: Value = serde_json::from_str(VETERAN_FIXTURE).unwrap();
     let bundle: RawTelemetryBundle = serde_json::from_value(v.clone()).unwrap();
@@ -111,6 +128,10 @@ fn rejects_malformed_catalog_input_with_clear_error() {
         shops: "{}",
         secrets: "{}",
         ioda_picks: "{}",
+        boost_ladder: "{}",
+        factions: "{}",
+        dailies_weeklies: "{}",
+        ultras: "{}",
         missions: &[],
     })
     .expect_err("malformed catalog must error");

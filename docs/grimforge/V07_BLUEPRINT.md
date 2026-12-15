@@ -49,13 +49,13 @@ Setiap file di `data/*.json` wajib memiliki metadata `provenance` (`source`, `ve
 
 ### Cakupan Kurasi Data
 
-- [ ] **`data/classes.json`:** Perluas dari ~15 ke **45–60 class penting** (early/mid stepping stones + endgame + ultra + chrono utama), lengkap dengan rotasi skill & resep enhancement per mode (`farm`, `solo`, `ultra`).
-- [ ] **`data/enhancements.json` & `data/shops.json`:** Lengkapi katalog **Forge Enhancements** (Weapon: _Lacerate, Smite, Praxis, Valiance, Elysium, Dauntless, Ravenous, Arcana's Concerto_; Helm: _Vim, Examen, Anima, Pneuma, Hearty_; Cape: _Penitence, Lament, Vainglory, Avarice, Absolution_). Pertahankan `verified: false` sampai terkonfirmasi live-dump.
-- [ ] **`data/boost-ladder.json` _(Baru)_:** Tangga progresi **DmgAll** (`+15%` → `+30%` → `+35%` → `+51%`) dan **Racial +75%** (_BLoD, DragonBlade, SDKA, Polly Roger, Chaorrupter_) beserta jalur farm tercepatnya.
-- [ ] **`data/factions.json` _(Baru)_:** Reputasi inti (_Blacksmithing, Arcangrove, Mythsong, Brightoak, Good, Evil, DoomWood, Chaos, Ravenloss, Alchemy, Spellcrafting_) → unlock Rank 10 & map/quest farm terbaik.
-- [ ] **`data/dailies-weeklies.json` _(Baru)_:** Checklist harian/mingguan (_Lord of Order_, _TimeInn Exalted Apotheosis_, _Friendship NPCs_, _Void Aura daily_, _Originul_, _Ultra Bosses_) dengan pengecekan kepemilikan item.
-- [ ] **`data/ultras.json` _(Baru)_:** Komposisi 4-class, role taunt/support, dan syarat enhancement untuk Ultra Bosses utama (_Tyndarius, Champion Drakath, Ultra Dage, Ultra Nulgath, Ultra Drago, Ultra Darkon, Ultra Speaker_).
-- [ ] **`data/missions/*.json`:** Perluas dari 3 ke **15–20 misi prioritas** lintas fase level (early/mid/endgame XP, CP, Gold, Rep, BBoA, Blade of Awe, ArchPaladin, StoneCrusher, TimeInn).
+- [x] **`data/classes.json`:** Diperluas dari 16 ke **54 class terkurasi** (`early`, `mid`, `core_support`, `endgame`, `chrono`), lengkap dengan rotasi skill & `modeRecipes` per mode (`farm`, `solo`, `ultra`).
+- [x] **`data/enhancements.json` & `data/shops.json`:** Melengkapi seluruh **18 Forge Enhancements** (Weapon: _Lacerate, Smite, Praxis, Valiance, Elysium, Dauntless, Ravenous, Arcana's Concerto_; Helm: _Vim, Examen, Anima, Pneuma, Hearty_; Cape: _Penitence, Lament, Vainglory, Avarice, Absolution_), 12 recipe siap mode tempur, dan shop Forge advisory (`#2142–#2144`) dengan `verified: false` + unit test guardrail protokol.
+- [x] **`data/boost-ladder.json` _(Baru)_:** Tangga progresi **DmgAll** (`+15%` → `+25%` → `+30%` → `+35%` → `+51%`) dan **Racial** (_Polly Roger, Chaorrupter, BLoD, DragonBlade, SDKA, RGoW_) beserta jalur farm tercepat & link `missionId`.
+- [x] **`data/factions.json` _(Baru)_:** 13 reputasi inti (_Blacksmithing, Arcangrove, Mythsong, Brightoak, Good, Evil, DoomWood, Chaos, Ravenloss, Alchemy, Spellcrafting, Embersea, Sandsea_) → unlock Rank 10 & map/quest farm terbaik.
+- [x] **`data/dailies-weeklies.json` _(Baru)_:** 14 checklist harian/mingguan (_Lord of Order_, _TimeInn Exalted Apotheosis_, _Friendship NPCs_, _Void Aura daily_, _Originul_, _ShadowScythe General_, _Pyromancer_, _Ultra Bosses_) dengan `completedIfAnyItem`.
+- [x] **`data/ultras.json` _(Baru)_:** 8 komposisi 4-class Ultra Boss (_Tyndarius, Champion Drakath, Ultra Dage, Ultra Nulgath, Ultra Drago, Ultra Darkon, Ultra Speaker, TimeInn Trio_) dengan role taunt/support & syarat enhancement tervalidasi silang.
+- [x] **`data/missions/*.json`:** Diperluas dari 3 ke **20 misi prioritas** lintas fase level (early/mid/endgame XP, CP, Gold, 9 Rep inti, BBoA, Blade of Awe, BLoD Spirit Orbs, ArchPaladin, StoneCrusher, TimeInn, Void Aura Daily) lengkap dengan `minLevel`, `targetItems`, & `targetFaction` untuk Phase 4.
 
 **Acceptance Criteria:**
 

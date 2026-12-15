@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "archpaladin-prep",
+  "name": "ArchPaladin — Sacred Magic Quest Prep",
+  "description": "Prep mission for ArchPaladin core support class (Good Rep Rank 10 + Artix's questline in /join darkthronehub).",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15",
+    "notes": "Requires Good Rep Rank 10; starts at Artix in /join darkthronehub."
+  },
+  "role": "solo",
+  "recommendedPreset": "undead",
+  "minLevel": 60,
+  "targetItems": ["ArchPaladin"],
+  "map": "darkthronehub",
+  "cell": "Enter",
+  "pad": "Spawn",
+  "quests": [5467],
+  "drops": ["Sacred Scroll"],
+  "steps": [
+    { "type": "ensureMap", "map": "darkthronehub", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "rep-brightoak",
+  "name": "Brightoak Rep (StoneCrusher 1/3)",
+  "description": "Farm Brightoak Reputation in /join elfhame for StoneCrusher Rank 10 prerequisite.",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "role": "solo",
+  "recommendedPreset": "rep",
+  "minLevel": 40,
+  "targetFaction": { "name": "Brightoak", "targetRank": 10 },
+  "map": "elfhame",
+  "cell": "r2",
+  "pad": "Left",
+  "quests": [4669],
+  "drops": [],
+  "steps": [
+    { "type": "ensureMap", "map": "elfhame", "cell": "r2", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r2", "pad": "Left" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "rep-chaos",
+  "name": "Chaos Rep (Chaos Slayer Berserker / Mystic)",
+  "description": "Rapid Chaos Reputation farming in /join mountdoomskull ('Embrace Your Chaos').",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "role": "farm",
+  "recommendedPreset": "rep",
+  "minLevel": 35,
+  "targetFaction": { "name": "Chaos", "targetRank": 10 },
+  "map": "mountdoomskull",
+  "cell": "b1",
+  "pad": "Left",
+  "quests": [3594],
+  "drops": [],
+  "steps": [
+    { "type": "ensureMap", "map": "mountdoomskull", "cell": "b1", "pad": "Left" },
+    { "type": "ensureCell", "cell": "b1", "pad": "Left" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

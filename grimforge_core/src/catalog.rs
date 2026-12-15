@@ -4,7 +4,7 @@ use crate::CoreError;
 use crate::loadout::{PresetKey, RoleKey};
 use crate::types::{CombatRole, EnhanceableSlot, Priority};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
 const CLASSES_JSON: &str = include_str!("../../data/classes.json");
@@ -13,12 +13,39 @@ const IODA_PICKS_JSON: &str = include_str!("../../data/ioda-picks.json");
 const MILESTONES_JSON: &str = include_str!("../../data/milestones.json");
 const SECRETS_JSON: &str = include_str!("../../data/secrets.json");
 const SHOPS_JSON: &str = include_str!("../../data/shops.json");
+const BOOST_LADDER_JSON: &str = include_str!("../../data/boost-ladder.json");
+const FACTIONS_JSON: &str = include_str!("../../data/factions.json");
+const DAILIES_WEEKLIES_JSON: &str = include_str!("../../data/dailies-weeklies.json");
+const ULTRAS_JSON: &str = include_str!("../../data/ultras.json");
 
+const MISSION_ARCHPALADIN_PREP_JSON: &str =
+    include_str!("../../data/missions/archpaladin-prep.json");
 const MISSION_BBOA_ARANX_JSON: &str = include_str!("../../data/missions/bboa-aranx.json");
+const MISSION_BLADE_OF_AWE_JSON: &str = include_str!("../../data/missions/blade-of-awe.json");
+const MISSION_BLOD_SPIRIT_ORBS_JSON: &str =
+    include_str!("../../data/missions/blod-spirit-orbs.json");
+const MISSION_FIREWAR_XP_GOLD_JSON: &str = include_str!("../../data/missions/firewar-xp-gold.json");
 const MISSION_ICESTORMARENA_CP_JSON: &str =
     include_str!("../../data/missions/icestormarena-cp.json");
+const MISSION_REP_ARCANGROVE_JSON: &str = include_str!("../../data/missions/rep-arcangrove.json");
+const MISSION_REP_BLACKSMITHING_JSON: &str =
+    include_str!("../../data/missions/rep-blacksmithing.json");
+const MISSION_REP_BRIGHTOAK_JSON: &str = include_str!("../../data/missions/rep-brightoak.json");
+const MISSION_REP_CHAOS_JSON: &str = include_str!("../../data/missions/rep-chaos.json");
+const MISSION_REP_DOOMWOOD_JSON: &str = include_str!("../../data/missions/rep-doomwood.json");
+const MISSION_REP_EVIL_JSON: &str = include_str!("../../data/missions/rep-evil.json");
+const MISSION_REP_GOOD_JSON: &str = include_str!("../../data/missions/rep-good.json");
+const MISSION_REP_MYTHSONG_JSON: &str = include_str!("../../data/missions/rep-mythsong.json");
+const MISSION_REP_RAVENLOSS_JSON: &str = include_str!("../../data/missions/rep-ravenloss.json");
+const MISSION_SEVENCIRCLESWAR_GOLD_JSON: &str =
+    include_str!("../../data/missions/sevencircleswar-gold.json");
 const MISSION_SHADOWBATTLEON_EXP_JSON: &str =
     include_str!("../../data/missions/shadowbattleon-exp.json");
+const MISSION_STONECRUSHER_PREP_JSON: &str =
+    include_str!("../../data/missions/stonecrusher-prep.json");
+const MISSION_TIMEINN_EXALTED_JSON: &str =
+    include_str!("../../data/missions/timeinn-exalted-apotheosis.json");
+const MISSION_VOID_AURA_DAILY_JSON: &str = include_str!("../../data/missions/void-aura-daily.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProvenanceSource {
@@ -28,6 +55,10 @@ pub enum ProvenanceSource {
     Wiki,
     #[serde(rename = "upstream-gbot")]
     UpstreamGbot,
+    #[serde(rename = "aqw-hub")]
+    AqwHub,
+    #[serde(rename = "lorepedia")]
+    Lorepedia,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,9 +178,11 @@ pub struct EnhancementsCatalog {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ClassTier {
+    Early,
     Mid,
     CoreSupport,
     Endgame,
+    Chrono,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,8 +206,12 @@ pub struct ClassCatalogEntry {
     pub roles: Vec<CombatRole>,
     pub role_priority: BTreeMap<String, f64>,
     pub enhancement_recipe_id: String,
+    #[serde(default)]
+    pub mode_recipes: BTreeMap<String, String>,
     pub prerequisites: Vec<String>,
     pub skill_rotation: Vec<SkillStep>,
+    #[serde(default)]
+    pub mode_rotations: BTreeMap<String, Vec<SkillStep>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -257,6 +294,136 @@ pub struct IodaPicksCatalog {
     pub recommended_picks: Vec<IodaRecommendedPick>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DmgAllLadderEntry {
+    pub id: String,
+    pub item_name: String,
+    pub boost_percent: u16,
+    pub slot: String,
+    pub min_level: u16,
+    pub map: String,
+    pub route: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission_id: Option<String>,
+    #[serde(default)]
+    pub check_any_item: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RacialLadderEntry {
+    pub id: String,
+    pub item_name: String,
+    pub race: String,
+    pub boost_percent: u16,
+    pub slot: String,
+    pub min_level: u16,
+    pub map: String,
+    pub route: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission_id: Option<String>,
+    #[serde(default)]
+    pub check_any_item: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoostLadderCatalog {
+    pub schema_version: u32,
+    pub provenance: Provenance,
+    pub dmg_all_ladder: Vec<DmgAllLadderEntry>,
+    pub racial_ladder: Vec<RacialLadderEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FactionCatalogEntry {
+    pub name: String,
+    pub priority: Priority,
+    pub unlocks: Vec<String>,
+    pub best_map: String,
+    pub best_method: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FactionsCatalog {
+    pub schema_version: u32,
+    pub provenance: Provenance,
+    pub factions: Vec<FactionCatalogEntry>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskCadence {
+    Daily,
+    Weekly,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyWeeklyTask {
+    pub id: String,
+    pub name: String,
+    pub cadence: TaskCadence,
+    pub priority: Priority,
+    pub map: String,
+    pub summary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission_id: Option<String>,
+    #[serde(default)]
+    pub completed_if_any_item: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailiesWeekliesCatalog {
+    pub schema_version: u32,
+    pub provenance: Provenance,
+    pub tasks: Vec<DailyWeeklyTask>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UltraBossSlot {
+    pub role: String,
+    pub class_name: String,
+    pub taunt: bool,
+    #[serde(default)]
+    pub required_enhancements: Vec<String>,
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UltraBossEntry {
+    pub id: String,
+    pub name: String,
+    pub map: String,
+    pub cadence: TaskCadence,
+    pub recommended_level: u16,
+    pub slots: Vec<UltraBossSlot>,
+    pub key_mechanics: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UltrasCatalog {
+    pub schema_version: u32,
+    pub provenance: Provenance,
+    pub ultras: Vec<UltraBossEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MissionFactionTarget {
+    pub name: String,
+    pub target_rank: u8,
+}
+
 fn default_cell() -> String {
     "Enter".to_string()
 }
@@ -332,6 +499,12 @@ pub struct MissionSpec {
     pub provenance: Provenance,
     pub role: RoleKey,
     pub recommended_preset: PresetKey,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_level: Option<u16>,
+    #[serde(default)]
+    pub target_items: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_faction: Option<MissionFactionTarget>,
     pub map: String,
     #[serde(default = "default_cell")]
     pub cell: String,
@@ -353,10 +526,14 @@ pub struct GameCatalog {
     pub shops: ShopsCatalog,
     pub secrets: SecretsCatalog,
     pub ioda_picks: IodaPicksCatalog,
+    pub boost_ladder: BoostLadderCatalog,
+    pub factions: FactionsCatalog,
+    pub dailies_weeklies: DailiesWeekliesCatalog,
+    pub ultras: UltrasCatalog,
     pub missions: Vec<MissionSpec>,
 }
 
-/// Compact counts of verified entries loaded into the embedded catalog.
+/// Compact counts of entries loaded into the embedded catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CatalogSummary {
     pub classes: usize,
@@ -365,6 +542,10 @@ pub struct CatalogSummary {
     pub shops: usize,
     pub secrets: usize,
     pub ioda_picks: usize,
+    pub boost_ladder: usize,
+    pub factions: usize,
+    pub dailies_weeklies: usize,
+    pub ultras: usize,
     pub missions: usize,
 }
 
@@ -377,6 +558,11 @@ impl GameCatalog {
             shops: self.shops.shops.len(),
             secrets: self.secrets.secrets.len(),
             ioda_picks: self.ioda_picks.recommended_picks.len(),
+            boost_ladder: self.boost_ladder.dmg_all_ladder.len()
+                + self.boost_ladder.racial_ladder.len(),
+            factions: self.factions.factions.len(),
+            dailies_weeklies: self.dailies_weeklies.tasks.len(),
+            ultras: self.ultras.ultras.len(),
             missions: self.missions.len(),
         }
     }
@@ -390,6 +576,10 @@ pub struct RawCatalogJson<'a> {
     pub shops: &'a str,
     pub secrets: &'a str,
     pub ioda_picks: &'a str,
+    pub boost_ladder: &'a str,
+    pub factions: &'a str,
+    pub dailies_weeklies: &'a str,
+    pub ultras: &'a str,
     pub missions: &'a [(&'static str, &'a str)],
 }
 
@@ -425,6 +615,19 @@ pub fn parse_game_catalog(raw: &RawCatalogJson<'_>) -> Result<GameCatalog, CoreE
     let ioda_picks: IodaPicksCatalog = parse_json("ioda-picks.json", raw.ioda_picks)?;
     check_schema_version("ioda-picks.json", ioda_picks.schema_version)?;
 
+    let boost_ladder: BoostLadderCatalog = parse_json("boost-ladder.json", raw.boost_ladder)?;
+    check_schema_version("boost-ladder.json", boost_ladder.schema_version)?;
+
+    let factions: FactionsCatalog = parse_json("factions.json", raw.factions)?;
+    check_schema_version("factions.json", factions.schema_version)?;
+
+    let dailies_weeklies: DailiesWeekliesCatalog =
+        parse_json("dailies-weeklies.json", raw.dailies_weeklies)?;
+    check_schema_version("dailies-weeklies.json", dailies_weeklies.schema_version)?;
+
+    let ultras: UltrasCatalog = parse_json("ultras.json", raw.ultras)?;
+    check_schema_version("ultras.json", ultras.schema_version)?;
+
     let mut missions = Vec::with_capacity(raw.missions.len());
     for &(name, json) in raw.missions {
         let spec: MissionSpec = parse_json(name, json)?;
@@ -432,7 +635,16 @@ pub fn parse_game_catalog(raw: &RawCatalogJson<'_>) -> Result<GameCatalog, CoreE
         missions.push(spec);
     }
 
-    validate_catalog_integrity(&enhancements, &classes, &shops)?;
+    validate_catalog_integrity(
+        &enhancements,
+        &classes,
+        &shops,
+        &boost_ladder,
+        &factions,
+        &dailies_weeklies,
+        &ultras,
+        &missions,
+    )?;
 
     Ok(GameCatalog {
         milestones,
@@ -441,14 +653,24 @@ pub fn parse_game_catalog(raw: &RawCatalogJson<'_>) -> Result<GameCatalog, CoreE
         shops,
         secrets,
         ioda_picks,
+        boost_ladder,
+        factions,
+        dailies_weeklies,
+        ultras,
         missions,
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn validate_catalog_integrity(
     enhancements: &EnhancementsCatalog,
     classes: &ClassesCatalog,
     shops: &ShopsCatalog,
+    boost_ladder: &BoostLadderCatalog,
+    factions: &FactionsCatalog,
+    dailies_weeklies: &DailiesWeekliesCatalog,
+    ultras: &UltrasCatalog,
+    missions: &[MissionSpec],
 ) -> Result<(), CoreError> {
     if !enhancements.recipes.contains_key("physical_lucky") {
         return Err(CoreError::CatalogValidation(
@@ -456,7 +678,15 @@ fn validate_catalog_integrity(
         ));
     }
 
+    let mut seen_classes = HashSet::new();
     for class in &classes.classes {
+        let key = class.name.to_ascii_lowercase();
+        if !seen_classes.insert(key) {
+            return Err(CoreError::CatalogValidation(format!(
+                "duplicate class entry '{}' in classes.json",
+                class.name
+            )));
+        }
         if !enhancements
             .recipes
             .contains_key(&class.enhancement_recipe_id)
@@ -465,6 +695,28 @@ fn validate_catalog_integrity(
                 "class '{}' references missing enhancement recipe '{}'",
                 class.name, class.enhancement_recipe_id
             )));
+        }
+        for (mode, recipe_id) in &class.mode_recipes {
+            if !matches!(mode.as_str(), "farm" | "solo" | "ultra") {
+                return Err(CoreError::CatalogValidation(format!(
+                    "class '{}' has invalid modeRecipes key '{mode}' (expected farm|solo|ultra)",
+                    class.name
+                )));
+            }
+            if !enhancements.recipes.contains_key(recipe_id) {
+                return Err(CoreError::CatalogValidation(format!(
+                    "class '{}' mode '{mode}' references missing enhancement recipe '{recipe_id}'",
+                    class.name
+                )));
+            }
+        }
+        for mode in class.mode_rotations.keys() {
+            if !matches!(mode.as_str(), "farm" | "solo" | "ultra") {
+                return Err(CoreError::CatalogValidation(format!(
+                    "class '{}' has invalid modeRotations key '{mode}' (expected farm|solo|ultra)",
+                    class.name
+                )));
+            }
         }
     }
 
@@ -509,6 +761,15 @@ fn validate_catalog_integrity(
         }
     }
 
+    // Protocol-ID guardrail: verified:true ShopIDs require live-dump provenance.
+    if shops.provenance.source != ProvenanceSource::LiveDump
+        && shops.shops.iter().any(|s| s.verified)
+    {
+        return Err(CoreError::CatalogValidation(
+            "shops.json marks shops verified=true without live-dump provenance".to_string(),
+        ));
+    }
+
     let shop_verified: HashMap<u32, bool> =
         shops.shops.iter().map(|s| (s.id, s.verified)).collect();
     for (name, meta) in &enhancements.tiers.standard {
@@ -540,6 +801,102 @@ fn validate_catalog_integrity(
         }
     }
 
+    let mut mission_ids = HashSet::new();
+    for mission in missions {
+        if !mission_ids.insert(mission.id.as_str()) {
+            return Err(CoreError::CatalogValidation(format!(
+                "duplicate mission id '{}' across data/missions/*.json",
+                mission.id
+            )));
+        }
+    }
+
+    let faction_names: HashSet<String> = factions
+        .factions
+        .iter()
+        .map(|f| f.name.to_ascii_lowercase())
+        .collect();
+    for mission in missions {
+        if let Some(target) = &mission.target_faction
+            && !faction_names.contains(&target.name.to_ascii_lowercase())
+        {
+            return Err(CoreError::CatalogValidation(format!(
+                "mission '{}' references unknown faction '{}' in factions.json",
+                mission.id, target.name
+            )));
+        }
+    }
+
+    for entry in &boost_ladder.dmg_all_ladder {
+        if let Some(mid) = &entry.mission_id
+            && !mission_ids.contains(mid.as_str())
+        {
+            return Err(CoreError::CatalogValidation(format!(
+                "boost-ladder dmgAll entry '{}' references unknown missionId '{mid}'",
+                entry.id
+            )));
+        }
+    }
+    for entry in &boost_ladder.racial_ladder {
+        if let Some(mid) = &entry.mission_id
+            && !mission_ids.contains(mid.as_str())
+        {
+            return Err(CoreError::CatalogValidation(format!(
+                "boost-ladder racial entry '{}' references unknown missionId '{mid}'",
+                entry.id
+            )));
+        }
+    }
+    for faction in &factions.factions {
+        if let Some(mid) = &faction.mission_id
+            && !mission_ids.contains(mid.as_str())
+        {
+            return Err(CoreError::CatalogValidation(format!(
+                "faction '{}' references unknown missionId '{mid}'",
+                faction.name
+            )));
+        }
+    }
+    for task in &dailies_weeklies.tasks {
+        if let Some(mid) = &task.mission_id
+            && !mission_ids.contains(mid.as_str())
+        {
+            return Err(CoreError::CatalogValidation(format!(
+                "daily/weekly task '{}' references unknown missionId '{mid}'",
+                task.id
+            )));
+        }
+    }
+
+    for ultra in &ultras.ultras {
+        if ultra.slots.len() != 4 {
+            return Err(CoreError::CatalogValidation(format!(
+                "ultra boss '{}' must define a 4-class composition (got {})",
+                ultra.id,
+                ultra.slots.len()
+            )));
+        }
+        for slot in &ultra.slots {
+            if !seen_classes.contains(&slot.class_name.to_ascii_lowercase()) {
+                return Err(CoreError::CatalogValidation(format!(
+                    "ultra boss '{}' slot '{}' references unknown class '{}'",
+                    ultra.id, slot.role, slot.class_name
+                )));
+            }
+            for enh_name in &slot.required_enhancements {
+                let exists = enhancements.tiers.standard.contains_key(enh_name)
+                    || enhancements.tiers.awe.contains_key(enh_name)
+                    || enhancements.tiers.forge.contains_key(enh_name);
+                if !exists {
+                    return Err(CoreError::CatalogValidation(format!(
+                        "ultra boss '{}' slot '{}' references unknown enhancement '{enh_name}'",
+                        ultra.id, slot.role
+                    )));
+                }
+            }
+        }
+    }
+
     Ok(())
 }
 
@@ -552,14 +909,55 @@ pub fn embedded_catalog() -> Result<&'static GameCatalog, &'static CoreError> {
 /// Loads all embedded `data/*.json` catalogs and `data/missions/*.json` mission specs.
 pub fn load_embedded_catalog() -> Result<GameCatalog, CoreError> {
     const EMBEDDED_MISSIONS: &[(&str, &str)] = &[
+        (
+            "missions/archpaladin-prep.json",
+            MISSION_ARCHPALADIN_PREP_JSON,
+        ),
         ("missions/bboa-aranx.json", MISSION_BBOA_ARANX_JSON),
+        ("missions/blade-of-awe.json", MISSION_BLADE_OF_AWE_JSON),
+        (
+            "missions/blod-spirit-orbs.json",
+            MISSION_BLOD_SPIRIT_ORBS_JSON,
+        ),
+        (
+            "missions/firewar-xp-gold.json",
+            MISSION_FIREWAR_XP_GOLD_JSON,
+        ),
         (
             "missions/icestormarena-cp.json",
             MISSION_ICESTORMARENA_CP_JSON,
         ),
+        ("missions/rep-arcangrove.json", MISSION_REP_ARCANGROVE_JSON),
+        (
+            "missions/rep-blacksmithing.json",
+            MISSION_REP_BLACKSMITHING_JSON,
+        ),
+        ("missions/rep-brightoak.json", MISSION_REP_BRIGHTOAK_JSON),
+        ("missions/rep-chaos.json", MISSION_REP_CHAOS_JSON),
+        ("missions/rep-doomwood.json", MISSION_REP_DOOMWOOD_JSON),
+        ("missions/rep-evil.json", MISSION_REP_EVIL_JSON),
+        ("missions/rep-good.json", MISSION_REP_GOOD_JSON),
+        ("missions/rep-mythsong.json", MISSION_REP_MYTHSONG_JSON),
+        ("missions/rep-ravenloss.json", MISSION_REP_RAVENLOSS_JSON),
+        (
+            "missions/sevencircleswar-gold.json",
+            MISSION_SEVENCIRCLESWAR_GOLD_JSON,
+        ),
         (
             "missions/shadowbattleon-exp.json",
             MISSION_SHADOWBATTLEON_EXP_JSON,
+        ),
+        (
+            "missions/stonecrusher-prep.json",
+            MISSION_STONECRUSHER_PREP_JSON,
+        ),
+        (
+            "missions/timeinn-exalted-apotheosis.json",
+            MISSION_TIMEINN_EXALTED_JSON,
+        ),
+        (
+            "missions/void-aura-daily.json",
+            MISSION_VOID_AURA_DAILY_JSON,
         ),
     ];
 
@@ -570,6 +968,10 @@ pub fn load_embedded_catalog() -> Result<GameCatalog, CoreError> {
         shops: SHOPS_JSON,
         secrets: SECRETS_JSON,
         ioda_picks: IODA_PICKS_JSON,
+        boost_ladder: BOOST_LADDER_JSON,
+        factions: FACTIONS_JSON,
+        dailies_weeklies: DAILIES_WEEKLIES_JSON,
+        ultras: ULTRAS_JSON,
         missions: EMBEDDED_MISSIONS,
     })
 }
@@ -583,13 +985,57 @@ mod tests {
         let catalog = load_embedded_catalog().expect("all embedded data/*.json must parse");
         let summary = catalog.summary();
 
-        assert!(summary.classes >= 15);
-        assert!(summary.recipes >= 6);
+        assert!(
+            summary.classes >= 45 && summary.classes <= 60,
+            "expected 45-60 curated classes, got {}",
+            summary.classes
+        );
+        assert!(summary.recipes >= 10);
         assert!(summary.milestones >= 7);
-        assert!(summary.shops >= 14);
+        assert!(summary.shops >= 17);
         assert!(summary.secrets >= 9);
         assert!(summary.ioda_picks >= 5);
-        assert_eq!(summary.missions, 3);
+        assert!(summary.boost_ladder >= 10);
+        assert!(summary.factions >= 11);
+        assert!(summary.dailies_weeklies >= 10);
+        assert!(summary.ultras >= 7);
+        assert!(
+            summary.missions >= 15 && summary.missions <= 20,
+            "expected 15-20 curated missions, got {}",
+            summary.missions
+        );
+    }
+
+    #[test]
+    fn protocol_id_guardrail_keeps_unverified_forge_and_shops_gated() {
+        let catalog = load_embedded_catalog().expect("embedded catalog must parse");
+
+        // All Forge enhancements must remain verified=false until live-dump confirmed.
+        assert_eq!(catalog.enhancements.tiers.forge.len(), 18);
+        for (name, meta) in &catalog.enhancements.tiers.forge {
+            assert!(
+                !meta.verified,
+                "Forge enhancement '{name}' must remain verified=false without live-dump proof"
+            );
+        }
+
+        // Only live-dump proven Standard/Awe shops may be verified=true.
+        let allowed_verified_shops: HashSet<u32> = HashSet::from([147, 633, 636, 639, 763, 765]);
+        for shop in &catalog.shops.shops {
+            if shop.verified {
+                assert!(
+                    allowed_verified_shops.contains(&shop.id),
+                    "Shop #{} ('{}') cannot be verified=true without live-dump proof",
+                    shop.id,
+                    shop.name
+                );
+            }
+        }
+        assert!(
+            catalog.enhancements.proc_ids.is_empty()
+                && catalog.enhancements.forge_pattern_ids.is_empty(),
+            "No guessed ProcID or Forge EnhPatternID entries without live-dump proof"
+        );
     }
 
     #[test]
@@ -605,6 +1051,13 @@ mod tests {
                 class.name,
                 class.enhancement_recipe_id
             );
+            for (mode, recipe_id) in &class.mode_recipes {
+                assert!(
+                    catalog.enhancements.recipes.contains_key(recipe_id),
+                    "class '{}' mode '{mode}' references missing recipe '{recipe_id}'",
+                    class.name
+                );
+            }
         }
     }
 
@@ -618,6 +1071,10 @@ mod tests {
             shops: &bad_shops,
             secrets: SECRETS_JSON,
             ioda_picks: IODA_PICKS_JSON,
+            boost_ladder: BOOST_LADDER_JSON,
+            factions: FACTIONS_JSON,
+            dailies_weeklies: DAILIES_WEEKLIES_JSON,
+            ultras: ULTRAS_JSON,
             missions: &[],
         })
         .expect_err("schemaVersion 99 must fail validation");
@@ -629,5 +1086,52 @@ mod tests {
                 version: 99
             }
         ));
+    }
+
+    #[test]
+    fn rejects_broken_cross_catalog_references() {
+        let bad_ultras = ULTRAS_JSON.replace("\"ArchPaladin\"", "\"NonExistentClass\"");
+        let err = parse_game_catalog(&RawCatalogJson {
+            milestones: MILESTONES_JSON,
+            enhancements: ENHANCEMENTS_JSON,
+            classes: CLASSES_JSON,
+            shops: SHOPS_JSON,
+            secrets: SECRETS_JSON,
+            ioda_picks: IODA_PICKS_JSON,
+            boost_ladder: BOOST_LADDER_JSON,
+            factions: FACTIONS_JSON,
+            dailies_weeklies: DAILIES_WEEKLIES_JSON,
+            ultras: &bad_ultras,
+            missions: &[
+                ("missions/bboa-aranx.json", MISSION_BBOA_ARANX_JSON),
+                (
+                    "missions/blod-spirit-orbs.json",
+                    MISSION_BLOD_SPIRIT_ORBS_JSON,
+                ),
+                (
+                    "missions/timeinn-exalted-apotheosis.json",
+                    MISSION_TIMEINN_EXALTED_JSON,
+                ),
+                (
+                    "missions/void-aura-daily.json",
+                    MISSION_VOID_AURA_DAILY_JSON,
+                ),
+                (
+                    "missions/rep-blacksmithing.json",
+                    MISSION_REP_BLACKSMITHING_JSON,
+                ),
+                ("missions/rep-arcangrove.json", MISSION_REP_ARCANGROVE_JSON),
+                ("missions/rep-mythsong.json", MISSION_REP_MYTHSONG_JSON),
+                ("missions/rep-brightoak.json", MISSION_REP_BRIGHTOAK_JSON),
+                ("missions/rep-good.json", MISSION_REP_GOOD_JSON),
+                ("missions/rep-evil.json", MISSION_REP_EVIL_JSON),
+                ("missions/rep-doomwood.json", MISSION_REP_DOOMWOOD_JSON),
+                ("missions/rep-chaos.json", MISSION_REP_CHAOS_JSON),
+                ("missions/rep-ravenloss.json", MISSION_REP_RAVENLOSS_JSON),
+            ],
+        })
+        .expect_err("unknown class in ultras.json must fail referential validation");
+
+        assert!(err.to_string().contains("NonExistentClass"));
     }
 }

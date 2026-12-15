@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "blade-of-awe",
+  "name": "Blade of Awe — Runes Found Farm",
+  "description": "Farm Escherion in /join escherion for Runes Found (final bottleneck for Blade of Awe & Awe Enhancements at /join museum).",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15",
+    "notes": "Accept 'Find the Runes!' (Quest 2937) from Valencia in /join museum before starting."
+  },
+  "role": "solo",
+  "recommendedPreset": "chaos",
+  "minLevel": 30,
+  "targetItems": ["Blade of Awe"],
+  "map": "escherion",
+  "cell": "Boss",
+  "pad": "Left",
+  "quests": [2937],
+  "drops": ["Runes Found!", "Escherion's Helm"],
+  "steps": [
+    { "type": "ensureMap", "map": "escherion", "cell": "Boss", "pad": "Left" },
+    { "type": "ensureCell", "cell": "Boss", "pad": "Left" },
+    { "type": "killFor", "monster": "Escherion", "itemName": "Runes Found!", "quantity": "1", "isTemp": false }
+  ]
+}

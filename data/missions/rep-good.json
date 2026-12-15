@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "rep-good",
+  "name": "Good Rep (ArchPaladin Prerequisite)",
+  "description": "Farm Good Reputation in /join castleundead for ArchPaladin Rank 10 requirement.",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "role": "farm",
+  "recommendedPreset": "rep",
+  "minLevel": 20,
+  "targetFaction": { "name": "Good", "targetRank": 10 },
+  "map": "castleundead",
+  "cell": "Enter",
+  "pad": "Spawn",
+  "quests": [369],
+  "drops": [],
+  "steps": [
+    { "type": "ensureMap", "map": "castleundead", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

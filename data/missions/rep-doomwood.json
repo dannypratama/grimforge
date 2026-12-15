@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "rep-doomwood",
+  "name": "DoomWood Rep (Necromancer -> Blaze Binder)",
+  "description": "Farm DoomWood Reputation in /join battleunderb while stacking Bone Dust & Undead Essence.",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "role": "farm",
+  "recommendedPreset": "rep",
+  "minLevel": 25,
+  "targetFaction": { "name": "DoomWood", "targetRank": 10 },
+  "map": "battleunderb",
+  "cell": "Enter",
+  "pad": "Spawn",
+  "quests": [1151, 1152],
+  "drops": ["Bone Dust", "Undead Essence"],
+  "steps": [
+    { "type": "ensureMap", "map": "battleunderb", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

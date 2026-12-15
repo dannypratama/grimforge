@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "stonecrusher-prep",
+  "name": "StoneCrusher — Brightoak Guardian Spirit",
+  "description": "Fast Brightoak Rep farm in /join elfhame to finish the final prerequisite for StoneCrusher (with Arcangrove R10 & Mythsong R10).",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15",
+    "notes": "Complete Elfhame storyline first; combine with Rep Boost + +25% Rep cape/armor."
+  },
+  "role": "solo",
+  "recommendedPreset": "rep",
+  "minLevel": 50,
+  "targetItems": ["StoneCrusher"],
+  "targetFaction": { "name": "Brightoak", "targetRank": 10 },
+  "map": "elfhame",
+  "cell": "r2",
+  "pad": "Left",
+  "quests": [4669],
+  "drops": [],
+  "steps": [
+    { "type": "ensureMap", "map": "elfhame", "cell": "r2", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r2", "pad": "Left" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

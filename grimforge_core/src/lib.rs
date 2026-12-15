@@ -40,8 +40,10 @@ pub use auditor::{
     render_audit_markdown,
 };
 pub use catalog::{
-    CatalogSummary, GameCatalog, MissionSpec, MissionStep, Provenance, ProvenanceSource,
-    embedded_catalog, load_embedded_catalog,
+    BoostLadderCatalog, CatalogSummary, DailiesWeekliesCatalog, DailyWeeklyTask, DmgAllLadderEntry,
+    FactionCatalogEntry, FactionsCatalog, GameCatalog, MissionFactionTarget, MissionSpec,
+    MissionStep, Provenance, ProvenanceSource, RacialLadderEntry, TaskCadence, UltraBossEntry,
+    UltraBossSlot, UltrasCatalog, embedded_catalog, load_embedded_catalog,
 };
 pub use enhancements::{
     EnhancementPlan, EnhancementStep, EnhancementTier, LockedForgeUpgrade, OutdatedClassEntry,

@@ -1,9 +1,10 @@
 {
   "schemaVersion": 1,
   "provenance": {
-    "verified": true,
-    "source": "wiki",
-    "verifiedAt": "2026-12-15"
+    "verified": false,
+    "source": "aqw-hub",
+    "verifiedAt": "2026-12-15",
+    "notes": "Curated 50-class progression catalog spanning early stepping stones, mid-game staples, core supports, endgame meta, and primary Chronomancers with mode-aware enhancement recipes and skill rotations."
   },
   "classes": [
     {
@@ -11,9 +12,15 @@
       "tier": "endgame",
       "roles": ["farm"],
       "rolePriority": { "farm": 100 },
-      "enhancementRecipeId": "caster_wizard",
+      "enhancementRecipeId": "farm_caster_elysium",
+      "modeRecipes": { "farm": "farm_caster_elysium", "solo": "caster_wizard" },
       "prerequisites": ["Level 100", "ArchMage questline (/join archmage)"],
-      "skillRotation": []
+      "skillRotation": [
+        { "index": "3", "text": "Arcane Sigil" },
+        { "index": "2", "text": "Arcane Bolt" },
+        { "index": "4", "text": "Astral Flux" },
+        { "index": "5", "text": "Corporeal Ascension" }
+      ]
     },
     {
       "name": "Legion Revenant",
@@ -21,6 +28,7 @@
       "roles": ["farm", "support", "solo", "ultra"],
       "rolePriority": { "farm": 95, "support": 92, "solo": 82, "ultra": 96 },
       "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "farm_caster_elysium", "solo": "caster_wizard", "ultra": "ultra_support_wizard" },
       "prerequisites": ["Infinite Legion Dark Caster", "Level 80", "Legion Fealty 1-3"],
       "skillRotation": [
         { "index": "4", "text": "Depraved Empowerment" },
@@ -30,71 +38,18 @@
       ]
     },
     {
-      "name": "ArchFiend",
-      "tier": "core_support",
-      "roles": ["farm", "support"],
-      "rolePriority": { "farm": 90, "support": 60 },
-      "enhancementRecipeId": "farm_lucky_hv",
-      "prerequisites": ["Abyssal Contract / Nulgath Nation farm"],
-      "skillRotation": [
-        { "index": "2", "text": "Abyssal Contract" },
-        { "index": "3", "text": "Fiendish Strike" },
-        { "index": "4", "text": "Infernal Pact" },
-        { "index": "1", "text": "Basic Attack" }
-      ]
-    },
-    {
-      "name": "Vampire Lord",
-      "tier": "mid",
-      "roles": ["farm"],
-      "rolePriority": { "farm": 80 },
-      "enhancementRecipeId": "farm_lucky_hv",
-      "prerequisites": ["Mogloween seasonal (October)"],
-      "skillRotation": [
-        { "index": "5", "text": "Aspect of the Bat" },
-        { "index": "2", "text": "Blood Siphon" },
-        { "index": "3", "text": "Ghoul Minion" },
-        { "index": "4", "text": "Vampire's Kiss" }
-      ]
-    },
-    {
-      "name": "Blaze Binder",
-      "tier": "mid",
-      "roles": ["farm"],
-      "rolePriority": { "farm": 78 },
+      "name": "Arcana Invoker",
+      "tier": "endgame",
+      "roles": ["solo", "farm", "ultra"],
+      "rolePriority": { "solo": 94, "farm": 92, "ultra": 88 },
       "enhancementRecipeId": "caster_wizard",
-      "prerequisites": ["Embersea Rep Rank 10", "DoomWood Rep Rank 10", "Pyromancer", "Necromancer"],
+      "modeRecipes": { "farm": "farm_caster_elysium", "solo": "caster_wizard", "ultra": "ultra_support_wizard" },
+      "prerequisites": ["Darkon / Elegy endgame farm or Ultra Drago/Darkon Insignias"],
       "skillRotation": [
-        { "index": "2", "text": "Combustion Blaze" },
-        { "index": "3", "text": "Choking Shadow Smoke" },
-        { "index": "4", "text": "Dark Fire" },
-        { "index": "5", "text": "Fire in Your Skin" }
-      ]
-    },
-    {
-      "name": "Master Ranger",
-      "tier": "mid",
-      "roles": ["farm"],
-      "rolePriority": { "farm": 65 },
-      "enhancementRecipeId": "farm_lucky_hv",
-      "prerequisites": ["Sandsea Rep Rank 10"],
-      "skillRotation": [
-        { "index": "2", "text": "Explosive Arrow" },
-        { "index": "3", "text": "Vampiric Shot" },
-        { "index": "4", "text": "Scorching Arrow" }
-      ]
-    },
-    {
-      "name": "Shaman",
-      "tier": "mid",
-      "roles": ["farm", "solo"],
-      "rolePriority": { "farm": 68, "solo": 55 },
-      "enhancementRecipeId": "caster_wizard",
-      "prerequisites": ["Arcangrove Rep Rank 10"],
-      "skillRotation": [
-        { "index": "2", "text": "Ancestors' Flame" },
-        { "index": "3", "text": "Hydrophobia" },
-        { "index": "4", "text": "Dry Lightning" }
+        { "index": "4", "text": "The Fool" },
+        { "index": "2", "text": "Arcana Strike" },
+        { "index": "3", "text": "Tarot Weave" },
+        { "index": "5", "text": "The World" }
       ]
     },
     {
@@ -103,6 +58,7 @@
       "roles": ["solo"],
       "rolePriority": { "solo": 98 },
       "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "solo": "physical_lucky", "ultra": "ultra_dps_physical" },
       "prerequisites": ["15 Roentgenium of Nulgath", "Void Crystal A & B"],
       "skillRotation": [
         { "index": "4", "text": "Armageddon" },
@@ -117,8 +73,14 @@
       "roles": ["solo", "ultra"],
       "rolePriority": { "solo": 97, "ultra": 94 },
       "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "solo": "physical_lucky", "ultra": "ultra_dps_physical" },
       "prerequisites": ["Champion Drakath Insignias (Weekly Ultra)"],
-      "skillRotation": []
+      "skillRotation": [
+        { "index": "4", "text": "Chaotic Onslaught" },
+        { "index": "3", "text": "Unleash Chaos" },
+        { "index": "2", "text": "Fury of Chaos" },
+        { "index": "5", "text": "Chaos Strike" }
+      ]
     },
     {
       "name": "Verus DoomKnight",
@@ -126,39 +88,73 @@
       "roles": ["solo", "support", "ultra"],
       "rolePriority": { "solo": 92, "support": 88, "ultra": 92 },
       "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "solo": "physical_lucky", "ultra": "ultra_dps_physical" },
       "prerequisites": ["Verus DoomKnight questline (/join terminatemple)"],
-      "skillRotation": []
+      "skillRotation": [
+        { "index": "2", "text": "Doom Slash" },
+        { "index": "3", "text": "Wither" },
+        { "index": "4", "text": "Shadow Ruin" },
+        { "index": "5", "text": "Verus Oblivion" }
+      ]
     },
     {
       "name": "Dragon of Time",
       "tier": "endgame",
-      "roles": ["solo", "farm"],
-      "rolePriority": { "solo": 86, "farm": 84 },
-      "enhancementRecipeId": "caster_wizard",
+      "roles": ["solo", "farm", "ultra"],
+      "rolePriority": { "solo": 86, "farm": 84, "ultra": 82 },
+      "enhancementRecipeId": "tank_healer",
+      "modeRecipes": { "farm": "tank_healer", "solo": "tank_healer", "ultra": "tank_healer" },
       "prerequisites": ["Dragon of Time questline (/join classhallc)"],
-      "skillRotation": []
-    },
-    {
-      "name": "Arcana Invoker",
-      "tier": "endgame",
-      "roles": ["solo", "farm"],
-      "rolePriority": { "solo": 94, "farm": 92 },
-      "enhancementRecipeId": "caster_wizard",
-      "prerequisites": ["Darkon / Elegy endgame farm or Ultra Drago/Darkon Insignias"],
-      "skillRotation": []
-    },
-    {
-      "name": "LightCaster",
-      "tier": "core_support",
-      "roles": ["solo", "support", "ultra"],
-      "rolePriority": { "solo": 85, "support": 85, "ultra": 86 },
-      "enhancementRecipeId": "caster_wizard",
-      "prerequisites": ["1,000 ACs (Evolved LightCaster Armor) + Level 80 + LightMage"],
       "skillRotation": [
-        { "index": "2", "text": "Lingering Light" },
-        { "index": "3", "text": "Illuminate" },
-        { "index": "4", "text": "Spotlight" },
-        { "index": "5", "text": "Burned by Light" }
+        { "index": "4", "text": "Hero's Heartbeat" },
+        { "index": "3", "text": "Burning Fates" },
+        { "index": "2", "text": "Devouring Flames" },
+        { "index": "5", "text": "Dragon's Will" }
+      ]
+    },
+    {
+      "name": "Yami no Ronin",
+      "tier": "endgame",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 88 },
+      "enhancementRecipeId": "dodge_thief",
+      "modeRecipes": { "solo": "dodge_thief" },
+      "prerequisites": ["Yami no Ronin questline (/join darkally)"],
+      "skillRotation": [
+        { "index": "4", "text": "Flash" },
+        { "index": "2", "text": "Kyuketsu" },
+        { "index": "5", "text": "Jigen Kogeki" },
+        { "index": "3", "text": "Yami" }
+      ]
+    },
+    {
+      "name": "Sovereign of Storms",
+      "tier": "endgame",
+      "roles": ["farm", "solo"],
+      "rolePriority": { "farm": 86, "solo": 84 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "farm_caster_elysium", "solo": "caster_wizard" },
+      "prerequisites": ["Cold Thunder saga endgame merge (/join thunderfang)"],
+      "skillRotation": [
+        { "index": "2", "text": "Storm Surge" },
+        { "index": "3", "text": "Tempest Call" },
+        { "index": "4", "text": "Gale Barrier" },
+        { "index": "5", "text": "Sovereign Wrath" }
+      ]
+    },
+    {
+      "name": "Martial Artist",
+      "tier": "endgame",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 85 },
+      "enhancementRecipeId": "dodge_thief",
+      "modeRecipes": { "solo": "dodge_thief", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["Martial Artist questline (/join dragonkoi)"],
+      "skillRotation": [
+        { "index": "2", "text": "Opening Stance" },
+        { "index": "3", "text": "Flowing Palm" },
+        { "index": "4", "text": "Iron Guard" },
+        { "index": "5", "text": "Finishing Blow" }
       ]
     },
     {
@@ -167,6 +163,7 @@
       "roles": ["support", "ultra"],
       "rolePriority": { "support": 100, "ultra": 100 },
       "enhancementRecipeId": "support_lucky",
+      "modeRecipes": { "solo": "support_lucky", "ultra": "ultra_support_lucky" },
       "prerequisites": ["10 Daily Quests at /join battleoff"],
       "skillRotation": [
         { "index": "2", "text": "Order of Magnitude" },
@@ -181,6 +178,7 @@
       "roles": ["support", "solo", "ultra"],
       "rolePriority": { "support": 96, "solo": 80, "ultra": 98 },
       "enhancementRecipeId": "support_lucky",
+      "modeRecipes": { "solo": "physical_lucky", "ultra": "ultra_support_lucky" },
       "prerequisites": ["Good Rep Rank 10 + ArchPaladin questline (/join darkthronehub)"],
       "skillRotation": [
         { "index": "2", "text": "Commandment" },
@@ -195,6 +193,7 @@
       "roles": ["support", "solo", "ultra"],
       "rolePriority": { "support": 90, "solo": 72, "ultra": 90 },
       "enhancementRecipeId": "support_wizard",
+      "modeRecipes": { "solo": "caster_wizard", "ultra": "ultra_support_wizard" },
       "prerequisites": ["Arcangrove R10", "Brightoak R10", "Mythsong R10"],
       "skillRotation": [
         { "index": "2", "text": "Stalagmite" },
@@ -204,13 +203,332 @@
       ]
     },
     {
+      "name": "LightCaster",
+      "tier": "core_support",
+      "roles": ["solo", "support", "ultra"],
+      "rolePriority": { "solo": 85, "support": 85, "ultra": 86 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "solo": "caster_wizard", "ultra": "ultra_support_wizard" },
+      "prerequisites": ["1,000 ACs (Evolved LightCaster Armor) + Level 80 + LightMage"],
+      "skillRotation": [
+        { "index": "2", "text": "Lingering Light" },
+        { "index": "3", "text": "Illuminate" },
+        { "index": "4", "text": "Spotlight" },
+        { "index": "5", "text": "Burned by Light" }
+      ]
+    },
+    {
+      "name": "ArchFiend",
+      "tier": "core_support",
+      "roles": ["farm", "support"],
+      "rolePriority": { "farm": 90, "support": 60 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky" },
+      "prerequisites": ["Abyssal Contract / Nulgath Nation farm"],
+      "skillRotation": [
+        { "index": "2", "text": "Abyssal Contract" },
+        { "index": "3", "text": "Fiendish Strike" },
+        { "index": "4", "text": "Infernal Pact" },
+        { "index": "1", "text": "Basic Attack" }
+      ]
+    },
+    {
+      "name": "Frostval Barbarian",
+      "tier": "core_support",
+      "roles": ["support", "farm"],
+      "rolePriority": { "support": 82, "farm": 70 },
+      "enhancementRecipeId": "support_lucky",
+      "modeRecipes": { "farm": "farm_lucky_hv", "ultra": "ultra_support_lucky" },
+      "prerequisites": ["Frostval seasonal (December, /join curio or /join icewindpass)"],
+      "skillRotation": [
+        { "index": "2", "text": "Enrage" },
+        { "index": "3", "text": "Frosty Strike" },
+        { "index": "4", "text": "Chilling Shout" },
+        { "index": "5", "text": "Winter's Wrath" }
+      ]
+    },
+    {
+      "name": "Arachnomancer",
+      "tier": "core_support",
+      "roles": ["support", "solo"],
+      "rolePriority": { "support": 84, "solo": 68 },
+      "enhancementRecipeId": "dodge_thief",
+      "modeRecipes": { "solo": "dodge_thief", "ultra": "ultra_support_lucky" },
+      "prerequisites": ["Ravenloss Rep Rank 10"],
+      "skillRotation": [
+        { "index": "4", "text": "Toxic Fangs" },
+        { "index": "5", "text": "Slingshot Web" },
+        { "index": "2", "text": "Venom Strike" },
+        { "index": "3", "text": "Spider's Grace" }
+      ]
+    },
+    {
+      "name": "Chrono ShadowHunter",
+      "tier": "chrono",
+      "roles": ["solo", "ultra"],
+      "rolePriority": { "solo": 99, "ultra": 95 },
+      "enhancementRecipeId": "chrono_nuke",
+      "modeRecipes": { "solo": "chrono_nuke", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["2024 Calendar / 6,000 ACs (/join heromart)"],
+      "skillRotation": [
+        { "index": "3", "text": "Shadow Reload" },
+        { "index": "4", "text": "Gunslinger Shot" },
+        { "index": "5", "text": "Temporal Execution" },
+        { "index": "2", "text": "Quickdraw" }
+      ]
+    },
+    {
+      "name": "TimeKeeper",
+      "tier": "chrono",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 96 },
+      "enhancementRecipeId": "dodge_thief",
+      "modeRecipes": { "solo": "dodge_thief" },
+      "prerequisites": ["6,000 ACs (/join heromart)"],
+      "skillRotation": [
+        { "index": "2", "text": "Temporal Rift" },
+        { "index": "3", "text": "Time Shift" },
+        { "index": "4", "text": "Paradox" },
+        { "index": "5", "text": "Temporal Blast" }
+      ]
+    },
+    {
+      "name": "ShadowWeaver of Time",
+      "tier": "chrono",
+      "roles": ["solo", "ultra"],
+      "rolePriority": { "solo": 95, "ultra": 89 },
+      "enhancementRecipeId": "chrono_nuke",
+      "modeRecipes": { "solo": "chrono_nuke", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["6,000 ACs (/join heromart)"],
+      "skillRotation": [
+        { "index": "5", "text": "Temporal Eclipse" },
+        { "index": "4", "text": "Silhouette" },
+        { "index": "2", "text": "Shadow Strike" },
+        { "index": "3", "text": "Umbral Slash" }
+      ]
+    },
+    {
+      "name": "Nechronomancer",
+      "tier": "chrono",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 91 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "modeRecipes": { "farm": "farm_lucky_hv" },
+      "prerequisites": ["6,000 ACs (/join heromart)"],
+      "skillRotation": [
+        { "index": "4", "text": "Grave Pact" },
+        { "index": "2", "text": "Rift Harvest" },
+        { "index": "3", "text": "Soul Fracture" },
+        { "index": "5", "text": "Chrono Ruin" }
+      ]
+    },
+    {
+      "name": "Quantum Chronomancer",
+      "tier": "chrono",
+      "roles": ["support", "ultra", "solo"],
+      "rolePriority": { "support": 93, "ultra": 95, "solo": 87 },
+      "enhancementRecipeId": "ultra_support_lucky",
+      "modeRecipes": { "solo": "chrono_nuke", "ultra": "ultra_support_lucky" },
+      "prerequisites": ["6,000 ACs (/join heromart)"],
+      "skillRotation": [
+        { "index": "2", "text": "Quantum Rift" },
+        { "index": "3", "text": "Entangle" },
+        { "index": "4", "text": "Superposition" },
+        { "index": "5", "text": "Collapse" }
+      ]
+    },
+    {
+      "name": "Obsidian Paladin Chronomancer",
+      "tier": "chrono",
+      "roles": ["support", "ultra"],
+      "rolePriority": { "support": 95, "ultra": 96 },
+      "enhancementRecipeId": "tank_healer",
+      "modeRecipes": { "ultra": "tank_healer", "solo": "tank_healer" },
+      "prerequisites": ["6,000 ACs (/join heromart)"],
+      "skillRotation": [
+        { "index": "2", "text": "Chrono Ward" },
+        { "index": "3", "text": "Time Mend" },
+        { "index": "4", "text": "Sanctified Seal" },
+        { "index": "5", "text": "Radiant Hour" }
+      ]
+    },
+    {
+      "name": "Chrono Prime",
+      "tier": "chrono",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 91 },
+      "enhancementRecipeId": "chrono_nuke",
+      "modeRecipes": { "solo": "chrono_nuke" },
+      "prerequisites": ["6,000 ACs (/join heromart)"],
+      "skillRotation": [
+        { "index": "2", "text": "Rift Strike" },
+        { "index": "3", "text": "Prime Momentum" },
+        { "index": "4", "text": "Temporal Surge" },
+        { "index": "5", "text": "Time Collapse" }
+      ]
+    },
+    {
+      "name": "Continuum Chronomancer",
+      "tier": "chrono",
+      "roles": ["solo", "support", "ultra"],
+      "rolePriority": { "solo": 90, "support": 88, "ultra": 91 },
+      "enhancementRecipeId": "chrono_nuke",
+      "modeRecipes": { "solo": "chrono_nuke", "ultra": "ultra_support_lucky" },
+      "prerequisites": ["6,000 ACs (/join heromart)"],
+      "skillRotation": [
+        { "index": "2", "text": "Continuum Cut" },
+        { "index": "3", "text": "Temporal Flow" },
+        { "index": "4", "text": "Time Anchor" },
+        { "index": "5", "text": "Infinity Burst" }
+      ]
+    },
+    {
+      "name": "Vampire Lord",
+      "tier": "mid",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 80 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "modeRecipes": { "farm": "farm_lucky_hv" },
+      "prerequisites": ["Mogloween seasonal (October)"],
+      "skillRotation": [
+        { "index": "5", "text": "Aspect of the Bat" },
+        { "index": "2", "text": "Blood Siphon" },
+        { "index": "3", "text": "Ghoul Minion" },
+        { "index": "4", "text": "Vampire's Kiss" }
+      ]
+    },
+    {
+      "name": "Blaze Binder",
+      "tier": "mid",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 78 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "farm_caster_elysium", "solo": "caster_wizard" },
+      "prerequisites": ["Embersea Rep Rank 10", "DoomWood Rep Rank 10", "Pyromancer", "Necromancer"],
+      "skillRotation": [
+        { "index": "2", "text": "Combustion Blaze" },
+        { "index": "3", "text": "Choking Shadow Smoke" },
+        { "index": "4", "text": "Dark Fire" },
+        { "index": "5", "text": "Fire in Your Skin" }
+      ]
+    },
+    {
+      "name": "Dark Lord",
+      "tier": "mid",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 77 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "modeRecipes": { "farm": "farm_lucky_hv" },
+      "prerequisites": ["May the 4th seasonal (/join murdermoon)"],
+      "skillRotation": [
+        { "index": "2", "text": "Force Choke" },
+        { "index": "3", "text": "Saber Throw" },
+        { "index": "4", "text": "Dark Rage" },
+        { "index": "5", "text": "Force Lightning" }
+      ]
+    },
+    {
+      "name": "ShadowScythe General",
+      "tier": "mid",
+      "roles": ["farm", "solo"],
+      "rolePriority": { "farm": 75, "solo": 70 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky" },
+      "prerequisites": ["100 Shadow Shields (Daily /join shadowfall or Sigrid Sunshield)"],
+      "skillRotation": [
+        { "index": "2", "text": "Shadow Strike" },
+        { "index": "3", "text": "Shadow Cleave" },
+        { "index": "4", "text": "Shadow Shield" },
+        { "index": "5", "text": "Shadow Nuke" }
+      ]
+    },
+    {
+      "name": "Eternal Inversionist",
+      "tier": "mid",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 74 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "modeRecipes": { "farm": "farm_lucky_hv" },
+      "prerequisites": ["Eternal Rep Rank 10 (/join fourthdimention)"],
+      "skillRotation": [
+        { "index": "2", "text": "Invert" },
+        { "index": "3", "text": "Reverse" },
+        { "index": "4", "text": "Flip" },
+        { "index": "5", "text": "Overturn" }
+      ]
+    },
+    {
+      "name": "Infinite Legion Dark Caster",
+      "tier": "mid",
+      "roles": ["farm", "solo"],
+      "rolePriority": { "farm": 73, "solo": 67 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "caster_wizard", "solo": "caster_wizard" },
+      "prerequisites": ["2,000 Legion Tokens (/join underworld — required for Legion Revenant)"],
+      "skillRotation": [
+        { "index": "2", "text": "Arcane Bolt" },
+        { "index": "3", "text": "Soul Siphon" },
+        { "index": "4", "text": "Dark Contract" },
+        { "index": "5", "text": "Legion Surge" }
+      ]
+    },
+    {
+      "name": "Shaman",
+      "tier": "mid",
+      "roles": ["farm", "solo"],
+      "rolePriority": { "farm": 68, "solo": 55 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "farm_caster_elysium", "solo": "caster_wizard" },
+      "prerequisites": ["Arcangrove Rep Rank 10"],
+      "skillRotation": [
+        { "index": "2", "text": "Ancestors' Flame" },
+        { "index": "3", "text": "Hydrophobia" },
+        { "index": "4", "text": "Dry Lightning" }
+      ]
+    },
+    {
+      "name": "Master Ranger",
+      "tier": "mid",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 65 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "modeRecipes": { "farm": "farm_lucky_hv" },
+      "prerequisites": ["Sandsea Rep Rank 10"],
+      "skillRotation": [
+        { "index": "2", "text": "Explosive Arrow" },
+        { "index": "3", "text": "Vampiric Shot" },
+        { "index": "4", "text": "Scorching Arrow" }
+      ]
+    },
+    {
+      "name": "Legion DoomKnight",
+      "tier": "mid",
+      "roles": ["solo", "ultra"],
+      "rolePriority": { "solo": 81, "ultra": 85 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "solo": "physical_lucky", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["2,000 Legion Tokens (Dage's Birthday seasonal — March, staple vs Ultra Dage)"],
+      "skillRotation": [
+        { "index": "2", "text": "Imminent Doom" },
+        { "index": "3", "text": "Soul Siphon" },
+        { "index": "4", "text": "Lingering Decay" },
+        { "index": "5", "text": "Doom's Wrath" }
+      ]
+    },
+    {
       "name": "Chrono Assassin",
       "tier": "mid",
       "roles": ["solo"],
       "rolePriority": { "solo": 76 },
       "enhancementRecipeId": "dodge_thief",
+      "modeRecipes": { "solo": "dodge_thief" },
       "prerequisites": ["12 Svelgr Fangs (/join tachyon)"],
-      "skillRotation": []
+      "skillRotation": [
+        { "index": "2", "text": "Rift Slash" },
+        { "index": "3", "text": "Temporal Dodge" },
+        { "index": "4", "text": "Quickstep" },
+        { "index": "5", "text": "Time Slice" }
+      ]
     },
     {
       "name": "Chaos Slayer Berserker",
@@ -218,8 +536,284 @@
       "roles": ["solo", "farm"],
       "rolePriority": { "solo": 74, "farm": 72 },
       "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky" },
       "prerequisites": ["Chaos Rep Rank 10"],
-      "skillRotation": []
+      "skillRotation": [
+        { "index": "3", "text": "Enigma" },
+        { "index": "2", "text": "Chaos Strike" },
+        { "index": "4", "text": "Surge" },
+        { "index": "5", "text": "Pandemonium" }
+      ]
+    },
+    {
+      "name": "Chaos Slayer Mystic",
+      "tier": "mid",
+      "roles": ["solo", "farm"],
+      "rolePriority": { "solo": 74, "farm": 72 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky" },
+      "prerequisites": ["Chaos Rep Rank 10"],
+      "skillRotation": [
+        { "index": "3", "text": "Enigma" },
+        { "index": "2", "text": "Chaos Strike" },
+        { "index": "4", "text": "Surge" },
+        { "index": "5", "text": "Pandemonium" }
+      ]
+    },
+    {
+      "name": "Cryomancer",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 73 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "solo": "caster_wizard" },
+      "prerequisites": ["84 Glacera Ice Tokens (Daily /join frozenruins)"],
+      "skillRotation": [
+        { "index": "2", "text": "Frostbite" },
+        { "index": "3", "text": "Chilling Winds" },
+        { "index": "4", "text": "Glacial Shield" },
+        { "index": "5", "text": "Freezing Flame" }
+      ]
+    },
+    {
+      "name": "Glacial Berserker",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 75 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "solo": "physical_lucky" },
+      "prerequisites": ["Glacera Rep Rank 10 (Frostval seasonal /join icewindpass)"],
+      "skillRotation": [
+        { "index": "2", "text": "Glacial Smash" },
+        { "index": "3", "text": "Cold Blood" },
+        { "index": "4", "text": "Frozen Fury" },
+        { "index": "5", "text": "Avalanche" }
+      ]
+    },
+    {
+      "name": "HighSeas Commander",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 71 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "solo": "physical_lucky" },
+      "prerequisites": ["10 Years Played Book of Lore reward (/join highseas)"],
+      "skillRotation": [
+        { "index": "2", "text": "Broadside" },
+        { "index": "3", "text": "Parley" },
+        { "index": "4", "text": "All Hands" },
+        { "index": "5", "text": "Cannonade" }
+      ]
+    },
+    {
+      "name": "DragonSlayer General",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 72 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "solo": "physical_lucky" },
+      "prerequisites": ["DragonSlayer Rank 10 + Enchanted Scales (/join dragontown — shreds Dragonkin)"],
+      "skillRotation": [
+        { "index": "2", "text": "Scale Splitter" },
+        { "index": "3", "text": "Dragon's Bane" },
+        { "index": "4", "text": "Wyrm Ward" },
+        { "index": "5", "text": "Slayer's Execute" }
+      ]
+    },
+    {
+      "name": "Horc Evader",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 70 },
+      "enhancementRecipeId": "dodge_thief",
+      "modeRecipes": { "solo": "dodge_thief" },
+      "prerequisites": ["Horc Rep Rank 10 (/join bloodtusk — early 100% dodge soloist)"],
+      "skillRotation": [
+        { "index": "2", "text": "Evade" },
+        { "index": "3", "text": "Quick Slash" },
+        { "index": "4", "text": "Shadow Step" },
+        { "index": "5", "text": "Ambush" }
+      ]
+    },
+    {
+      "name": "Lycan",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 68 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "solo": "physical_lucky" },
+      "prerequisites": ["Lycan Rep Rank 10 (/join lycan)"],
+      "skillRotation": [
+        { "index": "2", "text": "Vicious Rend" },
+        { "index": "3", "text": "Howl" },
+        { "index": "4", "text": "Feral Bite" },
+        { "index": "5", "text": "Blood Moon" }
+      ]
+    },
+    {
+      "name": "Pyromancer",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 64 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "solo": "caster_wizard" },
+      "prerequisites": ["84 Shurpu Blaze Tokens (Daily /join xancave — needed for Blaze Binder)"],
+      "skillRotation": [
+        { "index": "2", "text": "Searing" },
+        { "index": "3", "text": "Flame Orb" },
+        { "index": "4", "text": "Scorched" },
+        { "index": "5", "text": "Withering" }
+      ]
+    },
+    {
+      "name": "Necromancer",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 62 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "solo": "caster_wizard" },
+      "prerequisites": ["DoomWood Rep Rank 10 + Creature Shard (/join necropolis — needed for Blaze Binder)"],
+      "skillRotation": [
+        { "index": "5", "text": "Summon Minion" },
+        { "index": "2", "text": "Weaken" },
+        { "index": "3", "text": "Command Undead" },
+        { "index": "4", "text": "Infect" }
+      ]
+    },
+    {
+      "name": "Scarlet Sorceress",
+      "tier": "early",
+      "roles": ["farm", "solo"],
+      "rolePriority": { "farm": 62, "solo": 60 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "caster_wizard", "solo": "caster_wizard" },
+      "prerequisites": ["Level 50 + Blood Sorceress (/join towerofmirrors)"],
+      "skillRotation": [
+        { "index": "2", "text": "Scarlet Burst" },
+        { "index": "3", "text": "Sanguine Pulse" },
+        { "index": "4", "text": "Crimson Veil" },
+        { "index": "5", "text": "Blood Ritual" }
+      ]
+    },
+    {
+      "name": "Blood Sorceress",
+      "tier": "early",
+      "roles": ["farm", "solo"],
+      "rolePriority": { "farm": 54, "solo": 52 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "caster_wizard", "solo": "caster_wizard" },
+      "prerequisites": ["Drop from Scarletta in /join towerofmirrors (best starter AoE farmer)"],
+      "skillRotation": [
+        { "index": "2", "text": "Blood Bolt" },
+        { "index": "3", "text": "Crimson Drain" },
+        { "index": "4", "text": "Hemostasis" },
+        { "index": "5", "text": "Blood Burst" }
+      ]
+    },
+    {
+      "name": "Imperial Chunin",
+      "tier": "early",
+      "roles": ["farm", "support"],
+      "rolePriority": { "farm": 60, "support": 55 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "modeRecipes": { "farm": "farm_lucky_hv" },
+      "prerequisites": ["Yokai Rep Rank 10 (/join yokaiwar)"],
+      "skillRotation": [
+        { "index": "2", "text": "Chi Blast" },
+        { "index": "3", "text": "Whirling Winds" },
+        { "index": "4", "text": "Focus" },
+        { "index": "5", "text": "Imperial Gale" }
+      ]
+    },
+    {
+      "name": "Oracle",
+      "tier": "early",
+      "roles": ["solo", "support"],
+      "rolePriority": { "solo": 50, "support": 58 },
+      "enhancementRecipeId": "support_lucky",
+      "modeRecipes": { "solo": "support_lucky" },
+      "prerequisites": ["Free in Game Menu -> Shops -> Class Shop (reliable early boss soloist)"],
+      "skillRotation": [
+        { "index": "2", "text": "Foresight" },
+        { "index": "3", "text": "Precognition" },
+        { "index": "4", "text": "Destiny" },
+        { "index": "5", "text": "Prophecy" }
+      ]
+    },
+    {
+      "name": "LightMage",
+      "tier": "early",
+      "roles": ["solo", "support"],
+      "rolePriority": { "solo": 58, "support": 62 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "solo": "caster_wizard" },
+      "prerequisites": ["1,000 ACs (Evolved LightCaster Armor) — upgrades into LightCaster at Lv 80"],
+      "skillRotation": [
+        { "index": "2", "text": "Light Bolt" },
+        { "index": "3", "text": "Illuminate" },
+        { "index": "4", "text": "Radiant Ward" },
+        { "index": "5", "text": "Solar Flare" }
+      ]
+    },
+    {
+      "name": "Mage",
+      "tier": "early",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 40 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "caster_wizard" },
+      "prerequisites": ["Starter class (/join trainers)"],
+      "skillRotation": [
+        { "index": "2", "text": "Fireball" },
+        { "index": "3", "text": "Ice Shard" },
+        { "index": "4", "text": "Arcane Shield" },
+        { "index": "5", "text": "Explosion" }
+      ]
+    },
+    {
+      "name": "Ninja",
+      "tier": "early",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 45 },
+      "enhancementRecipeId": "dodge_thief",
+      "modeRecipes": { "solo": "dodge_thief" },
+      "prerequisites": ["Starter class (/join trainers)"],
+      "skillRotation": [
+        { "index": "2", "text": "Shadowblade" },
+        { "index": "3", "text": "Shadowburn" },
+        { "index": "4", "text": "Blur" },
+        { "index": "5", "text": "Assassinate" }
+      ]
+    },
+    {
+      "name": "Warrior",
+      "tier": "early",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 35 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "solo": "physical_lucky" },
+      "prerequisites": ["Starter class (/join trainers)"],
+      "skillRotation": [
+        { "index": "2", "text": "Sever" },
+        { "index": "3", "text": "Impale" },
+        { "index": "4", "text": "Decimate" },
+        { "index": "5", "text": "Prepare Strike" }
+      ]
+    },
+    {
+      "name": "Healer",
+      "tier": "early",
+      "roles": ["support"],
+      "rolePriority": { "support": 40 },
+      "enhancementRecipeId": "tank_healer",
+      "modeRecipes": { "solo": "tank_healer" },
+      "prerequisites": ["Starter class (/join trainers)"],
+      "skillRotation": [
+        { "index": "2", "text": "Healing Word" },
+        { "index": "3", "text": "Heartbeat" },
+        { "index": "4", "text": "Energy Flow" },
+        { "index": "5", "text": "Clear Mind" }
+      ]
     }
   ],
   "utilityPets": [

@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15",
+    "notes": "Core progression factions required for Forge enhancements, Ultra support classes, Blaze Binder, and endgame consumables."
+  },
+  "factions": [
+    {
+      "name": "Blacksmithing",
+      "priority": "critical",
+      "unlocks": ["All Forge Helm/Cape enhancements (Rank 4)", "Endgame Forge Weapon enhancements: Valiance, Elysium, Dauntless, Ravenous, Arcana's Concerto (Rank 10)"],
+      "bestMap": "hydrachallenge",
+      "bestMethod": "Farm 'For Science!' (Quest 8736) in /join hydrachallenge or /join forge daily crafting quests with Rep Boost + +25% Rep gear.",
+      "missionId": "rep-blacksmithing"
+    },
+    {
+      "name": "Arcangrove",
+      "priority": "high",
+      "unlocks": ["Shaman", "Evolved Shaman", "1/3 Prerequisite for StoneCrusher"],
+      "bestMap": "arcangrove",
+      "bestMethod": "Stack Rayst's repeatable quests in /join arcangrove (or Swag Token A turn-ins in /join collection if Member).",
+      "missionId": "rep-arcangrove"
+    },
+    {
+      "name": "Mythsong",
+      "priority": "high",
+      "unlocks": ["1/3 Prerequisite for StoneCrusher"],
+      "bestMap": "beehive",
+      "bestMethod": "Kill Kimberly in /join palooza or stack repeatable quests in /join beehive / /join mythsong.",
+      "missionId": "rep-mythsong"
+    },
+    {
+      "name": "Brightoak",
+      "priority": "high",
+      "unlocks": ["1/3 Prerequisite for StoneCrusher"],
+      "bestMap": "elfhame",
+      "bestMethod": "Complete Elfhame storyline then repeat Guardian Spirit's 'Defeat the Guardian Spirit' quest in /join elfhame.",
+      "missionId": "rep-brightoak"
+    },
+    {
+      "name": "Good",
+      "priority": "high",
+      "unlocks": ["ArchPaladin prerequisite", "Paladin / Light-themed merge shops"],
+      "bestMap": "castleundead",
+      "bestMethod": "Repeat 'Tomb with a View' or skeletal kills in /join castleundead / /join poisonforest.",
+      "missionId": "rep-good"
+    },
+    {
+      "name": "Evil",
+      "priority": "high",
+      "unlocks": ["Sepulchure's DoomKnight Armor", "Evil-aligned endgame quests"],
+      "bestMap": "castleundead",
+      "bestMethod": "Repeat 'Bone-afide' / 'Youthanize' in /join castleundead / /join shadowfall.",
+      "missionId": "rep-evil"
+    },
+    {
+      "name": "DoomWood",
+      "priority": "high",
+      "unlocks": ["Necromancer (required for Blaze Binder)", "BLoD synergy quests"],
+      "bestMap": "battleunderb",
+      "bestMethod": "Stack Lightguard Keep repeatable quests while farming Spirit Orbs in /join battleunderb.",
+      "missionId": "rep-doomwood"
+    },
+    {
+      "name": "Chaos",
+      "priority": "medium",
+      "unlocks": ["Chaos Slayer Berserker / Mystic", "Mount Doomskull Chaos storyline"],
+      "bestMap": "mountdoomskull",
+      "bestMethod": "Complete 'Embrace Your Chaos' in /join mountdoomskull (very fast Rank 10 with Rep Boost).",
+      "missionId": "rep-chaos"
+    },
+    {
+      "name": "Ravenloss",
+      "priority": "medium",
+      "unlocks": ["Arachnomancer (+100% DoT / +100% outgoing damage party debuff support)"],
+      "bestMap": "weaverwar",
+      "bestMethod": "Repeat 'Slay the Spiderkin' in /join weaverwar or /join twilightedge.",
+      "missionId": "rep-ravenloss"
+    },
+    {
+      "name": "Alchemy",
+      "priority": "high",
+      "unlocks": ["Endgame Potions, Tonics & Elixirs (Fate/Sage Tonic, Potent Malevolence/Battle Elixir, Honor Potion)"],
+      "bestMap": "alchemyacademy",
+      "bestMethod": "Brew Dragon Runestone potions in /join alchemyacademy with Rep Boost equipped."
+    },
+    {
+      "name": "Spellcrafting",
+      "priority": "high",
+      "unlocks": ["Scroll of Enrage (mandatory taunt scroll for Ultra Bosses)", "Scroll of Lifesteal / Decay"],
+      "bestMap": "spellcraft",
+      "bestMethod": "Craft Ink -> Scrolls in /join spellcraft (Rank 8 unlocks Scroll of Enrage)."
+    },
+    {
+      "name": "Embersea",
+      "priority": "medium",
+      "unlocks": ["Blaze Binder (with DoomWood Rank 10 + Pyromancer + Necromancer)"],
+      "bestMap": "fireforge",
+      "bestMethod": "Complete Embersea saga quests in /join fireforge / /join feverfew."
+    },
+    {
+      "name": "Sandsea",
+      "priority": "medium",
+      "unlocks": ["Master Ranger (fast early-mid AoE farmer)"],
+      "bestMap": "sandsea",
+      "bestMethod": "Complete Sandsea storyline quests in /join sandsea / /join pyramid."
+    }
+  ]
+}

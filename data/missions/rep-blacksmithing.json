@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "rep-blacksmithing",
+  "name": "Blacksmithing Rep (Forge Rank 4 -> 10)",
+  "description": "Farm Blacksmithing Reputation in /join hydrachallenge ('For Science!', Quest 8736) to unlock all Forge Helm, Cape, and Weapon quests.",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15",
+    "notes": "Equip Rep Boost + +25% Rep gear; requires Level 60+ for smooth Hydra Challenge clears."
+  },
+  "role": "farm",
+  "recommendedPreset": "rep",
+  "minLevel": 60,
+  "targetFaction": { "name": "Blacksmithing", "targetRank": 10 },
+  "map": "hydrachallenge",
+  "cell": "h25",
+  "pad": "Left",
+  "quests": [8736],
+  "drops": ["Hydra Scale"],
+  "steps": [
+    { "type": "ensureMap", "map": "hydrachallenge", "cell": "h25", "pad": "Left" },
+    { "type": "ensureCell", "cell": "h25", "pad": "Left" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

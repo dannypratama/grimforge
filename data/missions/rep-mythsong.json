@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "rep-mythsong",
+  "name": "Mythsong Rep (StoneCrusher 1/3)",
+  "description": "Farm Mythsong Reputation in /join beehive via repeatable quests for StoneCrusher Rank 10 prerequisite.",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "role": "farm",
+  "recommendedPreset": "rep",
+  "minLevel": 30,
+  "targetFaction": { "name": "Mythsong", "targetRank": 10 },
+  "map": "beehive",
+  "cell": "r1",
+  "pad": "Left",
+  "quests": [4829],
+  "drops": [],
+  "steps": [
+    { "type": "ensureMap", "map": "beehive", "cell": "r1", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r1", "pad": "Left" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

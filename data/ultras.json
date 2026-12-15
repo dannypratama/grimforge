@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": false,
+    "source": "aqw-hub",
+    "verifiedAt": "2026-12-15",
+    "notes": "Standard 4-player Ultra Boss compositions, taunt/support assignments, and Forge/Awe enhancement guidelines."
+  },
+  "ultras": [
+    {
+      "id": "ultra-tyndarius",
+      "name": "Ultra Avatar Tyndarius",
+      "map": "ultratyndarius",
+      "cadence": "daily",
+      "recommendedLevel": 80,
+      "slots": [
+        { "role": "Tank / Orb Taunt", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Awe Blast", "Penitence"], "notes": "Keep Commandment & Righteous Seal up; taunt left/right Fire Orb." },
+        { "role": "Main Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Maintain Quelling Wave and heal team through orb bursts." },
+        { "role": "AoE DPS / Orb Taunt", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Focus Fire Orbs first while taunting Tyndarius or opposite orb." },
+        { "role": "Flex DPS / Support", "className": "Chaos Avenger", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternative: StoneCrusher or Verus DoomKnight." }
+      ],
+      "keyMechanics": "Destroy both Fire Orbs before burning Tyndarius; taunt boss/orbs with Scroll of Enrage so buffs stay intact."
+    },
+    {
+      "id": "champion-drakath",
+      "name": "Ultra Champion Drakath",
+      "map": "championdrakath",
+      "cadence": "weekly",
+      "recommendedLevel": 90,
+      "slots": [
+        { "role": "Primary Taunter / DPS", "className": "Chaos Avenger", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Taunt every 2M HP threshold (18M, 16M, ..., 2M) with built-in Skill 2 taunt or Scroll of Enrage." },
+        { "role": "Damage Reduction / Heal", "className": "ArchPaladin", "taunt": false, "requiredEnhancements": ["Awe Blast", "Penitence"], "notes": "Time Skill 4 (Righteous Seal) before nuke thresholds; avoid wasting heal right before nuke." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep all buffs rolling and heal immediately after threshold nukes." },
+        { "role": "Support / Mana & Haste", "className": "StoneCrusher", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Alternative: Legion Revenant or LightCaster for faster sub-2M burn." }
+      ],
+      "keyMechanics": "Every 2M HP Drakath casts a massive nuke that must be taunted by Chaos Avenger/taunter; burst rapidly below 2M HP."
+    },
+    {
+      "id": "ultra-dage",
+      "name": "Ultra Dage the Evil",
+      "map": "ultradage",
+      "cadence": "weekly",
+      "recommendedLevel": 90,
+      "slots": [
+        { "role": "Decay / DPS", "className": "Legion DoomKnight", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Maintains Decay to block Dage's massive self-heal." },
+        { "role": "Bruiser DPS", "className": "Chaos Avenger", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Do NOT use heal skills when Noxious Decay is active; rely on Health Vamp / Dauntless." },
+        { "role": "Support / Haste", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Do NOT press Skill 3 heal! Buff with 2/4/5 only." },
+        { "role": "Support / Debuff", "className": "Legion Revenant", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Alternative: ArchPaladin (no heal) or Verus DoomKnight." }
+      ],
+      "keyMechanics": "Healing skills kill your party! Equip Health Vamp or Dauntless, run into the glowing safe zone on 'Charge', and never cast heals."
+    },
+    {
+      "id": "ultra-nulgath",
+      "name": "Ultra Nulgath",
+      "map": "ultranulgath",
+      "cadence": "weekly",
+      "recommendedLevel": 90,
+      "slots": [
+        { "role": "Loop Taunter 1", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternate Scroll of Enrage taunts on Nulgath with Legion Revenant." },
+        { "role": "Loop Taunter 2 / Cleave", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Cleave Overfiend Blade down quickly while sharing taunt rotation." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep party haste/crit/heals maxed." },
+        { "role": "Main DPS", "className": "Dragon of Time", "taunt": false, "requiredEnhancements": ["Elysium", "Hearty"], "notes": "Alternative: Verus DoomKnight or Chrono ShadowHunter." }
+      ],
+      "keyMechanics": "Kill Overfiend Blade immediately whenever it spawns (otherwise Nulgath wipes the room) and loop Scroll of Enrage on Nulgath."
+    },
+    {
+      "id": "ultra-drago",
+      "name": "Ultra King Drago",
+      "map": "ultradrago",
+      "cadence": "weekly",
+      "recommendedLevel": 90,
+      "slots": [
+        { "role": "Taunter / Executioner Focus", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Awe Blast", "Penitence"], "notes": "Taunt Executioner Dene / Drago during stun phases." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Maintain steady heals and buffs." },
+        { "role": "AoE / Debuff", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Focus Bowmaster Algie first, then Executioner Dene, then Drago." },
+        { "role": "Main DPS", "className": "Chaos Avenger", "taunt": false, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternative: Dragon of Time or Verus DoomKnight." }
+      ],
+      "keyMechanics": "Kill order: Bowmaster Algie -> Executioner Dene -> King Drago. Taunt Drago on shield/stun warnings."
+    },
+    {
+      "id": "ultra-darkon",
+      "name": "Ultra Darkon",
+      "map": "ultradarkon",
+      "cadence": "weekly",
+      "recommendedLevel": 95,
+      "slots": [
+        { "role": "Taunter / Support", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Loop Scroll of Enrage on Darkon's phase transitions." },
+        { "role": "Healer / Cleanse", "className": "LightCaster", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Time heal carefully during Seed phase (never overheal when Darkon's seed inverts healing)." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Hold Skill 3 heal during Seed HP-invert window." },
+        { "role": "Burst / Sustain Support", "className": "StoneCrusher", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Alternative: ArchPaladin or Dragon of Time." }
+      ],
+      "keyMechanics": "Watch the 'Seed' HP threshold: stop healing briefly during HP inversion, loop taunt in phase 2, and burst final 4.5M HP."
+    },
+    {
+      "id": "ultra-speaker",
+      "name": "Ultra First Speaker",
+      "map": "ultraspeaker",
+      "cadence": "weekly",
+      "recommendedLevel": 100,
+      "slots": [
+        { "role": "Taunter 1 (Truth)", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Follow strict 4-player taunt chart for Truth & Listen zones." },
+        { "role": "Taunter 2 (Truth / Heal)", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Taunt scheduled Truth hits and time Righteous Seal for zone drops." },
+        { "role": "Taunter 3 (Core Support)", "className": "Lord of Order", "taunt": true, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Stand in red zone when not taunting; sync heals after Truth." },
+        { "role": "DPS / Zone Flex", "className": "Verus DoomKnight", "taunt": true, "requiredEnhancements": ["Dauntless", "Penitence"], "notes": "Alternative: Quantum Chronomancer or Obsidian Paladin Chronomancer." }
+      ],
+      "keyMechanics": "Requires coordinated 4-player taunt rotation (Scroll of Enrage) and stepping into/out of 'Listen' zones on cue."
+    },
+    {
+      "id": "timeinn-trio",
+      "name": "TimeInn Ultra Trio (Ezrajal / Warden / Engineer)",
+      "map": "timeinn",
+      "cadence": "daily",
+      "recommendedLevel": 80,
+      "slots": [
+        { "role": "Tank / Heal", "className": "ArchPaladin", "taunt": false, "requiredEnhancements": ["Awe Blast", "Penitence"], "notes": "Essential sustain across all 3 TimeInn bosses." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep buffs & heals rolling; stop attacking during Ezrajal's Counter Attack." },
+        { "role": "Mana & Haste Support", "className": "StoneCrusher", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Alternative: Legion Revenant." },
+        { "role": "Main DPS", "className": "LightCaster", "taunt": false, "requiredEnhancements": ["Valiance", "Vainglory"], "notes": "Alternative: Void Highlord, Chaos Avenger, or Verus DoomKnight." }
+      ],
+      "keyMechanics": "Ezrajal: stop attacking on Counter Attack; Warden: heal through Shockwave; Engineer: kill Defense Drone -> Attack Drone -> Engineer."
+    }
+  ]
+}
