@@ -13,13 +13,14 @@ use crate::theme::{
 };
 use crate::{GbotDialogRequest, ShellOutput};
 use egui::{
-    Color32, ComboBox, Context, CornerRadius, Label, Margin, RichText, ScrollArea, Stroke,
-    TextEdit, Ui, vec2,
+    Color32, ComboBox, Context, CornerRadius, Label, Margin, Pos2, Response, RichText, ScrollArea,
+    Sense, Stroke, StrokeKind, TextEdit, TextStyle, TextWrapMode, Ui, WidgetText, vec2,
 };
+use grimforge_core::catalog::ClassTier;
 use grimforge_core::{
     AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, EnhanceableSlot, EquipmentSlot,
-    GameCatalog, MissionReadiness, PresetKey, Priority, SnapshotDiff, TipAction, YearsSource,
-    compile_mission_spec, evaluate_mission_readiness, export_ai_context_prompt,
+    GameCatalog, ItemLocation, MissionReadiness, PresetKey, Priority, SnapshotDiff, TipAction,
+    YearsSource, compile_mission_spec, evaluate_mission_readiness, export_ai_context_prompt,
     parse_and_compile_ai_plan,
 };
 use grimlite_bot::Bot;
@@ -76,16 +77,40 @@ fn years_source_text(src: YearsSource, s: &Strings) -> &'static str {
     }
 }
 
-fn pill(ui: &mut Ui, text: &str, color: Color32) {
+fn class_tier_style(tier: ClassTier) -> (&'static str, Color32) {
+    match tier {
+        ClassTier::Endgame => ("Endgame", AqwPalette::GOLD_SOFT),
+        ClassTier::Chrono => ("Chrono", Color32::from_rgb(196, 148, 255)),
+        ClassTier::CoreSupport => ("Core Support", AqwPalette::ONLINE_GREEN),
+        ClassTier::Mid => ("Mid", AqwPalette::CLASS_CYAN),
+        ClassTier::Early => ("Early", AqwPalette::TEXT_SECONDARY),
+    }
+}
+
+fn pill(ui: &mut Ui, text: &str, color: Color32) -> Response {
     let bg = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 30);
-    egui::Frame::new()
-        .fill(bg)
-        .stroke(Stroke::new(1.0, color))
-        .corner_radius(CornerRadius::same(3))
-        .inner_margin(Margin::symmetric(6, 1))
-        .show(ui, |ui| {
-            ui.label(RichText::new(text).size(10.0).strong().color(color));
-        });
+    let galley = WidgetText::from(RichText::new(text).size(10.5).strong().color(color))
+        .into_galley(
+            ui,
+            Some(TextWrapMode::Extend),
+            f32::INFINITY,
+            TextStyle::Body,
+        );
+    let pad = vec2(7.0, 2.5);
+    let desired = galley.size() + pad * 2.0;
+    let (rect, resp) = ui.allocate_exact_size(desired, Sense::hover());
+    if ui.is_rect_visible(rect) {
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(3),
+            bg,
+            Stroke::new(1.0, color),
+            StrokeKind::Inside,
+        );
+        let text_pos = Pos2::new(rect.left() + pad.x, rect.center().y - galley.size().y * 0.5);
+        ui.painter().galley(text_pos, galley, color);
+    }
+    resp
 }
 
 fn wrap_label(ui: &mut Ui, text: RichText) {
@@ -586,16 +611,35 @@ fn show_overview_tab(
     });
 
     if !report.owned_meta_classes.is_empty() {
-        section_header(ui, s.sec_owned_classes);
+        section_header(
+            ui,
+            &format!(
+                "{} ({})",
+                s.sec_owned_classes,
+                report.owned_meta_classes.len()
+            ),
+        );
         aqw_card(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(5.0, 5.0);
+                ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                 for cls in &report.owned_meta_classes {
-                    pill(
-                        ui,
-                        &format!("{} R{}", cls.name, cls.rank),
-                        AqwPalette::CLASS_CYAN,
+                    let (tier_name, color) = class_tier_style(cls.tier);
+                    let roles = cls
+                        .roles
+                        .iter()
+                        .map(|r| role_label(*r))
+                        .collect::<Vec<_>>()
+                        .join(" / ");
+                    let loc = match cls.location {
+                        ItemLocation::Bank => "Bank",
+                        ItemLocation::Inventory => "Inventory",
+                        ItemLocation::House => "House",
+                    };
+                    let tip = format!(
+                        "{} (Rank {})\nTier: {tier_name} | Roles: {roles}\nEnh Lv {} | {loc}",
+                        cls.name, cls.rank, cls.enh_level
                     );
+                    pill(ui, &format!("{} R{}", cls.name, cls.rank), color).on_hover_text(tip);
                 }
             });
         });
@@ -1502,5 +1546,72 @@ fn rebuild_selected_mission(
             ));
         }
         Err(err) => bridge.set_error_message(err.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn owned_class_pills_wrap_atomically_without_vertical_collapse() {
+        let ctx = Context::default();
+        let classes = [
+            "Void Highlord R10",
+            "Legion Revenant R10",
+            "ArchPaladin R10",
+            "StoneCrusher R10",
+            "LightCaster R10",
+            "ArchFiend R10",
+            "Arachnomancer R6",
+            "Vampire Lord R10",
+            "Blaze Binder R10",
+            "Infinite Legion Dark Caster R10",
+            "Master Ranger R10",
+            "Chaos Slayer Berserker R10",
+            "Lord of Order R10",
+            "Dragon of Time R10",
+            "Chaos Avenger R10",
+            "Verus DoomKnight R10",
+        ];
+
+        let mut pill_rects = Vec::new();
+        let mut container_right = 0.0_f32;
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.set_max_width(420.0);
+            aqw_card(ui, |ui| {
+                container_right = ui.max_rect().right();
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                    for label in classes {
+                        let resp = pill(ui, label, AqwPalette::CLASS_CYAN);
+                        pill_rects.push((label, resp.rect));
+                    }
+                });
+            });
+        });
+        output.textures_delta.clear();
+
+        assert_eq!(pill_rects.len(), classes.len());
+        let mut distinct_rows = std::collections::BTreeSet::new();
+        for (label, rect) in &pill_rects {
+            assert!(
+                rect.height() <= 24.0,
+                "pill `{label}` collapsed vertically with height {}",
+                rect.height()
+            );
+            assert!(
+                rect.right() <= container_right + 1.0,
+                "pill `{label}` overflowed container right ({} > {})",
+                rect.right(),
+                container_right
+            );
+            distinct_rows.insert(rect.top().round() as i32);
+        }
+        assert!(
+            distinct_rows.len() >= 4,
+            "expected 16 class pills in 420px card to wrap across >= 4 rows, got {}",
+            distinct_rows.len()
+        );
     }
 }
