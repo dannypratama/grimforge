@@ -583,3 +583,36 @@ pub fn kv_row(ui: &mut Ui, label: &str, value: &str, value_color: Color32) {
         });
     }
 }
+
+/// Compact inline `?` help pill that displays a contextual 2-3 sentence tooltip on hover.
+pub fn help_tooltip(ui: &mut Ui, tooltip: &str) {
+    let (rect, resp) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+    if ui.is_rect_visible(rect) {
+        let hovered = resp.hovered();
+        let bg = if hovered {
+            AqwPalette::TAB_ACTIVE_TOP
+        } else {
+            AqwPalette::BG_INPUT
+        };
+        let border = if hovered {
+            AqwPalette::GOLD_BRIGHT
+        } else {
+            AqwPalette::GOLD_DARK
+        };
+        ui.painter().rect_filled(rect, CornerRadius::same(8), bg);
+        ui.painter().rect_stroke(
+            rect,
+            CornerRadius::same(8),
+            Stroke::new(1.0, border),
+            StrokeKind::Inside,
+        );
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            "?",
+            FontId::proportional(10.5),
+            AqwPalette::GOLD_TEXT,
+        );
+    }
+    resp.on_hover_text(tooltip);
+}

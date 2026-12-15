@@ -80,6 +80,12 @@ pub struct YearsPlayedMilestone {
     pub check_any_item: Vec<String>,
     pub highlight: String,
     pub priority: Priority,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shop_id: Option<u32>,
+    #[serde(default)]
+    pub shop_verified: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

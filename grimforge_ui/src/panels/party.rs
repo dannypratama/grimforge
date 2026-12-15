@@ -7,7 +7,7 @@ use crate::panels::PanelState;
 use crate::rail::RailPanel;
 use crate::theme::{
     AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_primary_button, aqw_secondary_button,
-    kv_row, section_header,
+    help_tooltip, kv_row, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
 use egui::{Color32, Label, RichText, Ui, vec2};
@@ -207,13 +207,18 @@ pub fn show(
 
                 if !plan.maid_configs.is_empty() {
                     ui.add_space(6.0);
-                    if aqw_primary_button(ui, s.btn_apply_maid_party, vec2(180.0, 26.0)).clicked() {
-                        for m in &plan.maid_configs {
-                            output
-                                .apply_maid_configs
-                                .push((m.username.clone(), m.config.clone()));
+                    ui.horizontal(|ui| {
+                        if aqw_primary_button(ui, s.btn_apply_maid_party, vec2(180.0, 26.0))
+                            .clicked()
+                        {
+                            for m in &plan.maid_configs {
+                                output
+                                    .apply_maid_configs
+                                    .push((m.username.clone(), m.config.clone()));
+                            }
                         }
-                    }
+                        help_tooltip(ui, s.tip_maid_party);
+                    });
                 }
 
                 // Progression Split recommendations

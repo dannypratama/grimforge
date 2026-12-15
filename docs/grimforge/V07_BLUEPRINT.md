@@ -114,19 +114,17 @@ Setiap file di `data/*.json` wajib memiliki metadata `provenance` (`source`, `ve
 
 **Target:** Menjadikan seluruh panel terasa seperti satu kesatuan produk yang enak dipakai harian.
 
-- [ ] **Book of Lore Action Center (Poin #2):**
-  - Petakan milestone Years Played ke `shopId` terverifikasi (atau map/badge terkait).
-  - Tambahkan tombol aksi langsung di tiap kartu milestone **Unclaimed**: **[Open Shop]** (`loadShop`) dan **[Sync & Equip Reward]** setelah diklaim.
-- [ ] **Redesign Panel `Tools` & `Options` (Poin #6):**
+- [x] **Book of Lore Action Center (Poin #2):**
+  - Petakan milestone Years Played (`data/milestones.json`, `YearsPlayedMilestone`) ke `map` terkait (`nostalgiaquest` 8y, `highseas` 10y) dan `shopId`/`shopVerified` (`false` untuk ID belum terverifikasi protokol).
+  - Tambahkan tombol aksi langsung di tiap kartu milestone **Unclaimed**: **[Open Shop]** (jika `shopVerified`), **[/join \<map\>]** (jika map tersedia), **[Open Book of Lore]**, dan **[Sync & Equip Reward]** setelah diklaim.
+- [x] **Redesign Panel `Tools` & `Options` (Poin #6):**
   - Kelompokkan 9 sub-tab `Tools` menjadi 3 grup visual (_Navigasi_, _Otomasi & Kontrol_, _Akun & Utilitas_) dan tambahkan **GrimForge Quick Jumps** (`/join forge`, `/join museum`, `/join timeinn`, `/join icestormarena`, `/join battleon`, `/join shadowbattleon`).
   - Hapus duplikasi blok Log kecil dari `Options -> Quick`, pusatkan di `Tools -> Logs` dengan filter teks & tombol _Copy Logs_.
-  - Bagi `Options` menjadi 3 sub-tab jelas: **`Gameplay`** (dengan 1-Click Presets: _Potato/Multi-Tab_, _Ultra Boss_, _Normal_), **`GrimForge`** (Auto-Close Bank, CharPage Sync + Refresh, Unlocked Forge checklist, Preferred Server, Pinned Items, Auto-Enhance Gold Guard), dan **`Advanced`** (native `game_options`).
-  ### Tambahan Phase 5 — In-App Interactive Guide ("GrimForge Codex")
-  Tambahkan fitur panduan penggunaan langsung di dalam `grimforge_ui` (tanpa crate parser Markdown baru, tetap patuh aturan Zero Modals & bilingual `en-US`/`id-ID`):
-
-1. **First-Run Quickstart Checklist:** Kartu 3 langkah kontekstual di panel `Audit` sebelum user melakukan Sync & aksi pertama (auto-hide & tersimpan di `storage.rs` setelah selesai/dismiss).
-2. **Contextual `?` Help Tooltips:** Penjelasan singkat 2–3 kalimat di sebelah fitur utama (Auto-Bank, Prepare & Equip, Forge Unlocks, `.gbot` Patcher, Maid Party Commands).
-3. **Searchable In-App Codex (`Options -> Guide` + shortcut ikon `?` di bawah Left Rail):** Menyajikan 5 bab ringkas dari `docs/grimforge/guides/` & `events.md` (_Quickstart_, _Enhancements_, _IoDA Anti-Regret_, _AC & Shortcuts_, _Maid & Multi-Tab_) dalam bentuk kartu terstruktur dengan tombol aksi langsung (`JoinMap`, `SwitchPanel`, `OpenMissionBuilder`).
+  - Bagi `Options` menjadi 4 sub-tab jelas: **`Gameplay`** (dengan 1-Click Presets: _Potato/Multi-Tab_, _Ultra Boss_, _Normal_), **`GrimForge`** (Auto-Close Bank, CharPage Sync + Refresh, 18-Forge Unlocked checklist, Preferred Server, Pinned Items, Auto-Enhance Gold Guard + `max_auto_enhance_gold_spend`), **`Guide`** (GrimForge Codex), dan **`Advanced`** (native `game_options`).
+- [x] **In-App Interactive Guide ("GrimForge Codex"):**
+  - **First-Run Quickstart Checklist:** Kartu 3 langkah kontekstual di panel `Audit` (`quickstart_dismissed` tersimpan di `storage.rs`) yang otomatis mencentang saat Sync & aksi pertama.
+  - **Contextual `?` Help Tooltips (`theme::help_tooltip`):** Penjelasan singkat di sebelah Auto-Bank, Auto-Close Bank, Prepare & Equip, Forge Unlocks, AI Strategy Bridge, dan Maid Party Synergy.
+  - **Searchable In-App Codex (`panels/codex.rs`, `Options -> Guide` + shortcut `? Guide` di bawah Left Rail):** 5 bab bilingual (`en-US`/`id-ID`, tanpa crate Markdown baru, Zero Modals) dengan tombol aksi langsung (`JoinMap`, `SwitchPanel`, `OpenMission`).
 
 **Acceptance Criteria:**
 

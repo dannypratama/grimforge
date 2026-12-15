@@ -453,6 +453,18 @@ impl GrimForgeShell {
         if rail_event.toggle_dock {
             self.dock_open = !self.dock_open;
         }
+        if rail_event.open_codex {
+            let already_on_codex = self.dock_open
+                && self.active_panel == RailPanel::Options
+                && self.state.options_sub_tab == panels::OptionsSubTab::Guide;
+            if already_on_codex {
+                self.dock_open = false;
+            } else {
+                self.active_panel = RailPanel::Options;
+                self.state.options_sub_tab = panels::OptionsSubTab::Guide;
+                self.dock_open = true;
+            }
+        }
         if let Some(next_locale) = rail_event.switch_locale {
             self.locale = next_locale;
             output.requested_locale = Some(next_locale);
@@ -472,6 +484,7 @@ impl GrimForgeShell {
             &mut self.wide_mode,
             &mut self.dock_pinned,
             &mut self.dock_open,
+            self.locale,
             s,
             &mut output,
         );
@@ -838,5 +851,43 @@ mod tests {
             shell.bridge().status(),
             BridgeStatus::Error(ref m) if m.contains("Not found: alt_missing")
         ));
+    }
+
+    #[test]
+    fn phase5_preferences_and_milestones_roundtrip_without_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = crate::storage::StorageRoot::from_path(dir.path());
+        let mut prefs = AccountPreferences::for_username("ux_hero");
+        prefs.quickstart_dismissed = true;
+        prefs.combat_mode = grimforge_core::CombatMode::Ultra;
+        prefs.loadout_policy.auto_close_bank_after_sync = false;
+        prefs.loadout_policy.max_enh_level_delta = 3;
+        prefs.unlocked_forge = vec!["Valiance".to_string(), "Penitence".to_string()];
+
+        storage.save_preferences("ux_hero", &prefs).unwrap();
+        let loaded = storage.load_preferences("ux_hero").unwrap();
+        assert!(loaded.quickstart_dismissed);
+        assert_eq!(loaded.combat_mode, grimforge_core::CombatMode::Ultra);
+        assert!(!loaded.loadout_policy.auto_close_bank_after_sync);
+        assert_eq!(loaded.loadout_policy.max_enh_level_delta, 3);
+        assert_eq!(loaded.unlocked_forge.len(), 2);
+
+        // Book of Lore milestones include map links without unverified guessed ShopIDs.
+        let catalog = embedded_catalog().unwrap();
+        let y8 = catalog
+            .milestones
+            .years_played
+            .iter()
+            .find(|m| m.years == 8)
+            .unwrap();
+        assert_eq!(y8.map.as_deref(), Some("nostalgiaquest"));
+        assert!(
+            catalog
+                .milestones
+                .years_played
+                .iter()
+                .all(|m| !m.shop_verified),
+            "No guessed verified milestone ShopIDs without live-dump proof"
+        );
     }
 }

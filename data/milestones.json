@@ -28,7 +28,8 @@
       "rewards": ["NostalgiaQuest Access (/join nostalgiaquest)"],
       "checkAnyItem": ["Dual Blinding Light of Destiny", "Dual Necrotic Sword of Doom", "Dual Exalted Apotheosis"],
       "highlight": "Dual Wield weapon conversion for multiple Forge copies",
-      "priority": "high"
+      "priority": "high",
+      "map": "nostalgiaquest"
     },
     {
       "years": 9,
@@ -44,7 +45,8 @@
       "rewards": ["HighSeas Commander"],
       "checkAnyItem": ["HighSeas Commander"],
       "highlight": "Free veteran class at /join highseas",
-      "priority": "medium"
+      "priority": "medium",
+      "map": "highseas"
     },
     {
       "years": 11,

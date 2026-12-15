@@ -8,7 +8,7 @@ use crate::i18n::Strings;
 use crate::panels::PanelState;
 use crate::theme::{
     AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_primary_button, aqw_secondary_button,
-    kv_row, section_header,
+    help_tooltip, kv_row, section_header,
 };
 use egui::{Color32, Context, Label, RichText, Ui, vec2};
 use grimforge_core::{
@@ -154,18 +154,24 @@ pub fn show(
 
         ui.add_space(6.0);
         let mut prefs_changed = false;
-        prefs_changed |= aqw_checkbox(
-            ui,
-            &mut state.preferences.loadout_policy.allow_auto_bank,
-            s.opt_allow_auto_bank,
-        )
-        .changed();
-        prefs_changed |= aqw_checkbox(
-            ui,
-            &mut state.preferences.loadout_policy.auto_close_bank_after_sync,
-            s.opt_auto_close_bank,
-        )
-        .changed();
+        ui.horizontal(|ui| {
+            prefs_changed |= aqw_checkbox(
+                ui,
+                &mut state.preferences.loadout_policy.allow_auto_bank,
+                s.opt_allow_auto_bank,
+            )
+            .changed();
+            help_tooltip(ui, s.tip_auto_bank);
+        });
+        ui.horizontal(|ui| {
+            prefs_changed |= aqw_checkbox(
+                ui,
+                &mut state.preferences.loadout_policy.auto_close_bank_after_sync,
+                s.opt_auto_close_bank,
+            )
+            .changed();
+            help_tooltip(ui, s.tip_auto_close_bank);
+        });
         ui.horizontal(|ui| {
             prefs_changed |= aqw_checkbox(
                 ui,
@@ -466,10 +472,13 @@ pub fn show(
                 }
             }
             ui.add_space(6.0);
-            ui.add_enabled_ui(!busy, |ui| {
-                if aqw_primary_button(ui, s.btn_equip_loadout, vec2(152.0, 26.0)).clicked() {
-                    actions::equip_loadout(ctx, bot, bridge, state, data);
-                }
+            ui.horizontal(|ui| {
+                ui.add_enabled_ui(!busy, |ui| {
+                    if aqw_primary_button(ui, s.btn_equip_loadout, vec2(152.0, 26.0)).clicked() {
+                        actions::equip_loadout(ctx, bot, bridge, state, data);
+                    }
+                });
+                help_tooltip(ui, s.tip_prepare_equip);
             });
         }
     });
@@ -570,6 +579,7 @@ pub fn show(
                     }
                 }
             }
+            help_tooltip(ui, s.tip_forge_guard);
         });
         ui.add_space(3.0);
         ui.label(

@@ -73,6 +73,7 @@ impl RailPanel {
 pub struct RailInteraction {
     pub clicked_panel: Option<RailPanel>,
     pub toggle_dock: bool,
+    pub open_codex: bool,
     pub switch_locale: Option<Locale>,
     pub rail_rect: Rect,
 }
@@ -82,6 +83,7 @@ impl Default for RailInteraction {
         Self {
             clicked_panel: None,
             toggle_dock: false,
+            open_codex: false,
             switch_locale: None,
             rail_rect: Rect::NOTHING,
         }
@@ -151,6 +153,10 @@ pub fn show_left_rail(
 
                 if rail_utility_button(ui, locale.short_code(), false, s.switch_language_tip) {
                     interaction.switch_locale = Some(locale.toggled());
+                }
+
+                if rail_utility_button(ui, "? Guide", false, s.rail_codex_tip) {
+                    interaction.open_codex = true;
                 }
             });
         });

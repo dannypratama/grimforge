@@ -1,61 +1,141 @@
-//! Options panel: AQW Quick Options (searchable toggles, sliders, live logs, About)
-//! and full native All Options hosted inline inside the GrimForge dock.
+//! Options panel: 4 structured sub-tabs (`Gameplay` with 1-Click Presets, `GrimForge`
+//! centralized AccountPreferences, `Guide` GrimForge Codex, and `Advanced` inline game_options).
 
 use crate::ShellOutput;
+use crate::actions;
 use crate::bridge::FlashBridge;
-use crate::i18n::Strings;
-use crate::panels::{LogTab, OptionsSubTab, PanelState, host_inline_tool};
+use crate::i18n::{Locale, Strings};
+use crate::panels::{OptionsSubTab, PanelState, codex, host_inline_tool};
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_primary_button, aqw_secondary_button,
-    aqw_text_input, section_header,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_primary_button, aqw_secondary_button, aqw_text_input,
+    help_tooltip, section_header,
 };
-use egui::{RichText, ScrollArea, Slider, Ui, vec2};
-use grimforge_core::GameCatalog;
+use egui::{Context, RichText, Slider, Ui, vec2};
+use grimforge_core::{CombatMode, GameCatalog};
 use grimlite_bot::Bot;
 use std::sync::Arc;
 
+const SERVERS: &[&str] = &["Yorumi", "Artix", "Yokai (SEA)", "Gravelyn", "Sepulchure"];
+const ALL_FORGE_ENHANCEMENTS: &[(&str, &[&str])] = &[
+    (
+        "Weapon Forge",
+        &[
+            "Lacerate",
+            "Smite",
+            "Praxis",
+            "Valiance",
+            "Elysium",
+            "Dauntless",
+            "Ravenous",
+            "Arcana's Concerto",
+        ],
+    ),
+    (
+        "Helm Forge",
+        &["Vim", "Examen", "Anima", "Pneuma", "Hearty"],
+    ),
+    (
+        "Cape Forge",
+        &["Penitence", "Lament", "Vainglory", "Avarice", "Absolution"],
+    ),
+];
+
 #[allow(clippy::too_many_arguments)]
 pub fn show(
+    ctx: &Context,
     ui: &mut Ui,
     bot: &Arc<Bot>,
     catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
     state: &mut PanelState,
+    locale: Locale,
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    ui.columns(2, |cols| {
-        let w = cols[0].available_width().max(80.0);
-        if aqw_secondary_button(
-            &mut cols[0],
-            s.tab_opt_quick,
-            state.options_sub_tab == OptionsSubTab::Quick,
-            vec2(w, 25.0),
-        )
-        .clicked()
+    ui.columns(4, |cols| {
+        for (idx, (tab, label)) in [
+            (OptionsSubTab::Gameplay, s.tab_opt_gameplay),
+            (OptionsSubTab::GrimForge, s.tab_opt_grimforge),
+            (OptionsSubTab::Guide, s.tab_opt_guide),
+            (OptionsSubTab::Advanced, s.tab_opt_advanced),
+        ]
+        .into_iter()
+        .enumerate()
         {
-            state.options_sub_tab = OptionsSubTab::Quick;
-        }
-        let w = cols[1].available_width().max(80.0);
-        if aqw_secondary_button(
-            &mut cols[1],
-            s.tab_opt_all,
-            state.options_sub_tab == OptionsSubTab::All,
-            vec2(w, 25.0),
-        )
-        .clicked()
-        {
-            state.options_sub_tab = OptionsSubTab::All;
+            let w = cols[idx].available_width().max(64.0);
+            if aqw_secondary_button(
+                &mut cols[idx],
+                label,
+                state.options_sub_tab == tab,
+                vec2(w, 25.0),
+            )
+            .clicked()
+            {
+                state.options_sub_tab = tab;
+            }
         }
     });
 
-    if state.options_sub_tab == OptionsSubTab::All {
-        host_inline_tool(ui, "game_options", output);
-        return;
-    }
+    ui.add_space(4.0);
 
+    match state.options_sub_tab {
+        OptionsSubTab::Gameplay => show_gameplay_tab(ui, bot, state, s, output),
+        OptionsSubTab::GrimForge => {
+            show_grimforge_prefs_tab(ctx, ui, bot, catalog, bridge, state, s);
+        }
+        OptionsSubTab::Guide => codex::show(ui, bot, state, locale, s, output),
+        OptionsSubTab::Advanced => host_inline_tool(ui, "game_options", output),
+    }
+}
+
+fn show_gameplay_tab(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    state: &mut PanelState,
+    s: &Strings,
+    output: &mut ShellOutput,
+) {
     let mut opts = bot.options.get();
     let mut changed = false;
+
+    // 1-Click Gameplay Presets
+    section_header(ui, s.sec_gameplay_presets);
+    aqw_card(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+            if aqw_secondary_button(ui, s.preset_potato, false, vec2(128.0, 24.0)).clicked() {
+                opts.lag_killer = true;
+                opts.hide_players = true;
+                opts.disable_animations = true;
+                opts.skip_cutscenes = true;
+                opts.fps = 15;
+                bot.options.set_low_resource_mode(true);
+                changed = true;
+            }
+            if aqw_secondary_button(ui, s.preset_ultra, false, vec2(96.0, 24.0)).clicked() {
+                opts.infinite_range = true;
+                opts.anti_counter = true;
+                opts.skip_cutscenes = true;
+                opts.lag_killer = false;
+                opts.hide_players = false;
+                opts.disable_animations = false;
+                opts.fps = 30;
+                bot.options.set_low_resource_mode(false);
+                changed = true;
+            }
+            if aqw_secondary_button(ui, s.preset_normal, false, vec2(84.0, 24.0)).clicked() {
+                opts.infinite_range = true;
+                opts.skip_cutscenes = true;
+                opts.lag_killer = false;
+                opts.hide_players = false;
+                opts.disable_animations = false;
+                opts.anti_counter = false;
+                opts.fps = 30;
+                bot.options.set_low_resource_mode(false);
+                changed = true;
+            }
+        });
+    });
 
     aqw_text_input(
         ui,
@@ -93,17 +173,6 @@ pub fn show(
         }
         if matches_query(s.opt_disable_fx) {
             changed |= aqw_checkbox(ui, &mut opts.disable_animations, s.opt_disable_fx).changed();
-        }
-        if matches_query(s.opt_auto_close_bank)
-            && aqw_checkbox(
-                ui,
-                &mut state.preferences.loadout_policy.auto_close_bank_after_sync,
-                s.opt_auto_close_bank,
-            )
-            .changed()
-            && let Some(cat) = catalog
-        {
-            bridge.recompute_with_preferences(cat, &state.preferences);
         }
     });
 
@@ -153,61 +222,199 @@ pub fn show(
     if changed {
         bot.apply_live_options(opts);
     }
+}
 
-    section_header(ui, s.sec_live_logs);
+fn show_grimforge_prefs_tab(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    state: &mut PanelState,
+    s: &Strings,
+) {
+    let busy = bridge.is_busy();
+    let mut prefs_changed = false;
+
+    section_header(ui, s.sec_account_settings);
     aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            for (tab, label) in [
-                (LogTab::Debug, s.tab_log_debug),
-                (LogTab::Script, s.tab_log_script),
-                (LogTab::Chat, s.tab_log_chat),
-            ] {
-                if aqw_secondary_button(ui, label, state.log_tab == tab, vec2(74.0, 22.0)).clicked()
-                {
-                    state.log_tab = tab;
-                }
-            }
+            prefs_changed |= aqw_checkbox(
+                ui,
+                &mut state.preferences.loadout_policy.auto_close_bank_after_sync,
+                s.opt_auto_close_bank,
+            )
+            .changed();
+            help_tooltip(ui, s.tip_auto_close_bank);
+        });
+
+        ui.horizontal(|ui| {
+            prefs_changed |= aqw_checkbox(
+                ui,
+                &mut state.preferences.loadout_policy.allow_auto_bank,
+                s.opt_allow_auto_bank,
+            )
+            .changed();
+            help_tooltip(ui, s.tip_auto_bank);
+        });
+
+        prefs_changed |= aqw_checkbox(
+            ui,
+            &mut state.preferences.loadout_policy.auto_match_map_race,
+            s.opt_auto_match_race,
+        )
+        .changed();
+
+        ui.horizontal(|ui| {
+            prefs_changed |= aqw_checkbox(
+                ui,
+                &mut state.preferences.char_page.enabled,
+                s.opt_charpage_sync,
+            )
+            .changed();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if aqw_secondary_button(ui, s.btn_clear, false, vec2(68.0, 22.0)).clicked() {
-                    match state.log_tab {
-                        LogTab::Debug => bot.logs.clear_debug(),
-                        LogTab::Script => bot.logs.clear_script(),
-                        LogTab::Chat => bot.logs.clear_chat(),
+                let can_refresh = !busy && state.preferences.char_page.enabled;
+                ui.add_enabled_ui(can_refresh, |ui| {
+                    if aqw_secondary_button(
+                        ui,
+                        s.btn_force_refresh_badges,
+                        false,
+                        vec2(138.0, 22.0),
+                    )
+                    .clicked()
+                    {
+                        actions::force_refresh_badges(ctx, bot, catalog, bridge, state);
                     }
-                }
+                });
             });
         });
 
-        ui.add_space(4.0);
-        let lines = match state.log_tab {
-            LogTab::Debug => bot.logs.debug_lines(),
-            LogTab::Script => bot.logs.script_lines(),
-            LogTab::Chat => bot.logs.chat_lines(),
-        };
-        aqw_inset_box(ui, |ui| {
-            ScrollArea::vertical()
-                .id_salt(("grimforge_live_logs", state.log_tab))
-                .max_height(150.0)
-                .stick_to_bottom(true)
-                .show(ui, |ui| {
-                    if lines.is_empty() {
-                        ui.label(
-                            RichText::new("No log entries yet.")
-                                .size(11.5)
-                                .color(AqwPalette::TEXT_MUTED),
-                        );
-                    } else {
-                        for line in lines.iter().rev().take(80).rev() {
-                            ui.label(
-                                RichText::new(line)
-                                    .monospace()
-                                    .size(11.0)
-                                    .color(AqwPalette::TEXT_SECONDARY),
-                            );
-                        }
-                    }
-                });
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(s.lbl_max_enh_delta)
+                    .size(11.5)
+                    .color(AqwPalette::TEXT_PRIMARY),
+            );
+            let mut delta = state.preferences.loadout_policy.max_enh_level_delta;
+            if ui.add(Slider::new(&mut delta, 0..=15)).changed() {
+                state.preferences.loadout_policy.max_enh_level_delta = delta;
+                prefs_changed = true;
+            }
         });
+
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(s.lbl_combat_mode)
+                    .size(11.5)
+                    .strong()
+                    .color(AqwPalette::GOLD_TEXT),
+            );
+            for (mode, label) in [
+                (CombatMode::Farm, "Farm"),
+                (CombatMode::Solo, "Solo"),
+                (CombatMode::Ultra, "Ultra"),
+            ] {
+                let active = state.preferences.combat_mode == mode;
+                if aqw_secondary_button(ui, label, active, vec2(66.0, 22.0)).clicked() && !active {
+                    state.preferences.combat_mode = mode;
+                    prefs_changed = true;
+                }
+            }
+            help_tooltip(ui, s.tip_forge_guard);
+        });
+
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(s.lbl_preferred_server)
+                    .size(11.5)
+                    .color(AqwPalette::GOLD_TEXT),
+            );
+            for &srv in SERVERS {
+                let active = state.preferences.preferred_server.eq_ignore_ascii_case(srv);
+                if aqw_secondary_button(ui, srv, active, vec2(86.0, 22.0)).clicked() && !active {
+                    state.preferences.preferred_server = srv.to_string();
+                    prefs_changed = true;
+                }
+            }
+        });
+
+        // Pinned items (protected from Auto-Bank)
+        let mut pinned_text = state.preferences.pinned_items.join(", ");
+        ui.label(
+            RichText::new(s.lbl_pinned_items)
+                .size(11.5)
+                .color(AqwPalette::GOLD_TEXT),
+        );
+        if aqw_text_input(
+            ui,
+            &mut pinned_text,
+            s.hint_pinned_items,
+            ui.available_width(),
+        )
+        .lost_focus()
+        {
+            let parsed: Vec<String> = pinned_text
+                .split(',')
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .map(ToString::to_string)
+                .collect();
+            if parsed != state.preferences.pinned_items {
+                state.preferences.pinned_items = parsed;
+                prefs_changed = true;
+            }
+        }
+
+        if state.preferences.quickstart_dismissed
+            && aqw_secondary_button(ui, s.btn_reset_quickstart, false, vec2(210.0, 22.0)).clicked()
+        {
+            state.preferences.quickstart_dismissed = false;
+            prefs_changed = true;
+        }
     });
+
+    // Full 18-Forge Unlocks Checklist grouped by Weapon / Helm / Cape
+    section_header(ui, s.lbl_unlocked_forge);
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        for &(group_label, names) in ALL_FORGE_ENHANCEMENTS {
+            ui.label(
+                RichText::new(group_label)
+                    .size(11.0)
+                    .strong()
+                    .color(AqwPalette::GOLD_SOFT),
+            );
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                for &forge_name in names {
+                    let unlocked = state
+                        .preferences
+                        .unlocked_forge
+                        .iter()
+                        .any(|f| f.eq_ignore_ascii_case(forge_name));
+                    let w = ((forge_name.len() as f32) * 6.5 + 16.0).clamp(64.0, 146.0);
+                    if aqw_secondary_button(ui, forge_name, unlocked, vec2(w, 22.0)).clicked() {
+                        if unlocked {
+                            state
+                                .preferences
+                                .unlocked_forge
+                                .retain(|f| !f.eq_ignore_ascii_case(forge_name));
+                        } else {
+                            state
+                                .preferences
+                                .unlocked_forge
+                                .push(forge_name.to_string());
+                        }
+                        prefs_changed = true;
+                    }
+                }
+            });
+        }
+    });
+
+    if prefs_changed && let Some(cat) = catalog {
+        bridge.recompute_with_preferences(cat, &state.preferences);
+    }
 }

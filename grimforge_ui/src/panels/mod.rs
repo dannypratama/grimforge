@@ -3,6 +3,7 @@
 
 mod audit;
 mod bot_panel;
+mod codex;
 mod loadout;
 mod maid;
 mod options;
@@ -131,8 +132,10 @@ impl ToolsSubTab {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum OptionsSubTab {
     #[default]
-    Quick,
-    All,
+    Gameplay,
+    GrimForge,
+    Guide,
+    Advanced,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -170,6 +173,8 @@ pub struct PanelState {
     pub tools_sub_tab: ToolsSubTab,
     pub options_sub_tab: OptionsSubTab,
     pub options_search: String,
+    pub codex_search: String,
+    pub logs_filter: String,
     pub log_tab: LogTab,
 }
 
@@ -197,8 +202,10 @@ impl Default for PanelState {
             patch_auto_attach_boosts: true,
             packet_sub_tab: PacketSubTab::Sniffer,
             tools_sub_tab: ToolsSubTab::Loaders,
-            options_sub_tab: OptionsSubTab::Quick,
+            options_sub_tab: OptionsSubTab::Gameplay,
             options_search: String::new(),
+            codex_search: String::new(),
+            logs_filter: String::new(),
             log_tab: LogTab::Debug,
         }
     }
@@ -227,6 +234,7 @@ pub fn show_dock_panel(
     wide_mode: &mut bool,
     dock_pinned: &mut bool,
     dock_open: &mut bool,
+    locale: crate::i18n::Locale,
     s: &Strings,
     output: &mut ShellOutput,
 ) -> Option<Rect> {
@@ -250,9 +258,10 @@ pub fn show_dock_panel(
 
     let uses_inline_host = matches!(
         active_panel,
-        RailPanel::Bot | RailPanel::Packets | RailPanel::Tools | RailPanel::Maid
-    ) || (active_panel == RailPanel::Options
-        && state.options_sub_tab == OptionsSubTab::All);
+        RailPanel::Bot | RailPanel::Packets | RailPanel::Maid
+    ) || (active_panel == RailPanel::Tools
+        && state.tools_sub_tab != ToolsSubTab::Logs)
+        || (active_panel == RailPanel::Options && state.options_sub_tab == OptionsSubTab::Advanced);
 
     let area_resp = Area::new(Id::new("grimforge_left_dock_overlay"))
         .order(Order::Middle)
@@ -308,10 +317,12 @@ pub fn show_dock_panel(
                                 match active_panel {
                                     RailPanel::Bot => bot_panel::show(ui, bot, s, output),
                                     RailPanel::Packets => packets::show(ui, state, s, output),
-                                    RailPanel::Tools => tools::show(ui, state, s, output),
+                                    RailPanel::Tools => tools::show(ui, bot, state, s, output),
                                     RailPanel::Maid => maid::show(ui, bot, s, output),
                                     RailPanel::Options => {
-                                        options::show(ui, bot, catalog, bridge, state, s, output);
+                                        options::show(
+                                            ctx, ui, bot, catalog, bridge, state, locale, s, output,
+                                        );
                                     }
                                     _ => {}
                                 }
@@ -361,9 +372,13 @@ pub fn show_dock_panel(
                                                 s,
                                                 output,
                                             ),
+                                            RailPanel::Tools => {
+                                                tools::show(ui, bot, state, s, output);
+                                            }
                                             RailPanel::Options => {
                                                 options::show(
-                                                    ui, bot, catalog, bridge, state, s, output,
+                                                    ctx, ui, bot, catalog, bridge, state, locale,
+                                                    s, output,
                                                 );
                                             }
                                             _ => {}

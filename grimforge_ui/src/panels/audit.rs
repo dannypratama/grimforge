@@ -9,7 +9,7 @@ use crate::panels::{AuditTab, PanelState};
 use crate::rail::RailPanel;
 use crate::theme::{
     AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_metric_tile, aqw_primary_button,
-    aqw_secondary_button, kv_row, section_header,
+    aqw_secondary_button, help_tooltip, kv_row, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
 use egui::{
@@ -207,7 +207,9 @@ pub fn show(
         AuditTab::Overview => {
             show_overview_tab(ctx, ui, bot, catalog, bridge, data, state, s, output);
         }
-        AuditTab::BookOfLore => show_book_of_lore_tab(ui, catalog.map(Arc::as_ref), data, s),
+        AuditTab::BookOfLore => {
+            show_book_of_lore_tab(ctx, ui, bot, catalog, bridge, data, state, s);
+        }
         AuditTab::Gaps => show_gaps_tab(ctx, ui, bot, catalog, bridge, data, state, s),
         AuditTab::Builder => {
             show_builder_tab(
@@ -238,6 +240,67 @@ fn show_overview_tab(
 ) {
     let report = &data.audit;
     let enh_gap_count = actions::enhancement_gaps(data);
+
+    // First-Run Quickstart Checklist (3 contextual steps, auto-checks & dismissable to storage.rs)
+    if !state.preferences.quickstart_dismissed {
+        let step1_done = true;
+        let step2_done = bridge.last_applied_preset().is_some() || enh_gap_count == 0;
+        let step3_done = state.compiled_gbot.is_some();
+        if !(step1_done && step2_done && step3_done) {
+            section_header(ui, s.sec_quickstart);
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                for (done, text) in [
+                    (
+                        step1_done,
+                        "1. Sync live account telemetry (Inventory, Bank & Factions)",
+                    ),
+                    (
+                        step2_done,
+                        "2. Equip Loadout or Auto-Enhance outdated slots",
+                    ),
+                    (
+                        step3_done,
+                        "3. Build or import a tailored .gbot in Bot Builder",
+                    ),
+                ] {
+                    let prefix = if done { "[OK]" } else { "[  ]" };
+                    let color = if done {
+                        AqwPalette::ONLINE_GREEN
+                    } else {
+                        AqwPalette::TEXT_PRIMARY
+                    };
+                    wrap_label(
+                        ui,
+                        RichText::new(format!("{prefix} {text}"))
+                            .size(11.5)
+                            .color(color),
+                    );
+                }
+                ui.add_space(2.0);
+                ui.horizontal_wrapped(|ui| {
+                    if !step2_done
+                        && aqw_secondary_button(ui, s.rail_loadout, false, vec2(96.0, 22.0))
+                            .clicked()
+                    {
+                        output.switch_panel = Some(RailPanel::Loadout);
+                    }
+                    if !step3_done
+                        && aqw_secondary_button(ui, s.tab_audit_builder, false, vec2(106.0, 22.0))
+                            .clicked()
+                    {
+                        state.audit_tab = AuditTab::Builder;
+                    }
+                    if aqw_secondary_button(ui, s.btn_dismiss, false, vec2(84.0, 22.0)).clicked() {
+                        state.preferences.quickstart_dismissed = true;
+                        if let Some(cat) = catalog {
+                            bridge.recompute_with_preferences(cat, &state.preferences);
+                        }
+                    }
+                });
+            });
+        }
+    }
 
     ui.columns(3, |cols| {
         let years_val = report
@@ -539,13 +602,19 @@ fn show_overview_tab(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn show_book_of_lore_tab(
+    ctx: &Context,
     ui: &mut Ui,
-    catalog: Option<&GameCatalog>,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
     data: &AccountAnalysis,
+    state: &PanelState,
     s: &Strings,
 ) {
     let report = &data.audit;
+    let busy = bridge.is_busy();
     let owned_lower: HashSet<String> = data
         .snapshot
         .items
@@ -591,7 +660,7 @@ fn show_book_of_lore_tab(
         }
     });
 
-    if let Some(cat) = catalog {
+    if let Some(cat) = catalog.map(Arc::as_ref) {
         let mut entries: Vec<_> = cat
             .milestones
             .years_played
@@ -670,6 +739,69 @@ fn show_book_of_lore_tab(
                                 .size(11.0)
                                 .color(AqwPalette::GOLD_SOFT),
                         );
+                    }
+                    if state_rank == 0 {
+                        ui.add_space(3.0);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(5.0, 4.0);
+                            if m.shop_verified
+                                && let Some(sid) = m.shop_id
+                            {
+                                if aqw_secondary_button(
+                                    ui,
+                                    &format!("{} #{sid}", s.btn_open_shop),
+                                    false,
+                                    vec2(114.0, 22.0),
+                                )
+                                .clicked()
+                                {
+                                    bot.spawn_flash_action(
+                                        "loadShop",
+                                        vec![FlashArg::from(sid as i32)],
+                                    );
+                                }
+                            } else if let Some(map) = &m.map {
+                                let label = format!("/join {map}");
+                                let w = ((label.len() as f32) * 6.5 + 18.0).clamp(96.0, 168.0);
+                                if aqw_secondary_button(ui, &label, false, vec2(w, 22.0)).clicked()
+                                {
+                                    bot.spawn_flash_action(
+                                        "joinMap",
+                                        vec![
+                                            FlashArg::from(map.as_str()),
+                                            FlashArg::from("Enter"),
+                                            FlashArg::from("Spawn"),
+                                        ],
+                                    );
+                                }
+                            } else if aqw_secondary_button(
+                                ui,
+                                s.btn_open_bol,
+                                false,
+                                vec2(126.0, 22.0),
+                            )
+                            .clicked()
+                            {
+                                bot.spawn_flash_action(
+                                    "callGameFunction0",
+                                    vec![FlashArg::from("showBookOfLore")],
+                                );
+                            }
+
+                            ui.add_enabled_ui(!busy, |ui| {
+                                if aqw_secondary_button(
+                                    ui,
+                                    s.btn_sync_equip_reward,
+                                    false,
+                                    vec2(142.0, 22.0),
+                                )
+                                .clicked()
+                                {
+                                    actions::sync(ctx, bot, catalog, bridge, state);
+                                    actions::equip_loadout(ctx, bot, bridge, state, data);
+                                }
+                            });
+                        });
                     }
                 });
             }
@@ -1256,6 +1388,14 @@ fn show_builder_tab(
                 "Copied sanitized AI Context Prompt to clipboard (paste into ChatGPT/Gemini/Claude).",
             );
         }
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("Privacy-safe JSON workflow")
+                    .size(10.5)
+                    .color(AqwPalette::TEXT_MUTED),
+            );
+            help_tooltip(ui, s.tip_ai_bridge);
+        });
         ui.add(
             TextEdit::multiline(&mut state.ai_plan_input)
                 .desired_rows(4)

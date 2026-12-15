@@ -306,6 +306,8 @@ pub struct AccountPreferences {
     pub unlocked_forge: Vec<String>,
     #[serde(default)]
     pub loadout_policy: LoadoutPolicy,
+    #[serde(default)]
+    pub quickstart_dismissed: bool,
 }
 
 impl AccountPreferences {
@@ -320,6 +322,7 @@ impl AccountPreferences {
             enhancement_overrides: BTreeMap::new(),
             unlocked_forge: Vec::new(),
             loadout_policy: LoadoutPolicy::default(),
+            quickstart_dismissed: false,
         }
     }
 }
