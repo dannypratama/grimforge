@@ -8,14 +8,19 @@ use crate::i18n::Strings;
 use crate::panels::{AuditTab, PanelState};
 use crate::rail::RailPanel;
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_inset_box, aqw_metric_tile, aqw_primary_button, aqw_secondary_button,
-    kv_row, section_header,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_metric_tile, aqw_primary_button,
+    aqw_secondary_button, kv_row, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
-use egui::{Color32, Context, CornerRadius, Label, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
+use egui::{
+    Color32, ComboBox, Context, CornerRadius, Label, Margin, RichText, ScrollArea, Stroke,
+    TextEdit, Ui, vec2,
+};
 use grimforge_core::{
-    BotAdaptContext, CombatRole, EnhanceableSlot, GameCatalog, Priority, SnapshotDiff, TipAction,
-    YearsSource, compile_mission_spec,
+    AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, EnhanceableSlot, EquipmentSlot,
+    GameCatalog, MissionReadiness, PresetKey, Priority, SnapshotDiff, TipAction, YearsSource,
+    compile_mission_spec, evaluate_mission_readiness, export_ai_context_prompt,
+    parse_and_compile_ai_plan,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -917,28 +922,188 @@ fn show_builder_tab(
 
     aqw_card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 5.0;
-        for mission in &cat.missions {
-            let active = state.selected_mission_id == mission.id;
-            let full_w = ui.available_width().max(180.0);
-            if aqw_secondary_button(ui, &mission.name, active, vec2(full_w, 25.0)).clicked() {
-                state.selected_mission_id = mission.id.clone();
+
+        // Scrollable 20-mission picker with live readiness badges (Ready | Need Lv X | Done).
+        ScrollArea::vertical()
+            .id_salt("grimforge_mission_picker_scroll")
+            .max_height(168.0)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                for mission in &cat.missions {
+                    let active = state.selected_mission_id == mission.id;
+                    let readiness = evaluate_mission_readiness(
+                        mission,
+                        &data.snapshot,
+                        data.enhancements.reference_level,
+                    );
+                    let (badge_txt, badge_col) = match &readiness {
+                        MissionReadiness::Ready => ("Ready".to_string(), AqwPalette::ONLINE_GREEN),
+                        MissionReadiness::NeedLevel { required, .. } => {
+                            (format!("Need Lv {required}"), AqwPalette::LATENCY_YELLOW)
+                        }
+                        MissionReadiness::AlreadyDone { .. } => {
+                            ("Owned / Done".to_string(), AqwPalette::CLASS_CYAN)
+                        }
+                    };
+                    ui.horizontal(|ui| {
+                        let btn_w = (ui.available_width() - 92.0).max(140.0);
+                        if aqw_secondary_button(ui, &mission.name, active, vec2(btn_w, 24.0))
+                            .clicked()
+                        {
+                            state.selected_mission_id = mission.id.clone();
+                            state.ai_plan_summary = None;
+                            state.ai_plan_warnings.clear();
+                            rebuild_selected_mission(Some(cat), data, state, bridge);
+                        }
+                        pill(ui, &badge_txt, badge_col);
+                    });
+                }
+            });
+
+        // Builder Overrides (Class, All 9 Gear Presets, Combat Mode, Auto-Attach Boosts)
+        ui.add_space(4.0);
+        aqw_inset_box(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 5.0;
+            ui.label(
+                RichText::new(s.lbl_builder_overrides)
+                    .size(11.5)
+                    .strong()
+                    .color(AqwPalette::GOLD_TEXT),
+            );
+
+            let mut owned_classes: Vec<String> = data
+                .snapshot
+                .items
+                .iter()
+                .filter(|i| i.slot == EquipmentSlot::Class)
+                .map(|i| i.name.clone())
+                .collect();
+            owned_classes.sort();
+            owned_classes.dedup();
+
+            let mut override_changed = false;
+            ui.horizontal_wrapped(|ui| {
+                let current_cls = state
+                    .builder_class_override
+                    .as_deref()
+                    .unwrap_or("Auto (Best Owned)");
+                ComboBox::from_id_salt("gf_builder_class_override")
+                    .selected_text(format!("Class: {current_cls}"))
+                    .width(175.0)
+                    .show_ui(ui, |ui| {
+                        if ui
+                            .selectable_label(
+                                state.builder_class_override.is_none(),
+                                "Auto (Best Owned)",
+                            )
+                            .clicked()
+                        {
+                            state.builder_class_override = None;
+                            override_changed = true;
+                        }
+                        for cls in &owned_classes {
+                            let selected = state.builder_class_override.as_deref() == Some(cls);
+                            if ui.selectable_label(selected, cls).clicked() {
+                                state.builder_class_override = Some(cls.clone());
+                                override_changed = true;
+                            }
+                        }
+                    });
+
+                let current_preset = state
+                    .builder_preset_override
+                    .map(|p| p.as_str())
+                    .unwrap_or("auto");
+                ComboBox::from_id_salt("gf_builder_preset_override")
+                    .selected_text(format!("Preset: {current_preset}"))
+                    .width(132.0)
+                    .show_ui(ui, |ui| {
+                        if ui
+                            .selectable_label(state.builder_preset_override.is_none(), "Auto")
+                            .clicked()
+                        {
+                            state.builder_preset_override = None;
+                            override_changed = true;
+                        }
+                        for key in PresetKey::ALL {
+                            let selected = state.builder_preset_override == Some(key);
+                            if ui.selectable_label(selected, key.as_str()).clicked() {
+                                state.builder_preset_override = Some(key);
+                                override_changed = true;
+                            }
+                        }
+                    });
+
+                let current_mode = state
+                    .builder_mode_override
+                    .map(|m| m.as_str())
+                    .unwrap_or("account");
+                ComboBox::from_id_salt("gf_builder_mode_override")
+                    .selected_text(format!("Mode: {current_mode}"))
+                    .width(114.0)
+                    .show_ui(ui, |ui| {
+                        if ui
+                            .selectable_label(state.builder_mode_override.is_none(), "Account")
+                            .clicked()
+                        {
+                            state.builder_mode_override = None;
+                            override_changed = true;
+                        }
+                        for mode in CombatMode::ALL {
+                            let selected = state.builder_mode_override == Some(mode);
+                            if ui.selectable_label(selected, mode.as_str()).clicked() {
+                                state.builder_mode_override = Some(mode);
+                                override_changed = true;
+                            }
+                        }
+                    });
+            });
+
+            if aqw_checkbox(
+                ui,
+                &mut state.builder_auto_attach_boosts,
+                s.opt_auto_attach_boosts,
+            )
+            .changed()
+            {
+                override_changed = true;
+            }
+
+            if override_changed && state.compiled_gbot.is_some() {
                 rebuild_selected_mission(Some(cat), data, state, bridge);
             }
-        }
+        });
 
         ui.add_space(2.0);
         if aqw_primary_button(ui, s.btn_build_gbot, vec2(124.0, 26.0)).clicked() {
+            state.ai_plan_summary = None;
+            state.ai_plan_warnings.clear();
             rebuild_selected_mission(Some(cat), data, state, bridge);
         }
 
         if let Some(compiled) = &state.compiled_gbot {
             ui.add_space(4.0);
+            if let Some(ai_summary) = &state.ai_plan_summary {
+                aqw_inset_box(ui, |ui| {
+                    wrap_label(
+                        ui,
+                        RichText::new(format!("AI Strategy: {ai_summary}"))
+                            .size(11.5)
+                            .color(AqwPalette::GOLD_SOFT),
+                    );
+                });
+            }
             kv_row(
                 ui,
                 s.lbl_selected_class,
                 compiled.summary.chosen_class.as_deref().unwrap_or("-"),
                 AqwPalette::CLASS_CYAN,
             );
+            let tier_label = match compiled.summary.combat_tier {
+                AdaptiveCombatTier::EarlyMidSustain => "Mid-Game Sustain (Safe Rest)",
+                AdaptiveCombatTier::EndgameFast => "Endgame Full-Speed",
+            };
+            kv_row(ui, "Combat Profile", tier_label, AqwPalette::ONLINE_GREEN);
             let preflight_desc = if compiled.summary.preflight_items.is_empty() {
                 "-".to_string()
             } else {
@@ -950,6 +1115,22 @@ fn show_builder_tab(
                 &preflight_desc,
                 AqwPalette::GOLD_SOFT,
             );
+            if !compiled.summary.attached_boosts.is_empty() {
+                kv_row(
+                    ui,
+                    "Attached Boosts",
+                    &compiled.summary.attached_boosts.join(", "),
+                    AqwPalette::XP_PURPLE,
+                );
+            }
+            if !compiled.summary.skipped_steps.is_empty() {
+                kv_row(
+                    ui,
+                    "Resumed / Skipped",
+                    &compiled.summary.skipped_steps.join("; "),
+                    AqwPalette::ONLINE_GREEN,
+                );
+            }
             kv_row(
                 ui,
                 s.lbl_target_server,
@@ -957,15 +1138,17 @@ fn show_builder_tab(
                 Color32::WHITE,
             );
 
-            if !data.loadouts.needs_enhancement_first.is_empty() {
+            for warn in compiled
+                .validation
+                .warnings
+                .iter()
+                .chain(state.ai_plan_warnings.iter())
+            {
                 wrap_label(
                     ui,
-                    RichText::new(format!(
-                        "{} ({})",
-                        s.enh_blocked_note, data.loadouts.needs_enhancement_first[0].name
-                    ))
-                    .size(11.5)
-                    .color(AqwPalette::LATENCY_YELLOW),
+                    RichText::new(format!("! {warn}"))
+                        .size(11.0)
+                        .color(AqwPalette::LATENCY_YELLOW),
                 );
             }
 
@@ -1053,6 +1236,65 @@ fn show_builder_tab(
             });
         }
     });
+
+    // Zero-API-Key AI Strategy Bridge (Export Sanitized Context -> Paste & Validate AI JSON Plan)
+    section_header(ui, s.sec_ai_bridge);
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        wrap_label(
+            ui,
+            RichText::new(
+                "1. Copy your sanitized account context prompt -> 2. Ask ChatGPT / Gemini / Claude -> 3. Paste its JSON reply below to validate & compile safely.",
+            )
+            .size(11.0)
+            .color(AqwPalette::TEXT_SECONDARY),
+        );
+        if aqw_secondary_button(ui, s.btn_copy_ai_prompt, false, vec2(178.0, 24.0)).clicked() {
+            let prompt = export_ai_context_prompt(&data.audit, cat);
+            ui.ctx().copy_text(prompt);
+            bridge.set_ready_message(
+                "Copied sanitized AI Context Prompt to clipboard (paste into ChatGPT/Gemini/Claude).",
+            );
+        }
+        ui.add(
+            TextEdit::multiline(&mut state.ai_plan_input)
+                .desired_rows(4)
+                .desired_width(ui.available_width())
+                .code_editor()
+                .hint_text("Paste AI JSON response (```json { \"schemaVersion\": 1, ... } ```)"),
+        );
+        if aqw_primary_button(ui, s.btn_import_ai_plan, vec2(188.0, 26.0)).clicked() {
+            let ctx = BotAdaptContext {
+                catalog: cat,
+                snapshot: &data.snapshot,
+                preferences: &state.preferences,
+                loadouts: &data.loadouts,
+                role: None,
+                preset_key: state.builder_preset_override,
+                class_override: state.builder_class_override.clone(),
+                combat_mode: state.builder_mode_override,
+                auto_attach_boosts: state.builder_auto_attach_boosts,
+            };
+            match parse_and_compile_ai_plan(&state.ai_plan_input, &ctx) {
+                Ok(imported) => {
+                    state.compiled_gbot_pretty =
+                        serde_json::to_string_pretty(&imported.compiled.gbot).ok();
+                    state.compiled_gbot = Some(imported.compiled);
+                    if let Some(mid) = imported.plan.mission_id.clone() {
+                        state.selected_mission_id = mid;
+                    } else if let Some(custom) = &imported.plan.custom_mission {
+                        state.selected_mission_id = custom.id.clone();
+                    }
+                    state.ai_plan_summary = Some(imported.plan.summary);
+                    state.ai_plan_warnings = imported.warnings;
+                    bridge.set_ready_message(
+                        "Validated & compiled AI Strategy Plan — preview above and click Load into Bot.",
+                    );
+                }
+                Err(err) => bridge.set_error_message(err.to_string()),
+            }
+        }
+    });
 }
 
 fn format_number(value: i64) -> String {
@@ -1105,8 +1347,10 @@ fn rebuild_selected_mission(
         preferences: &state.preferences,
         loadouts: &data.loadouts,
         role: None,
-        preset_key: None,
-        class_override: None,
+        preset_key: state.builder_preset_override,
+        class_override: state.builder_class_override.clone(),
+        combat_mode: state.builder_mode_override,
+        auto_attach_boosts: state.builder_auto_attach_boosts,
     };
     match compile_mission_spec(spec, &ctx) {
         Ok(res) => {

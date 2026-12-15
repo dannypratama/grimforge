@@ -23,8 +23,8 @@ use egui::{
     Stroke, Ui, pos2, vec2,
 };
 use grimforge_core::{
-    AccountPreferences, CompiledBotResult, GameCatalog, NormalizedSnapshot, PresetKey, RoleKey,
-    SynergyPlan,
+    AccountPreferences, CombatMode, CompiledBotResult, GameCatalog, NormalizedSnapshot, PresetKey,
+    RoleKey, SynergyPlan,
 };
 use grimlite_bot::Bot;
 use std::sync::Arc;
@@ -148,6 +148,13 @@ pub struct PanelState {
     pub audit_tab: AuditTab,
     pub preferences: AccountPreferences,
     pub selected_mission_id: String,
+    pub builder_class_override: Option<String>,
+    pub builder_preset_override: Option<PresetKey>,
+    pub builder_mode_override: Option<CombatMode>,
+    pub builder_auto_attach_boosts: bool,
+    pub ai_plan_input: String,
+    pub ai_plan_summary: Option<String>,
+    pub ai_plan_warnings: Vec<String>,
     pub compiled_gbot: Option<CompiledBotResult>,
     /// Cached pretty-printed JSON for `compiled_gbot` so we never serialize per frame.
     pub compiled_gbot_pretty: Option<String>,
@@ -158,6 +165,7 @@ pub struct PanelState {
     pub selected_role: Option<RoleKey>,
     pub patch_role: RoleKey,
     pub patch_preset: PresetKey,
+    pub patch_auto_attach_boosts: bool,
     pub packet_sub_tab: PacketSubTab,
     pub tools_sub_tab: ToolsSubTab,
     pub options_sub_tab: OptionsSubTab,
@@ -171,6 +179,13 @@ impl Default for PanelState {
             audit_tab: AuditTab::Overview,
             preferences: AccountPreferences::for_username("unknown"),
             selected_mission_id: "bboa-aranx".to_string(),
+            builder_class_override: None,
+            builder_preset_override: None,
+            builder_mode_override: None,
+            builder_auto_attach_boosts: true,
+            ai_plan_input: String::new(),
+            ai_plan_summary: None,
+            ai_plan_warnings: Vec::new(),
             compiled_gbot: None,
             compiled_gbot_pretty: None,
             gbot_preview_json: false,
@@ -179,6 +194,7 @@ impl Default for PanelState {
             selected_role: None,
             patch_role: RoleKey::Farm,
             patch_preset: PresetKey::All,
+            patch_auto_attach_boosts: true,
             packet_sub_tab: PacketSubTab::Sniffer,
             tools_sub_tab: ToolsSubTab::Loaders,
             options_sub_tab: OptionsSubTab::Quick,

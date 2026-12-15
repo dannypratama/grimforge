@@ -1,11 +1,14 @@
 //! Account-tailored `.gbot` mission compiler, universal patcher, and validator.
 
 use crate::CoreError;
-use crate::catalog::{GameCatalog, MissionSpec, MissionStep};
+use crate::catalog::{ClassTier, GameCatalog, MissionSpec, MissionStep};
 use crate::loadout::{GearSlot, LoadoutBundle, PresetKey, RoleKey};
-use crate::types::{AccountPreferences, ItemLocation, NormalizedSnapshot};
+use crate::types::{
+    AccountPreferences, CombatMode, EquipmentSlot, ItemLocation, NormalizedItem, NormalizedSnapshot,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::collections::HashSet;
 
 const ROOT_TYPE: &str = "Grimoire.Botting.Configuration, Grimoire";
 const COMMAND_LIST_TYPE: &str =
@@ -30,6 +33,23 @@ pub struct BotAdaptContext<'a> {
     pub role: Option<RoleKey>,
     pub preset_key: Option<PresetKey>,
     pub class_override: Option<String>,
+    pub combat_mode: Option<CombatMode>,
+    pub auto_attach_boosts: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum MissionReadiness {
+    Ready,
+    NeedLevel { required: u16, current: u16 },
+    AlreadyDone { reason: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AdaptiveCombatTier {
+    EarlyMidSustain,
+    EndgameFast,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +69,147 @@ pub struct CompiledBotSummary {
     pub skills_replaced: bool,
     pub preflight_items: Vec<String>,
     pub unbank_items: Vec<String>,
+    #[serde(default)]
+    pub attached_boosts: Vec<String>,
+    #[serde(default)]
+    pub skipped_steps: Vec<String>,
+    #[serde(default)]
+    pub sanitized_replacements: Vec<String>,
+    #[serde(default = "default_combat_tier")]
+    pub combat_tier: AdaptiveCombatTier,
+}
+
+const fn default_combat_tier() -> AdaptiveCombatTier {
+    AdaptiveCombatTier::EarlyMidSustain
+}
+
+/// Evaluates whether the player is ready to run `spec`, under-leveled, or already finished it.
+pub fn evaluate_mission_readiness(
+    spec: &MissionSpec,
+    snapshot: &NormalizedSnapshot,
+    reference_level: u16,
+) -> MissionReadiness {
+    let owned_lower: HashSet<String> = snapshot
+        .items
+        .iter()
+        .map(|i| i.name.to_ascii_lowercase())
+        .collect();
+
+    if !spec.target_items.is_empty()
+        && spec
+            .target_items
+            .iter()
+            .all(|t| owned_lower.contains(&t.to_ascii_lowercase()))
+    {
+        return MissionReadiness::AlreadyDone {
+            reason: format!("Already owned: {}", spec.target_items.join(", ")),
+        };
+    }
+
+    if let Some(target_fac) = &spec.target_faction {
+        let current_rank = snapshot
+            .factions
+            .iter()
+            .find(|f| f.name.eq_ignore_ascii_case(&target_fac.name))
+            .map(|f| f.rank)
+            .unwrap_or(0);
+        if current_rank >= target_fac.target_rank && spec.target_items.is_empty() {
+            return MissionReadiness::AlreadyDone {
+                reason: format!("{} already Rank {current_rank}", target_fac.name),
+            };
+        }
+    }
+
+    if let Some(min_lvl) = spec.min_level
+        && reference_level < min_lvl
+    {
+        return MissionReadiness::NeedLevel {
+            required: min_lvl,
+            current: reference_level,
+        };
+    }
+
+    MissionReadiness::Ready
+}
+
+/// Returns the account's adaptive combat tier (mid-game sustain vs endgame full-speed).
+pub fn detect_adaptive_combat_tier(
+    snapshot: &NormalizedSnapshot,
+    catalog: &GameCatalog,
+    reference_level: u16,
+) -> AdaptiveCombatTier {
+    if reference_level < 80 {
+        return AdaptiveCombatTier::EarlyMidSustain;
+    }
+    let endgame_names: HashSet<String> = catalog
+        .classes
+        .classes
+        .iter()
+        .filter(|c| {
+            matches!(
+                c.tier,
+                ClassTier::Endgame | ClassTier::CoreSupport | ClassTier::Chrono
+            )
+        })
+        .map(|c| c.name.to_ascii_lowercase())
+        .collect();
+    let has_strong_class = snapshot.items.iter().any(|item| {
+        item.slot == EquipmentSlot::Class && endgame_names.contains(&item.name.to_ascii_lowercase())
+    });
+    if has_strong_class {
+        AdaptiveCombatTier::EndgameFast
+    } else {
+        AdaptiveCombatTier::EarlyMidSustain
+    }
+}
+
+/// Scans `ServerUse` boost items in Inventory & Bank matching the target [`PresetKey`].
+pub fn find_matching_server_boosts<'a>(
+    snapshot: &'a NormalizedSnapshot,
+    preset_key: PresetKey,
+) -> Vec<&'a NormalizedItem> {
+    let want_categories: &[&str] = match preset_key {
+        PresetKey::ExpCp => &["xp", "cp"],
+        PresetKey::Rep => &["rep"],
+        PresetKey::Gold => &["gold"],
+        _ => return Vec::new(),
+    };
+
+    let mut chosen: Vec<&'a NormalizedItem> = Vec::new();
+    for &cat in want_categories {
+        let candidate = snapshot
+            .items
+            .iter()
+            .filter(|i| i.item_type.eq_ignore_ascii_case("ServerUse") && i.quantity > 0)
+            .filter(|i| boost_matches_category(&i.name, cat))
+            .max_by_key(|i| {
+                // Prefer Inventory over Bank, then higher quantity.
+                let loc_rank = i64::from(i.location == ItemLocation::Inventory) * 10_000;
+                loc_rank + i.quantity
+            });
+        if let Some(item) = candidate
+            && !chosen
+                .iter()
+                .any(|c| c.name.eq_ignore_ascii_case(&item.name))
+        {
+            chosen.push(item);
+        }
+    }
+    chosen
+}
+
+fn boost_matches_category(name: &str, category: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    if !lower.contains("boost") {
+        return false;
+    }
+    match category {
+        "xp" => lower.contains("xp") || lower.contains("exp"),
+        "cp" => lower.contains("class") || lower.contains("cp"),
+        "rep" => lower.contains("rep"),
+        "gold" => lower.contains("gold"),
+        _ => false,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -189,8 +350,9 @@ fn build_preflight_commands(
     preset_key: PresetKey,
     snapshot: &NormalizedSnapshot,
     loadouts: &LoadoutBundle,
+    boost_items: &[&NormalizedItem],
 ) -> PreflightResult {
-    let mut to_process: Vec<(String, ItemLocation)> = Vec::new();
+    let mut to_equip: Vec<(String, ItemLocation)> = Vec::new();
     if let Some(cls) = chosen_class {
         let loc = snapshot
             .items
@@ -198,17 +360,23 @@ fn build_preflight_commands(
             .find(|i| i.name.eq_ignore_ascii_case(cls))
             .map(|i| i.location)
             .unwrap_or(ItemLocation::Inventory);
-        to_process.push((cls.to_string(), loc));
+        to_equip.push((cls.to_string(), loc));
     }
     if let Some(preset) = loadouts.presets.get(&preset_key) {
         for slot in GearSlot::ALL {
             if let Some(sel) = preset.slots.get(&slot) {
-                to_process.push((sel.name.clone(), sel.location));
+                to_equip.push((sel.name.clone(), sel.location));
             }
         }
     }
 
-    if to_process.is_empty() {
+    let banked_boosts: Vec<String> = boost_items
+        .iter()
+        .filter(|b| b.location == ItemLocation::Bank)
+        .map(|b| b.name.clone())
+        .collect();
+
+    if to_equip.is_empty() && banked_boosts.is_empty() {
         return PreflightResult {
             commands: Vec::new(),
             preflight_items: Vec::new(),
@@ -225,7 +393,7 @@ fn build_preflight_commands(
         "Name": PREFLIGHT_START_LABEL,
     }));
 
-    for (name, location) in to_process {
+    for (name, location) in to_equip {
         preflight_items.push(name.clone());
         if location == ItemLocation::Bank {
             unbank_items.push(name.clone());
@@ -250,6 +418,23 @@ fn build_preflight_commands(
         }));
     }
 
+    // Pull banked ServerUse boosts into Inventory so Grimlite Ri's `Boosts` runner can consume them.
+    for boost_name in banked_boosts {
+        unbank_items.push(boost_name.clone());
+        commands.push(json!({
+            "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdNotInInventory, Grimoire",
+            "Tag": "Item",
+            "Text": "Is not in inventory",
+            "Value1": boost_name,
+            "Value2": "1",
+        }));
+        commands.push(json!({
+            "$type": "Grimoire.Botting.Commands.Item.CmdBankTransfer, Grimoire",
+            "TransferFromBank": true,
+            "ItemName": boost_name,
+        }));
+    }
+
     commands.push(json!({
         "$type": "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire",
         "Name": PREFLIGHT_END_LABEL,
@@ -260,6 +445,96 @@ fn build_preflight_commands(
         preflight_items,
         unbank_items,
     }
+}
+
+fn sanitize_community_commands(
+    commands: Vec<Value>,
+    chosen_class: Option<&str>,
+    snapshot: &NormalizedSnapshot,
+    catalog: &GameCatalog,
+) -> (Vec<Value>, Vec<String>) {
+    let Some(replacement) = chosen_class else {
+        return (commands, Vec::new());
+    };
+    let owned_classes: HashSet<String> = snapshot
+        .items
+        .iter()
+        .filter(|i| i.slot == EquipmentSlot::Class)
+        .map(|i| i.name.to_ascii_lowercase())
+        .collect();
+    let known_classes: HashSet<String> = catalog
+        .classes
+        .classes
+        .iter()
+        .map(|c| c.name.to_ascii_lowercase())
+        .collect();
+
+    let mut sanitized = commands;
+    let mut replacements: Vec<String> = Vec::new();
+    let mut replaced_unowned: HashSet<String> = HashSet::new();
+
+    for cmd in &mut sanitized {
+        let cmd_type = cmd.get("$type").and_then(Value::as_str).unwrap_or("");
+        if cmd_type.contains("CmdEquip")
+            && let Some(item_name) = cmd
+                .get("ItemName")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        {
+            let lower = item_name.to_ascii_lowercase();
+            let is_unowned_known_class =
+                known_classes.contains(&lower) && !owned_classes.contains(&lower);
+            if is_unowned_known_class && !item_name.eq_ignore_ascii_case(replacement) {
+                if let Some(obj) = cmd.as_object_mut() {
+                    obj.insert(
+                        "ItemName".to_string(),
+                        Value::String(replacement.to_string()),
+                    );
+                }
+                if replaced_unowned.insert(lower) {
+                    replacements.push(format!(
+                        "Replaced unowned class '{item_name}' -> '{replacement}'"
+                    ));
+                }
+            }
+        }
+    }
+
+    // Also update bank-transfer / inventory check commands that referenced a replaced unowned class.
+    if !replaced_unowned.is_empty() {
+        for cmd in &mut sanitized {
+            let is_bank_transfer = cmd
+                .get("$type")
+                .and_then(Value::as_str)
+                .is_some_and(|t| t.contains("CmdBankTransfer"));
+            let is_not_in_inv = cmd
+                .get("$type")
+                .and_then(Value::as_str)
+                .is_some_and(|t| t.contains("CmdNotInInventory"));
+            if is_bank_transfer
+                && cmd
+                    .get("ItemName")
+                    .and_then(Value::as_str)
+                    .is_some_and(|name| replaced_unowned.contains(&name.to_ascii_lowercase()))
+                && let Some(obj) = cmd.as_object_mut()
+            {
+                obj.insert(
+                    "ItemName".to_string(),
+                    Value::String(replacement.to_string()),
+                );
+            } else if is_not_in_inv
+                && cmd
+                    .get("Value1")
+                    .and_then(Value::as_str)
+                    .is_some_and(|val1| replaced_unowned.contains(&val1.to_ascii_lowercase()))
+                && let Some(obj) = cmd.as_object_mut()
+            {
+                obj.insert("Value1".to_string(), Value::String(replacement.to_string()));
+            }
+        }
+    }
+
+    (sanitized, replacements)
 }
 
 fn resolve_class_and_skills(context: &BotAdaptContext<'_>) -> (Option<String>, Vec<Value>) {
@@ -290,12 +565,21 @@ fn resolve_class_and_skills(context: &BotAdaptContext<'_>) -> (Option<String>, V
         return (Some(cls_name), Vec::new());
     };
 
-    if cls_entry.skill_rotation.is_empty() {
+    let mode_key = context
+        .combat_mode
+        .unwrap_or(context.preferences.combat_mode)
+        .as_str();
+    let rotation = cls_entry
+        .mode_rotations
+        .get(mode_key)
+        .filter(|r| !r.is_empty())
+        .unwrap_or(&cls_entry.skill_rotation);
+
+    if rotation.is_empty() {
         return (Some(cls_name), Vec::new());
     }
 
-    let skills = cls_entry
-        .skill_rotation
+    let skills = rotation
         .iter()
         .map(|s| {
             let mut obj = Map::new();
@@ -354,18 +638,36 @@ pub fn patch_gbot(
     let mut cloned = raw_gbot.clone();
     let preset_key = context.preset_key.unwrap_or(PresetKey::All);
     let (chosen_class, skills) = resolve_class_and_skills(context);
+    let combat_tier = detect_adaptive_combat_tier(
+        context.snapshot,
+        context.catalog,
+        context.loadouts.reference_level,
+    );
+    let boost_items = if context.auto_attach_boosts {
+        find_matching_server_boosts(context.snapshot, preset_key)
+    } else {
+        Vec::new()
+    };
+    let attached_boosts: Vec<String> = boost_items.iter().map(|b| b.name.clone()).collect();
     let preflight = build_preflight_commands(
         chosen_class.as_deref(),
         preset_key,
         context.snapshot,
         context.loadouts,
+        &boost_items,
     );
 
     let existing_cmds = cloned["Commands"]["$values"]
         .as_array()
         .cloned()
         .unwrap_or_default();
-    let cleaned = strip_existing_preflight(&existing_cmds);
+    let stripped = strip_existing_preflight(&existing_cmds);
+    let (cleaned, sanitized_replacements) = sanitize_community_commands(
+        stripped,
+        chosen_class.as_deref(),
+        context.snapshot,
+        context.catalog,
+    );
     let needs_end_label = preflight.commands.is_empty()
         && cleaned.iter().any(|c| {
             c.get("$type").and_then(Value::as_str)
@@ -402,6 +704,24 @@ pub fn patch_gbot(
         skills_replaced = true;
     }
 
+    if !boost_items.is_empty() {
+        let boost_values: Vec<Value> = boost_items
+            .iter()
+            .map(|b| {
+                json!({
+                    "$type": "Grimoire.Game.Data.InventoryItem, Grimoire",
+                    "ItemID": b.item_id,
+                    "sName": b.name,
+                    "iQty": b.quantity,
+                })
+            })
+            .collect();
+        cloned["Boosts"] = json!({
+            "$type": BOOST_LIST_TYPE,
+            "$values": boost_values,
+        });
+    }
+
     // Upstream Grimlite Ri (`bot/src/engine/gbot.rs` & `runner.rs::perform_auto_relogin`)
     // resolves servers dynamically by `sName` via `connectServer`; omit hardcoded `sIP`.
     let server_name = context.preferences.preferred_server.clone();
@@ -414,6 +734,21 @@ pub fn patch_gbot(
         root.insert("AutoRelogin".to_string(), Value::Bool(true));
         root.insert("InfiniteAttackRange".to_string(), Value::Bool(true));
         root.insert("SkipCutscenes".to_string(), Value::Bool(true));
+        match combat_tier {
+            AdaptiveCombatTier::EarlyMidSustain => {
+                root.insert("RestIfHp".to_string(), Value::Bool(true));
+                root.insert("RestHp".to_string(), json!(60));
+                root.insert("RestIfMp".to_string(), Value::Bool(true));
+                root.insert("RestMp".to_string(), json!(30));
+                root.insert("SafeHealth".to_string(), json!(55));
+            }
+            AdaptiveCombatTier::EndgameFast => {
+                root.insert("RestIfHp".to_string(), Value::Bool(true));
+                root.insert("RestHp".to_string(), json!(35));
+                root.insert("RestIfMp".to_string(), Value::Bool(false));
+                root.insert("RestMp".to_string(), json!(20));
+            }
+        }
 
         let base_desc = root
             .get("Description")
@@ -443,6 +778,10 @@ pub fn patch_gbot(
             skills_replaced,
             preflight_items: preflight.preflight_items,
             unbank_items: preflight.unbank_items,
+            attached_boosts,
+            skipped_steps: Vec::new(),
+            sanitized_replacements,
+            combat_tier,
         },
     })
 }
@@ -543,9 +882,52 @@ pub fn compile_mission_spec(
     }
 
     let mut body_commands = Vec::new();
+    let mut skipped_steps = Vec::new();
+    let combat_tier = detect_adaptive_combat_tier(
+        context.snapshot,
+        context.catalog,
+        context.loadouts.reference_level,
+    );
+
     for step in &spec.steps {
+        if let MissionStep::KillFor {
+            item_name,
+            quantity,
+            is_temp: false,
+            ..
+        } = step
+        {
+            let target_qty = quantity.trim().parse::<i64>().unwrap_or(1).max(1);
+            let owned_qty: i64 = context
+                .snapshot
+                .items
+                .iter()
+                .filter(|i| i.name.eq_ignore_ascii_case(item_name))
+                .map(|i| i.quantity.max(1))
+                .sum();
+            if owned_qty >= target_qty {
+                skipped_steps.push(format!(
+                    "Skipped KillFor '{item_name}' (already own {owned_qty}/{target_qty})"
+                ));
+                continue;
+            }
+        }
         body_commands.extend(compile_mission_step(step));
     }
+
+    if combat_tier == AdaptiveCombatTier::EarlyMidSustain
+        && !body_commands.iter().any(|c| {
+            c.get("$type")
+                .and_then(Value::as_str)
+                .is_some_and(|t| t.contains("CmdRest"))
+        })
+    {
+        body_commands.push(json!({
+            "$type": "Grimoire.Botting.Commands.Combat.CmdRest, Grimoire",
+            "Full": false,
+        }));
+    }
+
     body_commands.push(json!({
         "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire",
         "Name": PREFLIGHT_END_LABEL,
@@ -617,7 +999,19 @@ pub fn compile_mission_spec(
         role: Some(context.role.unwrap_or(spec.role)),
         preset_key: Some(context.preset_key.unwrap_or(spec.recommended_preset)),
         class_override: context.class_override.clone(),
+        combat_mode: context.combat_mode,
+        auto_attach_boosts: context.auto_attach_boosts,
     };
 
-    patch_gbot(&base_gbot, &effective_ctx)
+    let mut result = patch_gbot(&base_gbot, &effective_ctx)?;
+    result.summary.skipped_steps = skipped_steps;
+    if let MissionReadiness::AlreadyDone { reason } =
+        evaluate_mission_readiness(spec, context.snapshot, context.loadouts.reference_level)
+    {
+        result
+            .validation
+            .warnings
+            .push(format!("Mission target already completed ({reason})."));
+    }
+    Ok(result)
 }

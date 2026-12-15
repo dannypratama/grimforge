@@ -91,18 +91,18 @@ Setiap file di `data/*.json` wajib memiliki metadata `provenance` (`source`, `ve
 
 **Target:** Hasil `.gbot` benar-benar menyesuaikan kondisi, kekuatan, dan progres akun.
 
-- [ ] **Resume-From-Progress Compiler (Poin #1):**
-  - Sebelum compile misi multi-tahap, cek `snapshot.items` & `snapshot.factions` lalu **lewati otomatis** tahap yang sudah selesai.
-  - Tampilkan badge kesiapan misi di Builder: `Ready`, `Need Lv X`, atau `Already Owned`.
-- [ ] **Account-Adaptive Combat & Boosts (Poin #1 & #8):**
-  - Sesuaikan `CmdRest`, safe-skill HP, dan rotasi berdasarkan tier akun (mid-game sustain vs endgame full-speed).
-  - Scan item `ServerUse` (XP/CP/Rep/Gold Boost) di Inventory/Bank dan sediakan opsi centang _"Auto-Attach Boosts"_ untuk mengisi array `Boosts` di `.gbot`.
-- [ ] **Builder Overrides & Smart Community `.gbot` Sanitizer (Poin #8):**
-  - Tambahkan dropdown override **Class**, **Preset Gear (semua 9 preset)**, dan **Mode** di UI Builder, plus preview validasi sebelum Load/Save.
-  - Saat mem-patch `.gbot` komunitas di panel Party, deteksi `CmdEquip` class yang tidak dimiliki akun di tengah skrip dan tawarkan/ganti otomatis ke class terbaik milik akun.
-- [ ] **Optional AI Strategy Bridge (Zero-API-Key Export Context → Validated Import):**
-  - **Export AI Context Pack (1-Click Copy):** Kumpulkan ringkasan telemetri akun yang aman privasi (level, Gold, ACs, Member, owned classes + rank, boost gear tertinggi Inv/Bank, faction ranks, unlocked Forge, gaps, + kontrak skema JSON GrimForge) agar user bisa langsung paste ke AI pilihan mereka (ChatGPT / Gemini / Claude — gratis tanpa API key).
-  - **Import & Validate AI Plan JSON:** Terima JSON balasan AI (misi kustom `MissionSpec` / override preset & class / langkah farming), validasi ketat lewat `grimforge_core` (tanpa eksekusi buta), terapkan Resume-From-Progress + Auto-Attach Boosts + Sanitizer, lalu **1-klik Load into Bot** atau Save `.gbot`.
+- [x] **Resume-From-Progress Compiler (Poin #1):**
+  - Sebelum compile misi, cek `snapshot.items` & `snapshot.factions` lalu **lewati otomatis** step `KillFor` yang item-nya sudah dimiliki (`summary.skipped_steps`).
+  - Tampilkan badge kesiapan misi di Builder via `evaluate_mission_readiness`: **`Ready`**, **`Need Lv X`**, atau **`Owned / Done`**.
+- [x] **Account-Adaptive Combat & Boosts (Poin #1 & #8):**
+  - Sesuaikan `CmdRest`, `RestHp`/`RestMp`, `SafeHealth`, dan mode rotasi berdasarkan tier akun (`EarlyMidSustain` vs `EndgameFast`).
+  - Scan item `ServerUse` (XP/CP/Rep/Gold Boost) di Inventory & Bank (`find_matching_server_boosts`) + opsi centang _"Auto-Attach ServerUse Boosts"_ (default ON) untuk mengisi array `Boosts` & `CmdBankTransfer` preflight di `.gbot`.
+- [x] **Builder Overrides & Smart Community `.gbot` Sanitizer (Poin #8):**
+  - Tambahkan dropdown override **Class**, **Gear Preset (semua 9 preset)**, dan **Combat Mode** di UI Builder, plus ringkasan validasi & adaptasi sebelum Load/Save.
+  - Saat mem-patch `.gbot` komunitas di panel Party (kini juga mendukung semua 9 preset & Auto-Attach Boosts), deteksi `CmdEquip` class yang tidak dimiliki akun di tengah skrip dan ganti otomatis ke class terbaik milik akun (`summary.sanitized_replacements`).
+- [x] **Optional AI Strategy Bridge (Zero-API-Key Export Context → Validated Import):**
+  - **`export_ai_context_prompt` (`Copy AI Context Prompt`):** Menyalin ringkasan telemetri akun aman privasi + kontrak skema JSON ketat untuk ChatGPT / Gemini / Claude tanpa API key.
+  - **`parse_and_compile_ai_plan` (`Validate & Compile AI Plan`):** Ekstrak otomatis JSON (termasuk markdown fence), validasi ketat lewat `grimforge_core`, tangkap halusinasi class tak dimiliki dengan peringatan + fallback aman, lalu langsung compile ke preview Builder siap 1-klik **Load into Bot**.
 
 **Acceptance Criteria:**
 

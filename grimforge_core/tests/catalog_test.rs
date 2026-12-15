@@ -106,6 +106,8 @@ fn validates_and_compiles_every_embedded_mission_spec() {
         role: None,
         preset_key: None,
         class_override: None,
+        combat_mode: None,
+        auto_attach_boosts: true,
     };
 
     for mission in &catalog.missions {

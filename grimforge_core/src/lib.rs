@@ -2,6 +2,7 @@
 //!
 //! Zero UI, Ruffle, or filesystem coupling: deterministic JSON in, structured data out.
 
+pub mod ai_bridge;
 pub mod auditor;
 pub mod catalog;
 pub mod enhancements;
@@ -34,6 +35,10 @@ pub enum CoreError {
     InsufficientSynergyAccounts(usize),
 }
 
+pub use ai_bridge::{
+    AiStrategyPlan, ImportedAiPlan, export_ai_context_prompt, extract_json_block,
+    parse_and_compile_ai_plan,
+};
 pub use auditor::{
     AccountCounts, ApplicableSecret, AuditInput, AuditReport, DynamicTip, IodaAdvice,
     IodaPickSummary, MissingCoreClass, OwnedMetaClass, TipAction, UnclaimedMilestone, YearsSource,
@@ -51,8 +56,9 @@ pub use enhancements::{
     plan_single_item_enhancement,
 };
 pub use gbot::{
-    BotAdaptContext, CompiledBotResult, CompiledBotSummary, GbotValidationResult,
-    compile_mission_spec, patch_gbot, validate_gbot,
+    AdaptiveCombatTier, BotAdaptContext, CompiledBotResult, CompiledBotSummary,
+    GbotValidationResult, MissionReadiness, compile_mission_spec, detect_adaptive_combat_tier,
+    evaluate_mission_readiness, find_matching_server_boosts, patch_gbot, validate_gbot,
 };
 pub use loadout::{
     EffectiveMultipliers, EnhancementCandidate, GearReadiness, GearSlot, LoadoutBundle,

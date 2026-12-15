@@ -6,8 +6,8 @@ use crate::i18n::Strings;
 use crate::panels::PanelState;
 use crate::rail::RailPanel;
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_inset_box, aqw_primary_button, aqw_secondary_button, kv_row,
-    section_header,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_primary_button, aqw_secondary_button,
+    kv_row, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
 use egui::{Color32, Label, RichText, Ui, vec2};
@@ -53,18 +53,28 @@ pub fn show(
             for (preset, label) in [
                 (PresetKey::All, s.goal_all_damage),
                 (PresetKey::Undead, "Undead"),
-                (PresetKey::Chaos, "Chaos"),
                 (PresetKey::Dragonkin, "Dragonkin"),
+                (PresetKey::Chaos, "Chaos"),
+                (PresetKey::Elemental, "Elemental"),
+                (PresetKey::Human, "Human"),
                 (PresetKey::ExpCp, s.goal_xp_cp),
                 (PresetKey::Rep, s.goal_reputation),
+                (PresetKey::Gold, s.goal_gold),
             ] {
-                if aqw_secondary_button(ui, label, state.patch_preset == preset, vec2(92.0, 22.0))
+                if aqw_secondary_button(ui, label, state.patch_preset == preset, vec2(88.0, 22.0))
                     .clicked()
                 {
                     state.patch_preset = preset;
                 }
             }
         });
+
+        ui.add_space(4.0);
+        aqw_checkbox(
+            ui,
+            &mut state.patch_auto_attach_boosts,
+            s.opt_auto_attach_boosts,
+        );
 
         ui.add_space(6.0);
         if let (Some(cat), Some(data)) = (catalog, analysis) {
@@ -258,14 +268,25 @@ pub(crate) fn apply_patch(
         role: Some(state.patch_role),
         preset_key: Some(state.patch_preset),
         class_override: None,
+        combat_mode: Some(state.preferences.combat_mode),
+        auto_attach_boosts: state.patch_auto_attach_boosts,
     };
     match patch_gbot(raw_val, &ctx) {
         Ok(compiled) => match serde_json::to_string_pretty(&compiled.gbot) {
             Ok(pretty) => match bot.load_gbot_str(name, &pretty) {
-                Ok(()) => bridge.set_ready_message(format!(
-                    "Patched `{name}` ({}) and loaded into Bot.",
-                    compiled.summary.chosen_class.as_deref().unwrap_or("keep")
-                )),
+                Ok(()) => {
+                    let mut msg = format!(
+                        "Patched `{name}` ({}) and loaded into Bot.",
+                        compiled.summary.chosen_class.as_deref().unwrap_or("keep")
+                    );
+                    if !compiled.summary.sanitized_replacements.is_empty() {
+                        msg.push_str(&format!(
+                            " [{}]",
+                            compiled.summary.sanitized_replacements.join("; ")
+                        ));
+                    }
+                    bridge.set_ready_message(msg);
+                }
                 Err(err) => bridge.set_error_message(err),
             },
             Err(err) => bridge.set_error_message(err.to_string()),
