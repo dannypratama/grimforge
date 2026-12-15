@@ -2,7 +2,9 @@
 //! and deterministic Lua 5.4 manifest renderer.
 
 use crate::catalog::GameCatalog;
-use crate::enhancements::EnhancementPlan;
+use crate::enhancements::{
+    EnhancementPlan, EnhancementStep, EnhancementTier, plan_single_item_enhancement,
+};
 use crate::types::{
     AccountPreferences, BoostCategory, CombatRole, EnhanceableSlot, EquipmentSlot, ItemLocation,
     NormalizedItem, NormalizedSnapshot,
@@ -135,16 +137,41 @@ impl RoleKey {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum GearReadiness {
+    #[default]
+    Ready,
+    NeedsAutoEnhance {
+        target_enhancement: String,
+        target_tier: EnhancementTier,
+        target_level: u16,
+        shop_id: u32,
+        estimated_gold: i64,
+    },
+    ManualEnhanceRequired {
+        target_enhancement: String,
+        target_level: u16,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shop_id: Option<u32>,
+        reason: String,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SelectedGearItem {
     pub name: String,
+    #[serde(default)]
+    pub item_id: i64,
     pub slot: GearSlot,
     pub location: ItemLocation,
     pub is_ac: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enh_level: Option<u16>,
     pub boost_summary: String,
+    #[serde(default)]
+    pub readiness: GearReadiness,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -174,6 +201,8 @@ pub struct LoadoutPreset {
 #[serde(rename_all = "camelCase")]
 pub struct EnhancementCandidate {
     pub name: String,
+    #[serde(default)]
+    pub item_id: i64,
     pub slot: EnhanceableSlot,
     pub location: ItemLocation,
     pub current_enh_level: u16,
@@ -181,6 +210,53 @@ pub struct EnhancementCandidate {
     pub max_boost_multiplier: f64,
     pub has_dmg_all: bool,
     pub boost_summary: String,
+    #[serde(default)]
+    pub target_enhancement: String,
+    #[serde(default = "default_standard_tier")]
+    pub target_tier: EnhancementTier,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shop_id: Option<u32>,
+    #[serde(default)]
+    pub verified: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimated_gold: Option<i64>,
+}
+
+const fn default_standard_tier() -> EnhancementTier {
+    EnhancementTier::Standard
+}
+
+impl EnhancementCandidate {
+    /// Converts a low-EnhLvl boost item into an [`EnhancementStep`] for 1-click Unbank -> Enhance.
+    pub fn to_enhancement_step(&self) -> EnhancementStep {
+        EnhancementStep {
+            item_name: self.name.clone(),
+            item_id: self.item_id,
+            char_item_id: None,
+            slot: self.slot,
+            location: self.location,
+            current_pattern: "Outdated".to_string(),
+            current_special: None,
+            current_level: self.current_enh_level,
+            target_enhancement: self.target_enhancement.clone(),
+            target_tier: self.target_tier,
+            target_level: self.reference_level,
+            level_gap: self.reference_level.saturating_sub(self.current_enh_level),
+            needs_level_upgrade: true,
+            needs_pattern_change: false,
+            shop_id: self.shop_id,
+            verified: self.verified,
+            protected_forge: false,
+            estimated_gold: self.estimated_gold,
+            reason: format!(
+                "Boost gear ({}) Lv {} -> {} Lv {}",
+                self.boost_summary,
+                self.current_enh_level,
+                self.target_enhancement,
+                self.reference_level
+            ),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -471,7 +547,12 @@ struct ComboEval {
     multipliers: EffectiveMultipliers,
 }
 
-fn evaluate_combo(combo: &[Option<&NormalizedItem>; 5], spec: PresetSpec) -> ComboEval {
+fn evaluate_combo(
+    combo: &[Option<&NormalizedItem>; 5],
+    spec: PresetSpec,
+    reference_level: u16,
+    max_delta: u16,
+) -> ComboEval {
     let mut dmg_all = 1.0_f64;
     let mut racial = 1.0_f64;
     let mut exp = 1.0_f64;
@@ -507,6 +588,9 @@ fn evaluate_combo(combo: &[Option<&NormalizedItem>; 5], spec: PresetSpec) -> Com
         }
         if item.enhanceable {
             swap_cost += 0.15;
+            if !is_safe_to_auto_equip(item, reference_level, max_delta) {
+                swap_cost += 0.35;
+            }
         }
         if item.location == ItemLocation::Bank {
             swap_cost += 0.2;
@@ -537,22 +621,90 @@ fn evaluate_combo(combo: &[Option<&NormalizedItem>; 5], spec: PresetSpec) -> Com
     }
 }
 
+fn compute_gear_readiness(
+    item: &NormalizedItem,
+    snapshot: &NormalizedSnapshot,
+    preferences: &AccountPreferences,
+    catalog: &GameCatalog,
+    reference_level: u16,
+    max_delta: u16,
+) -> GearReadiness {
+    if !item.enhanceable || is_safe_to_auto_equip(item, reference_level, max_delta) {
+        return GearReadiness::Ready;
+    }
+    let Some(step) = plan_single_item_enhancement(snapshot, preferences, catalog, item) else {
+        return GearReadiness::ManualEnhanceRequired {
+            target_enhancement: "Standard".to_string(),
+            target_level: reference_level,
+            shop_id: None,
+            reason: format!(
+                "EnhLvl {} is behind Lv {reference_level}",
+                item.enh_level.unwrap_or(0)
+            ),
+        };
+    };
+    if step.protected_forge {
+        return GearReadiness::Ready;
+    }
+    if step.verified
+        && let Some(shop_id) = step.shop_id
+    {
+        GearReadiness::NeedsAutoEnhance {
+            target_enhancement: step.target_enhancement,
+            target_tier: step.target_tier,
+            target_level: step.target_level,
+            shop_id,
+            estimated_gold: step.estimated_gold.unwrap_or(0),
+        }
+    } else {
+        GearReadiness::ManualEnhanceRequired {
+            target_enhancement: step.target_enhancement,
+            target_level: step.target_level,
+            shop_id: step.shop_id,
+            reason: if step.target_tier == EnhancementTier::Forge {
+                "Forge enhancement requires manual visit to /join forge".to_string()
+            } else {
+                "Enhancement shop not yet verified for auto-enhance".to_string()
+            },
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn solve_single_preset(
-    safe_by_slot: &BTreeMap<GearSlot, Vec<&NormalizedItem>>,
+    candidates_by_slot: &BTreeMap<GearSlot, Vec<&NormalizedItem>>,
     spec: PresetSpec,
+    snapshot: &NormalizedSnapshot,
+    preferences: &AccountPreferences,
+    catalog: &GameCatalog,
+    reference_level: u16,
+    max_delta: u16,
 ) -> LoadoutPreset {
     let dims = relevant_dimensions(spec);
     let empty: Vec<&NormalizedItem> = Vec::new();
-    let cand_w =
-        prune_slot_candidates(safe_by_slot.get(&GearSlot::Weapon).unwrap_or(&empty), &dims);
-    let cand_co =
-        prune_slot_candidates(safe_by_slot.get(&GearSlot::Armor).unwrap_or(&empty), &dims);
-    let cand_he = prune_slot_candidates(safe_by_slot.get(&GearSlot::Helm).unwrap_or(&empty), &dims);
-    let cand_ba = prune_slot_candidates(safe_by_slot.get(&GearSlot::Cape).unwrap_or(&empty), &dims);
-    let cand_pe = prune_slot_candidates(safe_by_slot.get(&GearSlot::Pet).unwrap_or(&empty), &dims);
+    let cand_w = prune_slot_candidates(
+        candidates_by_slot.get(&GearSlot::Weapon).unwrap_or(&empty),
+        &dims,
+    );
+    let cand_co = prune_slot_candidates(
+        candidates_by_slot.get(&GearSlot::Armor).unwrap_or(&empty),
+        &dims,
+    );
+    let cand_he = prune_slot_candidates(
+        candidates_by_slot.get(&GearSlot::Helm).unwrap_or(&empty),
+        &dims,
+    );
+    let cand_ba = prune_slot_candidates(
+        candidates_by_slot.get(&GearSlot::Cape).unwrap_or(&empty),
+        &dims,
+    );
+    let cand_pe = prune_slot_candidates(
+        candidates_by_slot.get(&GearSlot::Pet).unwrap_or(&empty),
+        &dims,
+    );
 
     let mut best_combo: [Option<&NormalizedItem>; 5] = [None; 5];
-    let mut best_eval = evaluate_combo(&best_combo, spec);
+    let mut best_eval = evaluate_combo(&best_combo, spec, reference_level, max_delta);
     let eps = 1e-6;
 
     for &w in &cand_w {
@@ -561,7 +713,7 @@ fn solve_single_preset(
                 for &ba in &cand_ba {
                     for &pe in &cand_pe {
                         let combo = [w, co, he, ba, pe];
-                        let current = evaluate_combo(&combo, spec);
+                        let current = evaluate_combo(&combo, spec, reference_level, max_delta);
 
                         let better_primary = current.primary > best_eval.primary + eps;
                         let same_primary = (current.primary - best_eval.primary).abs() <= eps;
@@ -585,15 +737,25 @@ fn solve_single_preset(
     let mut slots = BTreeMap::new();
     for (slot, chosen) in GearSlot::ALL.into_iter().zip(best_combo) {
         if let Some(item) = chosen {
+            let readiness = compute_gear_readiness(
+                item,
+                snapshot,
+                preferences,
+                catalog,
+                reference_level,
+                max_delta,
+            );
             slots.insert(
                 slot,
                 SelectedGearItem {
                     name: item.name.clone(),
+                    item_id: item.item_id,
                     slot,
                     location: item.location,
                     is_ac: item.is_ac,
                     enh_level: item.enh_level,
                     boost_summary: format_boost_summary(item),
+                    readiness,
                 },
             );
         }
@@ -672,9 +834,9 @@ pub fn solve_loadouts(input: &SolveLoadoutsInput<'_>) -> LoadoutBundle {
     let reference_level = enhancement_plan.reference_level;
     let max_delta = preferences.loadout_policy.max_enh_level_delta;
 
-    let mut safe_by_slot: BTreeMap<GearSlot, Vec<&NormalizedItem>> = BTreeMap::new();
+    let mut candidates_by_slot: BTreeMap<GearSlot, Vec<&NormalizedItem>> = BTreeMap::new();
     for slot in GearSlot::ALL {
-        safe_by_slot.insert(slot, Vec::new());
+        candidates_by_slot.insert(slot, Vec::new());
     }
 
     let mut needs_enhancement_first = Vec::new();
@@ -689,17 +851,21 @@ pub fn solve_loadouts(input: &SolveLoadoutsInput<'_>) -> LoadoutBundle {
             continue;
         };
         let has_boost = !item.boosts.is_empty();
+        if has_boost && let Some(bucket) = candidates_by_slot.get_mut(&slot) {
+            bucket.push(item);
+        }
 
-        if is_safe_to_auto_equip(item, reference_level, max_delta) {
-            if has_boost && let Some(bucket) = safe_by_slot.get_mut(&slot) {
-                bucket.push(item);
-            }
-        } else if has_boost && let Some(enh_slot) = slot.to_enhanceable_slot() {
+        if has_boost
+            && !is_safe_to_auto_equip(item, reference_level, max_delta)
+            && let Some(enh_slot) = slot.to_enhanceable_slot()
+        {
             let dedupe_key = item.name.to_ascii_lowercase();
             if seen_needs_enh.insert(dedupe_key) {
                 let max_boost_multiplier = item.boosts.values().copied().fold(1.0_f64, f64::max);
+                let planned = plan_single_item_enhancement(snapshot, preferences, catalog, item);
                 needs_enhancement_first.push(EnhancementCandidate {
                     name: item.name.clone(),
+                    item_id: item.item_id,
                     slot: enh_slot,
                     location: item.location,
                     current_enh_level: item.enh_level.unwrap_or(0),
@@ -712,6 +878,17 @@ pub fn solve_loadouts(input: &SolveLoadoutsInput<'_>) -> LoadoutBundle {
                         .unwrap_or(1.0)
                         > 1.0,
                     boost_summary: format_boost_summary(item),
+                    target_enhancement: planned
+                        .as_ref()
+                        .map(|s| s.target_enhancement.clone())
+                        .unwrap_or_else(|| "Lucky".to_string()),
+                    target_tier: planned
+                        .as_ref()
+                        .map(|s| s.target_tier)
+                        .unwrap_or(EnhancementTier::Standard),
+                    shop_id: planned.as_ref().and_then(|s| s.shop_id),
+                    verified: planned.as_ref().is_some_and(|s| s.verified),
+                    estimated_gold: planned.as_ref().and_then(|s| s.estimated_gold),
                 });
             }
         }
@@ -729,7 +906,18 @@ pub fn solve_loadouts(input: &SolveLoadoutsInput<'_>) -> LoadoutBundle {
 
     let mut presets = BTreeMap::new();
     for spec in PRESET_SPECS {
-        presets.insert(spec.key, solve_single_preset(&safe_by_slot, spec));
+        presets.insert(
+            spec.key,
+            solve_single_preset(
+                &candidates_by_slot,
+                spec,
+                snapshot,
+                preferences,
+                catalog,
+                reference_level,
+                max_delta,
+            ),
+        );
     }
 
     let mut role_presets = BTreeMap::new();

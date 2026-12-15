@@ -68,19 +68,18 @@ Setiap file di `data/*.json` wajib memiliki metadata `provenance` (`source`, `ve
 
 **Target:** Menghapus kesan "template" pada Enhancement, Loadout, dan Account-Aware Tips.
 
-- [ ] **Hapus _Blocked Gear_, Ganti jadi _Prepare & Equip Pipeline_ (Poin #4):**
-  - Loadout Solver selalu memilih boost gear terbaik (termasuk senjata +51% / +75% ras yang masih Lv 1 di Bank) dan menandai status per slot: `Ready` atau `Needs Auto-Enhance (est. Gold)`.
+- [x] **Hapus _Blocked Gear_, Ganti jadi _Prepare & Equip Pipeline_ (Poin #4):**
+  - Loadout Solver selalu memilih boost gear terbaik (termasuk senjata +51% / +75% ras yang masih Lv 1 di Bank) dan menandai status per slot via `GearReadiness`: `Ready`, `NeedsAutoEnhance (est. Gold)`, atau `ManualEnhanceRequired`.
   - Klik **Equip Loadout** menjalankan pipeline otomatis: `Unbank` → `Auto-Enhance (jika shop verified & Gold cukup & non-combat)` → `Equip`.
-  - Item hanya ditahan jika shop belum verified / Forge manual / Gold kurang, dengan tombol opsi _"Equip tanpa enhance"_ atau _"Buka Shop"_.
-- [ ] **Context-Aware Enhancement Intelligence (Poin #5):**
-  - Tambahkan selector mode tempur (**Farm** | **Solo** | **Ultra**) yang mengubah resep enhancement secara dinamis.
-  - Level-aware scaling (di bawah Lv 50 utamakan Fighter/Wizard/Hybrid, mid-game Lucky/Wizard + Awe, endgame Forge).
-  - **Forge Protection Guard:** Jangan pernah menimpa gear yang sudah memiliki proc Forge kembali ke Standard/Awe.
-  - Tombol 1-klik **Enhance** langsung pada daftar _Outdated Owned Classes_ & boost gear di Bank.
-- [ ] **Dynamic Account-Aware Tips (Poin #3):**
-  - Evaluasi kondisi nyata akun: saldo **ACs & Gold**, status **Member**, **Rank Faction**, **Boost Ladder** tertinggi, role class yang bolong, dan item penting nganggur di Bank.
-  - Hasilkan kalimat saran dinamis yang menyebut angka & nama item asli milik akun.
-  - Setiap tip membawa `TipAction` terstruktur (`OpenShop(id)`, `JoinMap(map)`, `OpenMissionBuilder(id)`, `RunAutoEnhance`, `OpenBookOfLore`).
+  - Item yang tidak bisa di-auto-enhance ditahan parsial (slot lain yang `Ready` tetap di-equip), lengkap dengan tombol aksi 1-klik **`[Equip without Enhance]`** dan **`[Open Shop]`** / **`[/join forge]`**.
+- [x] **Context-Aware Enhancement Intelligence (Poin #5):**
+  - Selector mode tempur (**Farm** | **Solo** | **Ultra**) tersimpan persisten di `AccountPreferences::combat_mode` dan langsung mengganti recipe dari `data/classes.json`.
+  - Level-aware scaling (`< Lv 50` memakai legacy Lucky shop `#147` yang `verified: true` dan menandai shop non-verified sebagai manual).
+  - **Forge Protection Guard:** Baik `grimforge_core` maupun `bridge.rs` melindungi gear yang sudah ber-proc Forge agar tidak pernah ditimpa kembali ke Standard/Awe.
+  - Tombol 1-klik **`Enhance`** langsung pada daftar _Outdated Owned Classes_ & _Boost Gear to Enhance_ di Bank (`Unbank -> Auto-Enhance -> Re-Sync`).
+- [x] **Dynamic Account-Aware Tips (Poin #3):**
+  - `audit_account` menghasilkan `dynamic_tips` dari kondisi nyata akun (saldo **ACs & Gold**, status **Member**, **Rank Faction**, **Boost Ladder** tertinggi, role class yang bolong, Book of Lore unclaimed, dan boost gear nganggur di Bank) dengan angka & nama item asli akun serta deduplikasi terhadap `secrets.json`.
+  - Setiap tip membawa `TipAction` terstruktur (`OpenShop`, `JoinMap`, `OpenMissionBuilder`, `RunAutoEnhance`, `OpenBookOfLore`) yang langsung dieksekusi 1-klik dari panel `Audit -> Gaps`.
 
 **Acceptance Criteria:**
 
@@ -101,6 +100,9 @@ Setiap file di `data/*.json` wajib memiliki metadata `provenance` (`source`, `ve
 - [ ] **Builder Overrides & Smart Community `.gbot` Sanitizer (Poin #8):**
   - Tambahkan dropdown override **Class**, **Preset Gear (semua 9 preset)**, dan **Mode** di UI Builder, plus preview validasi sebelum Load/Save.
   - Saat mem-patch `.gbot` komunitas di panel Party, deteksi `CmdEquip` class yang tidak dimiliki akun di tengah skrip dan tawarkan/ganti otomatis ke class terbaik milik akun.
+- [ ] **Optional AI Strategy Bridge (Zero-API-Key Export Context → Validated Import):**
+  - **Export AI Context Pack (1-Click Copy):** Kumpulkan ringkasan telemetri akun yang aman privasi (level, Gold, ACs, Member, owned classes + rank, boost gear tertinggi Inv/Bank, faction ranks, unlocked Forge, gaps, + kontrak skema JSON GrimForge) agar user bisa langsung paste ke AI pilihan mereka (ChatGPT / Gemini / Claude — gratis tanpa API key).
+  - **Import & Validate AI Plan JSON:** Terima JSON balasan AI (misi kustom `MissionSpec` / override preset & class / langkah farming), validasi ketat lewat `grimforge_core` (tanpa eksekusi buta), terapkan Resume-From-Progress + Auto-Attach Boosts + Sanitizer, lalu **1-klik Load into Bot** atau Save `.gbot`.
 
 **Acceptance Criteria:**
 

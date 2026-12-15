@@ -35,9 +35,9 @@ pub enum CoreError {
 }
 
 pub use auditor::{
-    AccountCounts, ApplicableSecret, AuditInput, AuditReport, IodaAdvice, IodaPickSummary,
-    MissingCoreClass, OwnedMetaClass, UnclaimedMilestone, YearsSource, audit_account,
-    render_audit_markdown,
+    AccountCounts, ApplicableSecret, AuditInput, AuditReport, DynamicTip, IodaAdvice,
+    IodaPickSummary, MissingCoreClass, OwnedMetaClass, TipAction, UnclaimedMilestone, YearsSource,
+    audit_account, render_audit_markdown,
 };
 pub use catalog::{
     BoostLadderCatalog, CatalogSummary, DailiesWeekliesCatalog, DailyWeeklyTask, DmgAllLadderEntry,
@@ -47,16 +47,17 @@ pub use catalog::{
 };
 pub use enhancements::{
     EnhancementPlan, EnhancementStep, EnhancementTier, LockedForgeUpgrade, OutdatedClassEntry,
-    PlanEnhancementsInput, plan_enhancements,
+    PlanEnhancementsInput, estimate_enhancement_gold, plan_enhancements,
+    plan_single_item_enhancement,
 };
 pub use gbot::{
     BotAdaptContext, CompiledBotResult, CompiledBotSummary, GbotValidationResult,
     compile_mission_spec, patch_gbot, validate_gbot,
 };
 pub use loadout::{
-    EffectiveMultipliers, EnhancementCandidate, GearSlot, LoadoutBundle, LoadoutPreset, PresetKey,
-    ProtectionPolicySummary, RoleKey, SelectedGearItem, SolveLoadoutsInput, render_lua_manifest,
-    solve_loadouts,
+    EffectiveMultipliers, EnhancementCandidate, GearReadiness, GearSlot, LoadoutBundle,
+    LoadoutPreset, PresetKey, ProtectionPolicySummary, RoleKey, SelectedGearItem,
+    SolveLoadoutsInput, render_lua_manifest, solve_loadouts,
 };
 pub use synergy::{
     FollowerMaidOutput, MaidRemakeConfig, PartyAssignment, PartyRole,
@@ -65,8 +66,8 @@ pub use synergy::{
 };
 pub use telemetry::{NormalizeOptions, RawTelemetryBundle, diff_snapshots, normalize_telemetry};
 pub use types::{
-    AccountPreferences, BoostCategory, BoostMap, CombatRole, ENHANCEABLE_SLOTS, EnhanceableSlot,
-    EnhancementOverride, EquipmentSlot, ItemLocation, LoadoutPolicy, MonsterRace,
+    AccountPreferences, BoostCategory, BoostMap, CombatMode, CombatRole, ENHANCEABLE_SLOTS,
+    EnhanceableSlot, EnhancementOverride, EquipmentSlot, ItemLocation, LoadoutPolicy, MonsterRace,
     NormalizedFaction, NormalizedItem, NormalizedSnapshot, Priority, RoleClassPreferences,
     SnapshotDiff, TelemetrySource,
 };

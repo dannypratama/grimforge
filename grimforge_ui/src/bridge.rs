@@ -15,10 +15,10 @@ use chrono::Utc;
 use egui::Context;
 use grimforge_core::{
     AccountPreferences, AuditInput, AuditReport, EnhanceableSlot, EnhancementPlan, EnhancementStep,
-    EnhancementTier, GameCatalog, GearSlot, LoadoutBundle, LoadoutPreset, NormalizeOptions,
-    NormalizedSnapshot, PlanEnhancementsInput, PresetKey, ProtectionPolicySummary,
-    RawTelemetryBundle, SolveLoadoutsInput, audit_account, embedded_catalog, normalize_telemetry,
-    plan_enhancements, solve_loadouts,
+    EnhancementTier, GameCatalog, GearReadiness, GearSlot, LoadoutBundle, LoadoutPreset,
+    NormalizeOptions, NormalizedSnapshot, PlanEnhancementsInput, PresetKey,
+    ProtectionPolicySummary, RawTelemetryBundle, SolveLoadoutsInput, audit_account,
+    embedded_catalog, normalize_telemetry, plan_enhancements, solve_loadouts,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::game::state::PlayerSnapshot;
@@ -191,6 +191,22 @@ enum BridgeCommand {
         plan: EnhancementPlan,
         catalog: Arc<GameCatalog>,
         preferences: AccountPreferences,
+        ctx: Option<Context>,
+    },
+    EnhanceSingleItem {
+        generation: u64,
+        step: EnhancementStep,
+        policy: ProtectionPolicySummary,
+        allow_auto_bank: bool,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Option<Context>,
+    },
+    ForceEquipItem {
+        generation: u64,
+        item_name: String,
+        policy: ProtectionPolicySummary,
+        allow_auto_bank: bool,
         ctx: Option<Context>,
     },
     LoadAccountState {
@@ -769,6 +785,84 @@ impl FlashBridge {
             },
         );
     }
+
+    /// Queues 1-click Unbank -> verified Auto-Enhance for a single class or boost item.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_enhance_single_item(
+        &self,
+        bot: Arc<Bot>,
+        step: EnhancementStep,
+        policy: ProtectionPolicySummary,
+        allow_auto_bank: bool,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Context,
+    ) {
+        self.ensure_transport_from_bot(&bot);
+        self.enqueue_enhance_single_item(
+            step,
+            policy,
+            allow_auto_bank,
+            catalog,
+            preferences,
+            Some(ctx),
+        );
+    }
+
+    pub fn enqueue_enhance_single_item(
+        &self,
+        step: EnhancementStep,
+        policy: ProtectionPolicySummary,
+        allow_auto_bank: bool,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Option<Context>,
+    ) {
+        let label = format!("Enhancing {}...", step.item_name);
+        self.enqueue(label, ctx.clone(), move |generation| {
+            BridgeCommand::EnhanceSingleItem {
+                generation,
+                step,
+                policy,
+                allow_auto_bank,
+                catalog,
+                preferences,
+                ctx,
+            }
+        });
+    }
+
+    /// Queues a 1-click bypass equip (`Unbank -> Equip`) for a single held item without enhancing.
+    pub fn spawn_force_equip_item(
+        &self,
+        bot: Arc<Bot>,
+        item_name: String,
+        policy: ProtectionPolicySummary,
+        allow_auto_bank: bool,
+        ctx: Context,
+    ) {
+        self.ensure_transport_from_bot(&bot);
+        self.enqueue_force_equip_item(item_name, policy, allow_auto_bank, Some(ctx));
+    }
+
+    pub fn enqueue_force_equip_item(
+        &self,
+        item_name: String,
+        policy: ProtectionPolicySummary,
+        allow_auto_bank: bool,
+        ctx: Option<Context>,
+    ) {
+        let label = format!("Equipping {item_name} (without enhance)...");
+        self.enqueue(label, ctx.clone(), move |generation| {
+            BridgeCommand::ForceEquipItem {
+                generation,
+                item_name,
+                policy,
+                allow_auto_bank,
+                ctx,
+            }
+        });
+    }
 }
 
 fn run_worker_loop(
@@ -991,6 +1085,80 @@ fn run_worker_loop(
                 match res {
                     Ok(msg) => guard.commit(BridgeStatus::Ready(msg)),
                     Err(err) => guard.commit(BridgeStatus::Error(err)),
+                }
+            }
+            BridgeCommand::EnhanceSingleItem {
+                generation,
+                step,
+                policy,
+                allow_auto_bank,
+                catalog,
+                mut preferences,
+                ctx,
+            } => {
+                if shared.is_stale(generation) {
+                    continue;
+                }
+                let mut guard = BusyGuard::new(&shared, generation, ctx);
+                let (res, sent_packet) = run_enhance_single_item_worker(
+                    transport.as_ref(),
+                    &step,
+                    &policy,
+                    allow_auto_bank,
+                    &shared,
+                    generation,
+                );
+                if (res.is_ok() || sent_packet) && !shared.is_stale(generation) {
+                    let _ = run_sync_worker(
+                        transport.as_ref(),
+                        http_client.as_ref(),
+                        &catalog,
+                        &mut preferences,
+                        false,
+                        false,
+                        &shared,
+                        generation,
+                    );
+                }
+                match res {
+                    Ok(msg) => guard.commit(BridgeStatus::Ready(msg)),
+                    Err(err) => guard.commit(BridgeStatus::Error(err)),
+                }
+            }
+            BridgeCommand::ForceEquipItem {
+                generation,
+                item_name,
+                policy,
+                allow_auto_bank,
+                ctx,
+            } => {
+                if shared.is_stale(generation) {
+                    continue;
+                }
+                let mut guard = BusyGuard::new(&shared, generation, ctx);
+                if !transport.is_logged_in() {
+                    guard.commit(BridgeStatus::Error(
+                        "Sign in to AQW before equipping an item.".to_string(),
+                    ));
+                    continue;
+                }
+                let active = [item_name.as_str()];
+                if ensure_item_and_equip(
+                    transport.as_ref(),
+                    &item_name,
+                    &policy,
+                    &active,
+                    allow_auto_bank,
+                    &shared,
+                    generation,
+                ) {
+                    guard.commit(BridgeStatus::Ready(format!(
+                        "Equipped {item_name} (without enhancing)."
+                    )));
+                } else {
+                    guard.commit(BridgeStatus::Error(format!(
+                        "Could not equip {item_name} (check combat state or inventory space)."
+                    )));
                 }
             }
         }
@@ -1622,7 +1790,7 @@ fn free_one_ac_slot(
     false
 }
 
-fn ensure_item_and_equip(
+fn ensure_item_in_inventory(
     transport: &dyn FlashTransport,
     item_name: &str,
     policy: &ProtectionPolicySummary,
@@ -1637,13 +1805,6 @@ fn ensure_item_and_equip(
     if shared.is_stale(generation) || !transport.is_connected() {
         return false;
     }
-    if transport
-        .call_bool("isEquipped", &[FlashArg::from(item_name)])
-        .unwrap_or(false)
-    {
-        return true;
-    }
-
     let mut in_inv = transport
         .call_bool("hasItem", &[FlashArg::from(item_name), FlashArg::from(1)])
         .unwrap_or(false);
@@ -1702,13 +1863,19 @@ fn ensure_item_and_equip(
         transport.log_debug(format!(
             "[GrimForge] Inventory full; could not unbank {item_name}"
         ));
-        return false;
     }
+    in_inv
+}
 
+fn equip_inventory_item(
+    transport: &dyn FlashTransport,
+    item_name: &str,
+    shared: &BridgeShared,
+    generation: u64,
+) -> bool {
     if shared.is_stale(generation) {
         return false;
     }
-
     let _ = transport.call_str("equipItem", &[FlashArg::from(item_name)]);
     let equipped = wait_until(
         shared.poll.equip_timeout,
@@ -1727,6 +1894,59 @@ fn ensure_item_and_equip(
         ));
     }
     equipped
+}
+
+fn ensure_item_and_equip(
+    transport: &dyn FlashTransport,
+    item_name: &str,
+    policy: &ProtectionPolicySummary,
+    active_preset_items: &[&str],
+    allow_auto_bank: bool,
+    shared: &BridgeShared,
+    generation: u64,
+) -> bool {
+    if item_name.trim().is_empty() {
+        return true;
+    }
+    if shared.is_stale(generation) || !transport.is_connected() {
+        return false;
+    }
+    if transport
+        .call_bool("isEquipped", &[FlashArg::from(item_name)])
+        .unwrap_or(false)
+    {
+        return true;
+    }
+    if !ensure_item_in_inventory(
+        transport,
+        item_name,
+        policy,
+        active_preset_items,
+        allow_auto_bank,
+        shared,
+        generation,
+    ) {
+        return false;
+    }
+    equip_inventory_item(transport, item_name, shared, generation)
+}
+
+fn live_member_flag(transport: &dyn FlashTransport) -> bool {
+    let obj_raw = get_game_object_raw(transport, "world.myAvatar.objData").unwrap_or_default();
+    let obj_data = parse_object(&obj_raw);
+    obj_data
+        .as_ref()
+        .and_then(|o| val_as_i64(o.get("iUpgDays")))
+        .is_some_and(|days| days > 0)
+}
+
+fn gear_slot_to_enh_slot(slot: GearSlot) -> Option<EnhanceableSlot> {
+    match slot {
+        GearSlot::Weapon => Some(EnhanceableSlot::Weapon),
+        GearSlot::Helm => Some(EnhanceableSlot::Helm),
+        GearSlot::Cape => Some(EnhanceableSlot::Cape),
+        GearSlot::Armor | GearSlot::Pet => None,
+    }
 }
 
 fn run_apply_loadout_worker(
@@ -1752,6 +1972,8 @@ fn run_apply_loadout_worker(
     }
 
     let mut equipped = Vec::new();
+    let mut enhanced = Vec::new();
+    let mut held = Vec::new();
     let mut skipped = Vec::new();
 
     if let Some(cls) = &preset.class_name {
@@ -1773,44 +1995,221 @@ fn run_apply_loadout_worker(
         }
     }
 
+    let snap = transport.player_snapshot();
+    let live_level = u16::try_from(snap.level.max(0)).unwrap_or(0);
+    let allow_member = live_member_flag(transport);
+
     for slot in GearSlot::ALL {
         if shared.is_stale(generation) {
             return Err("Loadout equip cancelled.".to_string());
         }
-        if let Some(sel) = preset.slots.get(&slot) {
-            if ensure_item_and_equip(
-                transport,
-                &sel.name,
-                policy,
-                &active_preset_items,
-                allow_auto_bank,
-                shared,
-                generation,
-            ) {
-                equipped.push(sel.name.clone());
-            } else {
-                skipped.push(sel.name.clone());
+        let Some(sel) = preset.slots.get(&slot) else {
+            continue;
+        };
+
+        match &sel.readiness {
+            GearReadiness::Ready => {
+                if ensure_item_and_equip(
+                    transport,
+                    &sel.name,
+                    policy,
+                    &active_preset_items,
+                    allow_auto_bank,
+                    shared,
+                    generation,
+                ) {
+                    equipped.push(sel.name.clone());
+                } else {
+                    skipped.push(sel.name.clone());
+                }
+            }
+            GearReadiness::NeedsAutoEnhance {
+                target_enhancement,
+                target_tier,
+                target_level,
+                shop_id,
+                estimated_gold,
+            } => {
+                let Some(enh_slot) = gear_slot_to_enh_slot(slot) else {
+                    if ensure_item_and_equip(
+                        transport,
+                        &sel.name,
+                        policy,
+                        &active_preset_items,
+                        allow_auto_bank,
+                        shared,
+                        generation,
+                    ) {
+                        equipped.push(sel.name.clone());
+                    } else {
+                        skipped.push(sel.name.clone());
+                    }
+                    continue;
+                };
+                if !ensure_item_in_inventory(
+                    transport,
+                    &sel.name,
+                    policy,
+                    &active_preset_items,
+                    allow_auto_bank,
+                    shared,
+                    generation,
+                ) {
+                    held.push(format!("{} (could not unbank)", sel.name));
+                    continue;
+                }
+                let step = EnhancementStep {
+                    item_name: sel.name.clone(),
+                    item_id: sel.item_id,
+                    char_item_id: None,
+                    slot: enh_slot,
+                    location: grimforge_core::ItemLocation::Inventory,
+                    current_pattern: "Outdated".to_string(),
+                    current_special: None,
+                    current_level: sel.enh_level.unwrap_or(0),
+                    target_enhancement: target_enhancement.clone(),
+                    target_tier: *target_tier,
+                    target_level: *target_level,
+                    level_gap: target_level.saturating_sub(sel.enh_level.unwrap_or(0)),
+                    needs_level_upgrade: true,
+                    needs_pattern_change: false,
+                    shop_id: Some(*shop_id),
+                    verified: true,
+                    protected_forge: false,
+                    estimated_gold: Some(*estimated_gold),
+                    reason: format!("Prepare & Equip: {target_enhancement} Lv {target_level}"),
+                };
+                let effective_lvl = if live_level > 0 {
+                    live_level
+                } else {
+                    *target_level
+                };
+                let (enh_res, _) = execute_enhancement_step(
+                    transport,
+                    &step,
+                    effective_lvl,
+                    allow_member,
+                    shared,
+                    generation,
+                );
+                match enh_res {
+                    Ok(_) => {
+                        enhanced.push(sel.name.clone());
+                        if equip_inventory_item(transport, &sel.name, shared, generation) {
+                            equipped.push(sel.name.clone());
+                        } else {
+                            skipped.push(sel.name.clone());
+                        }
+                    }
+                    Err(err) => {
+                        held.push(format!("{} ({err})", sel.name));
+                    }
+                }
+            }
+            GearReadiness::ManualEnhanceRequired { reason, .. } => {
+                held.push(format!("{} ({reason})", sel.name));
             }
         }
     }
 
     if equipped.is_empty() {
+        let mut reasons = Vec::new();
+        if !held.is_empty() {
+            reasons.push(format!("Held: {}", held.join("; ")));
+        }
         if !skipped.is_empty() {
+            reasons.push(format!("Skipped: {}", skipped.join(", ")));
+        }
+        if !reasons.is_empty() {
             return Err(format!(
                 "Could not equip {}: {}",
                 preset.label,
-                skipped.join(", ")
+                reasons.join(" | ")
             ));
         }
-        return Ok(format!("No safe boost swaps needed for {}.", preset.label));
+        return Ok(format!("No boost swaps needed for {}.", preset.label));
     }
 
     let mut msg = format!("Equipped ({}): {}", preset.label, equipped.join(" + "));
+    if !enhanced.is_empty() {
+        msg.push_str(&format!(" | Auto-Enhanced: {}", enhanced.join(", ")));
+    }
+    if !held.is_empty() {
+        msg.push_str(&format!(" | Held: {}", held.join("; ")));
+    }
     if !skipped.is_empty() {
         msg.push_str(&format!(" | Skipped: {}", skipped.join(", ")));
     }
     transport.log_debug(format!("[GrimForge] {msg}"));
     Ok(msg)
+}
+
+fn run_enhance_single_item_worker(
+    transport: &dyn FlashTransport,
+    step: &EnhancementStep,
+    policy: &ProtectionPolicySummary,
+    allow_auto_bank: bool,
+    shared: &BridgeShared,
+    generation: u64,
+) -> (Result<String, String>, bool) {
+    if !transport.is_logged_in() {
+        return (
+            Err("Sign in to AQW before running Auto-Enhance.".to_string()),
+            false,
+        );
+    }
+    if step.protected_forge {
+        return (
+            Err(format!(
+                "Forge Protection Guard blocked overwriting {}.",
+                step.item_name
+            )),
+            false,
+        );
+    }
+    if is_in_combat(transport) {
+        return (
+            Err(format!(
+                "Cannot enhance {} while in combat; exit combat first.",
+                step.item_name
+            )),
+            false,
+        );
+    }
+    let active = [step.item_name.as_str()];
+    if !ensure_item_in_inventory(
+        transport,
+        &step.item_name,
+        policy,
+        &active,
+        allow_auto_bank,
+        shared,
+        generation,
+    ) {
+        return (
+            Err(format!(
+                "Could not move {} from Bank to Inventory (check bag space).",
+                step.item_name
+            )),
+            false,
+        );
+    }
+    let snap = transport.player_snapshot();
+    let live_level = u16::try_from(snap.level.max(0)).unwrap_or(0);
+    let effective_lvl = if live_level > 0 {
+        live_level
+    } else {
+        step.target_level
+    };
+    let allow_member = live_member_flag(transport);
+    execute_enhancement_step(
+        transport,
+        step,
+        effective_lvl,
+        allow_member,
+        shared,
+        generation,
+    )
 }
 
 /// Detects the dominant monster race from a serialized `world.monsters` JSON payload.
@@ -2147,6 +2546,15 @@ fn execute_enhancement_step(
     shared: &BridgeShared,
     generation: u64,
 ) -> (Result<String, String>, bool) {
+    if step.protected_forge {
+        return (
+            Err(format!(
+                "Forge Protection Guard: skipped {} (keeping Forge enhancement).",
+                step.item_name
+            )),
+            false,
+        );
+    }
     let Some(shop_id) = step.shop_id.filter(|_| step.verified) else {
         return (
             Err(format!(
@@ -2449,6 +2857,7 @@ mod tests {
         called_methods: Vec<String>,
         on_load_bank_items: Option<String>,
         on_open_bank_items: Option<String>,
+        on_enhance_inv_items: Option<String>,
         call_delay: Duration,
         panic_on_call: bool,
         charpage_fetches: usize,
@@ -2527,6 +2936,12 @@ mod tests {
             {
                 s.game_objects
                     .insert("world.bankinfo.items".to_string(), items_json);
+            }
+            if packet.contains("%enhanceItemShop%")
+                && let Some(items_json) = s.on_enhance_inv_items.take()
+            {
+                s.game_objects
+                    .insert("world.myAvatar.items".to_string(), items_json);
             }
             Ok(())
         }
@@ -2830,6 +3245,7 @@ mod tests {
 
         let plan = EnhancementPlan {
             active_class: Some("ArchFiend".to_string()),
+            combat_mode: grimforge_core::CombatMode::default(),
             recipe_id: "physical_lucky".to_string(),
             recipe_label: "Physical".to_string(),
             reference_level: 100,
@@ -2854,6 +3270,8 @@ mod tests {
                 needs_pattern_change: true,
                 shop_id: Some(763),
                 verified: true,
+                protected_forge: false,
+                estimated_gold: Some(12_500),
                 reason: "Test".to_string(),
             }],
             locked_forge_upgrades: Vec::new(),
@@ -3644,6 +4062,242 @@ mod tests {
         let legacy: AccountPreferences = serde_json::from_str(legacy_json).unwrap();
         assert!(legacy.loadout_policy.auto_close_bank_after_sync);
 
+        bridge.shutdown();
+    }
+
+    #[test]
+    fn prepare_and_equip_pipeline_unbanks_enhances_equips_and_holds_manual_slots() {
+        let mut objects = HashMap::new();
+        objects.insert(
+            "world.myAvatar.objData".to_string(),
+            json!({"strUsername": "prephero", "intLevel": 92, "intGold": 500000, "iUpgDays": 0, "intState": 1}).to_string(),
+        );
+        objects.insert(
+            "world.myAvatar.objData.intGold".to_string(),
+            "500000".to_string(),
+        );
+        objects.insert("world.areaId".to_string(), "3003".to_string());
+        objects.insert(
+            "world.shopinfo".to_string(),
+            json!({
+                "ShopID": 639,
+                "items": [
+                    { "ItemID": 63901, "sES": "Weapon", "sName": "Health Vamp", "iLvl": 90, "bUpg": false, "iCost": 10000, "EnhID": 63901 }
+                ]
+            })
+            .to_string(),
+        );
+        objects.insert(
+            "world.myAvatar.items".to_string(),
+            json!([
+                { "ItemID": 555, "sName": "Beleen's DragonBlade", "sES": "Weapon", "EnhLvl": 1, "EnhPatternID": 1, "EnhID": 10 }
+            ])
+            .to_string(),
+        );
+
+        let mut bool_calls = HashMap::new();
+        bool_calls.insert("hasItem:Almost Visible Ninja".to_string(), true);
+        bool_calls.insert("isEquipped:Almost Visible Ninja".to_string(), true);
+        bool_calls.insert("hasItem:Beleen's DragonBlade".to_string(), true);
+        bool_calls.insert("isEquipped:Beleen's DragonBlade".to_string(), true);
+        bool_calls.insert("isShopLoaded".to_string(), true);
+
+        let (transport, state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            room_id: 3003,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "prephero".to_string(),
+                level: 92,
+                state: 1,
+                ..Default::default()
+            },
+            game_objects: objects,
+            bool_calls,
+            on_enhance_inv_items: Some(
+                json!([
+                    { "ItemID": 555, "sName": "Beleen's DragonBlade", "sES": "Weapon", "EnhLvl": 90, "EnhPatternID": 9, "EnhID": 63901 }
+                ])
+                .to_string(),
+            ),
+            ..Default::default()
+        });
+
+        // Build a preset with 1 Ready Armor, 1 NeedsAutoEnhance Weapon, and 1 ManualEnhanceRequired Cape.
+        let mut slots = BTreeMap::new();
+        slots.insert(
+            GearSlot::Armor,
+            grimforge_core::SelectedGearItem {
+                name: "Almost Visible Ninja".to_string(),
+                item_id: 101,
+                slot: GearSlot::Armor,
+                location: grimforge_core::ItemLocation::Inventory,
+                is_ac: true,
+                enh_level: None,
+                boost_summary: "+5% dmgAll".to_string(),
+                readiness: GearReadiness::Ready,
+            },
+        );
+        slots.insert(
+            GearSlot::Weapon,
+            grimforge_core::SelectedGearItem {
+                name: "Beleen's DragonBlade".to_string(),
+                item_id: 555,
+                slot: GearSlot::Weapon,
+                location: grimforge_core::ItemLocation::Inventory,
+                is_ac: true,
+                enh_level: Some(1),
+                boost_summary: "+75% Dragonkin".to_string(),
+                readiness: GearReadiness::NeedsAutoEnhance {
+                    target_enhancement: "Health Vamp".to_string(),
+                    target_tier: EnhancementTier::Awe,
+                    target_level: 92,
+                    shop_id: 639,
+                    estimated_gold: 23_000,
+                },
+            },
+        );
+        slots.insert(
+            GearSlot::Cape,
+            grimforge_core::SelectedGearItem {
+                name: "Unverified Forge Cape".to_string(),
+                item_id: 777,
+                slot: GearSlot::Cape,
+                location: grimforge_core::ItemLocation::Inventory,
+                is_ac: true,
+                enh_level: Some(1),
+                boost_summary: "+25% exp".to_string(),
+                readiness: GearReadiness::ManualEnhanceRequired {
+                    target_enhancement: "Vainglory".to_string(),
+                    target_level: 92,
+                    shop_id: None,
+                    reason: "Forge enhancement requires manual visit to /join forge".to_string(),
+                },
+            },
+        );
+
+        let preset = LoadoutPreset {
+            key: "dragonkin".to_string(),
+            label: "Dragonkin".to_string(),
+            class_name: None,
+            slots,
+            effective_multipliers: grimforge_core::EffectiveMultipliers {
+                damage: 1.8375,
+                dmg_all: 1.05,
+                racial: 1.75,
+                exp: 1.25,
+                cp: 1.0,
+                rep: 1.0,
+                gold: 1.0,
+            },
+        };
+        let policy = ProtectionPolicySummary {
+            allow_auto_bank: true,
+            protected_items: Vec::new(),
+            protected_types: Vec::new(),
+            auto_bank_candidates: Vec::new(),
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let bridge = FlashBridge::with_transport_and_storage(
+            transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        bridge.enqueue_apply_loadout(preset, policy, true, None);
+        wait_idle(&bridge);
+
+        let status = bridge.status();
+        let BridgeStatus::Ready(msg) = status else {
+            panic!("expected Ready status after Prepare & Equip, got {status:?}");
+        };
+        // Ready Armor equipped, Weapon auto-enhanced via %xt%zm%enhanceItemShop%, Cape held cleanly.
+        assert!(msg.contains("Almost Visible Ninja"), "msg: {msg}");
+        assert!(msg.contains("Beleen's DragonBlade"), "msg: {msg}");
+        assert!(
+            msg.contains("Auto-Enhanced: Beleen's DragonBlade"),
+            "msg: {msg}"
+        );
+        assert!(msg.contains("Held: Unverified Forge Cape"), "msg: {msg}");
+        assert!(
+            state
+                .lock()
+                .sent_packets
+                .iter()
+                .any(|p| p == "%xt%zm%enhanceItemShop%3003%555%63901%639%"),
+            "expected verified enhance packet in {:?}",
+            state.lock().sent_packets
+        );
+
+        bridge.shutdown();
+    }
+
+    #[test]
+    fn forge_protection_guard_blocks_bridge_single_item_enhance() {
+        let (transport, state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            room_id: 1234,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "forgehero".to_string(),
+                level: 100,
+                state: 1,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let bridge = FlashBridge::with_transport_and_storage(
+            transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        let catalog = Arc::new(load_embedded_catalog().unwrap());
+        let protected_step = EnhancementStep {
+            item_name: "Exalted Apotheosis".to_string(),
+            item_id: 999,
+            char_item_id: None,
+            slot: EnhanceableSlot::Weapon,
+            location: grimforge_core::ItemLocation::Inventory,
+            current_pattern: "Lucky".to_string(),
+            current_special: Some("Valiance".to_string()),
+            current_level: 100,
+            target_enhancement: "Valiance".to_string(),
+            target_tier: EnhancementTier::Forge,
+            target_level: 100,
+            level_gap: 0,
+            needs_level_upgrade: false,
+            needs_pattern_change: false,
+            shop_id: Some(639),
+            verified: true,
+            protected_forge: true,
+            estimated_gold: None,
+            reason: "Forge Protection Guard".to_string(),
+        };
+        let policy = ProtectionPolicySummary {
+            allow_auto_bank: true,
+            protected_items: Vec::new(),
+            protected_types: Vec::new(),
+            auto_bank_candidates: Vec::new(),
+        };
+
+        bridge.enqueue_enhance_single_item(
+            protected_step,
+            policy,
+            true,
+            catalog,
+            AccountPreferences::for_username("forgehero"),
+            None,
+        );
+        wait_idle(&bridge);
+
+        assert!(matches!(
+            bridge.status(),
+            BridgeStatus::Error(ref msg) if msg.contains("Forge Protection Guard")
+        ));
+        assert!(state.lock().sent_packets.is_empty());
         bridge.shutdown();
     }
 }

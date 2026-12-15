@@ -78,7 +78,14 @@ fn audits_book_of_lore_milestones_missing_meta_classes_and_filters_secrets_and_i
         .map(|s| s.id.as_str())
         .collect();
     assert!(secret_ids.contains(&"bol-11y-free-dmgall"));
-    assert!(secret_ids.contains(&"bboa-30-dmgall"));
+    // Covered by richer dynamic boost-ladder tip (deduplicated from static secrets).
+    assert!(!secret_ids.contains(&"bboa-30-dmgall"));
+    assert!(
+        report
+            .dynamic_tips
+            .iter()
+            .any(|t| t.id == "dynamic-boost-ladder")
+    );
     assert!(secret_ids.contains(&"ultra-consumables-prep"));
     assert!(!secret_ids.contains(&"legion-120ac-trick"));
     assert!(!secret_ids.contains(&"nsod-variants-multi-forge"));
@@ -195,4 +202,76 @@ fn detects_years_played_from_live_badge_us_date_as3_date_and_milestone_items() {
     let r5 = run_audit(item_fallback_json);
     assert_eq!(r5.estimated_years_played, Some(10));
     assert_eq!(r5.years_source, YearsSource::MilestoneItem);
+}
+
+#[test]
+fn dynamic_tips_cite_real_account_numbers_items_and_structured_tip_actions() {
+    let rich_json = r#"{
+        "username": "member_hero",
+        "capturedAt": "2026-12-15T00:00:00Z",
+        "charPageBadges": ["Blade of Awe"],
+        "objData": {
+            "strUsername": "member_hero",
+            "intLevel": 90,
+            "intGold": 85000000,
+            "intCoins": 2400,
+            "iUpgDays": 30
+        },
+        "factions": [
+            { "sName": "Blacksmithing", "iRep": 2500 },
+            { "sName": "Arcangrove", "iRep": 50000 },
+            { "sName": "Mythsong", "iRep": 10000 }
+        ],
+        "inventory": [
+            { "ItemID": 1, "sName": "ArchFiend", "sES": "ar", "sType": "Class", "bEquip": 1, "bCoins": 1, "EnhLvl": 70, "EnhPatternID": 9, "iQty": 302500 },
+            { "ItemID": 2, "sName": "Burning Blade", "sES": "Weapon", "sType": "Sword", "sMeta": "dmgAll:1.15", "bEquip": 1, "bCoins": 1, "EnhLvl": 90, "EnhPatternID": 9 }
+        ],
+        "bank": [
+            { "ItemID": 3, "sName": "Beleen's DragonBlade", "sES": "Weapon", "sType": "Sword", "sMeta": "Dragonkin:1.75", "bEquip": 0, "bCoins": 1, "EnhLvl": 1, "EnhPatternID": 1 }
+        ],
+        "house": []
+    }"#;
+
+    let report = run_audit(rich_json);
+    let find_tip = |id: &str| report.dynamic_tips.iter().find(|t| t.id == id);
+
+    // 1. Outdated equipped slot -> mentions actual item & level + RunAutoEnhance
+    let enh_tip = find_tip("dynamic-equipped-enh-gap").expect("equipped enh gap tip");
+    assert!(enh_tip.message.contains("ArchFiend"));
+    assert!(enh_tip.message.contains("Lv 70"));
+
+    // 2. Idle banked boost item -> mentions Beleen's DragonBlade & Bank
+    let bank_tip = find_tip("dynamic-banked-boost-idle").expect("idle banked boost tip");
+    assert!(bank_tip.message.contains("Beleen's DragonBlade"));
+    assert!(bank_tip.message.contains("Bank"));
+
+    // 3. Boost Ladder -> cites actual +15% dmgAll and next upgrade BBoA / +25%+
+    let ladder_tip = find_tip("dynamic-boost-ladder").expect("boost ladder tip");
+    assert!(ladder_tip.message.contains("+15%"));
+
+    // 4. Real ACs balance -> cites "2,400 ACs" + JoinMap("underworld")
+    let acs_tip = find_tip("dynamic-acs-legion").expect("ACs legion tip");
+    assert!(acs_tip.message.contains("2,400 ACs"));
+    assert!(matches!(
+        acs_tip.action,
+        grimforge_core::TipAction::JoinMap { ref map, .. } if map == "underworld"
+    ));
+
+    // 5. Real Gold cap warning -> cites "85,000,000 Gold"
+    let gold_tip = find_tip("dynamic-gold-cap").expect("Gold cap warning tip");
+    assert!(gold_tip.message.contains("85,000,000 Gold"));
+
+    // 6. Active Membership SDKA tip -> JoinMap("necropolis")
+    let member_tip = find_tip("dynamic-member-sdka").expect("Member SDKA tip");
+    assert!(matches!(
+        member_tip.action,
+        grimforge_core::TipAction::JoinMap { ref map, .. } if map == "necropolis"
+    ));
+
+    // 7. Blacksmithing Rank tip -> OpenMissionBuilder("rep-blacksmithing")
+    let bs_tip = find_tip("dynamic-faction-blacksmithing").expect("Blacksmithing rep tip");
+    assert!(matches!(
+        bs_tip.action,
+        grimforge_core::TipAction::OpenMissionBuilder { ref mission_id, .. } if mission_id == "rep-blacksmithing"
+    ));
 }

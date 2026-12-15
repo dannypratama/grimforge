@@ -67,6 +67,39 @@ pub struct MissingCoreClass {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TipAction {
+    OpenShop { shop_id: u32, label: String },
+    JoinMap { map: String, label: String },
+    OpenMissionBuilder { mission_id: String, label: String },
+    RunAutoEnhance { label: String },
+    OpenBookOfLore { label: String },
+}
+
+impl TipAction {
+    pub fn label(&self) -> &str {
+        match self {
+            Self::OpenShop { label, .. }
+            | Self::JoinMap { label, .. }
+            | Self::OpenMissionBuilder { label, .. }
+            | Self::RunAutoEnhance { label }
+            | Self::OpenBookOfLore { label } => label,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DynamicTip {
+    pub id: String,
+    pub title: String,
+    pub category: String,
+    pub priority: Priority,
+    pub message: String,
+    pub action: TipAction,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicableSecret {
     pub id: String,
@@ -122,6 +155,8 @@ pub struct AuditReport {
     pub blacksmithing_rank: Option<u8>,
     pub enhancements: EnhancementPlan,
     pub loadouts: LoadoutBundle,
+    #[serde(default)]
+    pub dynamic_tips: Vec<DynamicTip>,
     pub applicable_secrets: Vec<ApplicableSecret>,
     pub ioda_advice: IodaAdvice,
     pub diff: Option<SnapshotDiff>,
@@ -356,9 +391,40 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
         .find(|f| f.name.eq_ignore_ascii_case("blacksmithing"))
         .map(|f| f.rank);
 
+    let mut dynamic_tips = build_dynamic_tips(
+        snapshot,
+        catalog,
+        enhancements,
+        loadouts,
+        &owned_item_names,
+        &owned_meta_classes,
+        &unclaimed_milestones,
+        blacksmithing_rank,
+        max_owned_dmg_all,
+    );
+    dynamic_tips.sort_by_key(|t| priority_rank(t.priority));
+
+    // Deduplicate static secrets already covered by richer dynamic tips.
+    let mut covered_secret_ids: HashSet<&'static str> = HashSet::new();
+    for tip in &dynamic_tips {
+        match tip.id.as_str() {
+            "dynamic-boost-ladder" => {
+                covered_secret_ids.insert("bboa-30-dmgall");
+                covered_secret_ids.insert("timeinn-51-dmgall");
+            }
+            "dynamic-faction-blacksmithing" => {
+                covered_secret_ids.insert("forge-blacksmithing");
+            }
+            _ => {}
+        }
+    }
+
     let ref_level = enhancements.reference_level;
     let mut applicable_secrets = Vec::new();
     for secret in &catalog.secrets.secrets {
+        if covered_secret_ids.contains(secret.id.as_str()) {
+            continue;
+        }
         let w = &secret.when;
         if let Some(min_lvl) = w.min_level
             && ref_level < min_lvl
@@ -467,6 +533,7 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
         blacksmithing_rank,
         enhancements: enhancements.clone(),
         loadouts: loadouts.clone(),
+        dynamic_tips,
         applicable_secrets,
         ioda_advice: IodaAdvice {
             anti_regret_rules: catalog.ioda_picks.anti_regret_rules.clone(),
@@ -474,6 +541,355 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
         },
         diff,
     }
+}
+
+const fn priority_rank(p: Priority) -> u8 {
+    match p {
+        Priority::Critical => 0,
+        Priority::High => 1,
+        Priority::Medium => 2,
+        Priority::Low => 3,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_dynamic_tips(
+    snapshot: &NormalizedSnapshot,
+    catalog: &GameCatalog,
+    enhancements: &EnhancementPlan,
+    loadouts: &LoadoutBundle,
+    owned_item_names: &HashSet<String>,
+    owned_meta_classes: &[OwnedMetaClass],
+    unclaimed_milestones: &[UnclaimedMilestone],
+    blacksmithing_rank: Option<u8>,
+    max_owned_dmg_all: f64,
+) -> Vec<DynamicTip> {
+    let mut tips = Vec::new();
+    let ref_level = enhancements.reference_level;
+
+    // 1. Unclaimed Book of Lore milestone
+    if let Some(top_milestone) = unclaimed_milestones
+        .iter()
+        .min_by_key(|m| priority_rank(m.priority))
+    {
+        tips.push(DynamicTip {
+            id: format!("dynamic-bol-{}y", top_milestone.years),
+            title: format!("Claim {} Years Played Reward", top_milestone.years),
+            category: "Book of Lore".to_string(),
+            priority: top_milestone.priority,
+            message: format!(
+                "{} is ready to claim ({}) — zero grind required.",
+                top_milestone.badge_name, top_milestone.highlight
+            ),
+            action: TipAction::OpenBookOfLore {
+                label: "Open Book of Lore".to_string(),
+            },
+        });
+    }
+
+    // 2. Outdated equipped gear ready for Auto-Enhance
+    let outdated_equipped: Vec<&crate::enhancements::EnhancementStep> = enhancements
+        .steps
+        .iter()
+        .filter(|s| !s.protected_forge && (s.needs_level_upgrade || s.needs_pattern_change))
+        .collect();
+    if !outdated_equipped.is_empty() {
+        let first = outdated_equipped[0];
+        let action = if enhancements.auto_enhance_ready {
+            TipAction::RunAutoEnhance {
+                label: "Auto-Enhance Now".to_string(),
+            }
+        } else if let Some(shop_id) = first.shop_id {
+            TipAction::OpenShop {
+                shop_id,
+                label: format!("Open Shop #{shop_id}"),
+            }
+        } else {
+            TipAction::JoinMap {
+                map: "forge".to_string(),
+                label: "Join /forge".to_string(),
+            }
+        };
+        tips.push(DynamicTip {
+            id: "dynamic-equipped-enh-gap".to_string(),
+            title: format!(
+                "{} Equipped Slot(s) Need Enhancement",
+                outdated_equipped.len()
+            ),
+            category: "Enhancements".to_string(),
+            priority: if outdated_equipped.iter().any(|s| s.level_gap >= 10) {
+                Priority::Critical
+            } else {
+                Priority::High
+            },
+            message: format!(
+                "{} is at Lv {} ({}) while your character is Lv {} -> upgrade to {}.",
+                first.item_name,
+                first.current_level,
+                first.current_pattern,
+                ref_level,
+                first.target_enhancement
+            ),
+            action,
+        });
+    }
+
+    // 3. Idle high-boost gear sitting under-leveled in Bank
+    if let Some(banked_boost) = loadouts
+        .needs_enhancement_first
+        .iter()
+        .find(|c| c.location == ItemLocation::Bank)
+    {
+        let action = if let Some(shop_id) = banked_boost.shop_id {
+            TipAction::OpenShop {
+                shop_id,
+                label: format!("Open Shop #{shop_id}"),
+            }
+        } else {
+            TipAction::JoinMap {
+                map: "forge".to_string(),
+                label: "Join /forge".to_string(),
+            }
+        };
+        tips.push(DynamicTip {
+            id: "dynamic-banked-boost-idle".to_string(),
+            title: format!("Boost Gear Idle in Bank: {}", banked_boost.name),
+            category: "Loadout".to_string(),
+            priority: Priority::High,
+            message: format!(
+                "{} ({}) is sitting in your Bank at EnhLvl {} (vs Lv {}) — Equip Loadout will auto-unbank and enhance it.",
+                banked_boost.name,
+                banked_boost.boost_summary,
+                banked_boost.current_enh_level,
+                ref_level
+            ),
+            action,
+        });
+    }
+
+    // 4. Boost Ladder progression (actual owned dmgAll% -> next rung)
+    let owned_dmg_pct = ((max_owned_dmg_all - 1.0).max(0.0) * 100.0).round() as u16;
+    if let Some(next_rung) = catalog.boost_ladder.dmg_all_ladder.iter().find(|entry| {
+        entry.boost_percent > owned_dmg_pct
+            && ref_level >= entry.min_level
+            && !entry
+                .check_any_item
+                .iter()
+                .any(|n| owned_item_names.contains(&n.to_ascii_lowercase()))
+    }) {
+        let action = if let Some(mid) = &next_rung.mission_id {
+            TipAction::OpenMissionBuilder {
+                mission_id: mid.clone(),
+                label: format!("Build {}", next_rung.item_name),
+            }
+        } else {
+            TipAction::JoinMap {
+                map: next_rung.map.clone(),
+                label: format!("Join /{}", next_rung.map),
+            }
+        };
+        tips.push(DynamicTip {
+            id: "dynamic-boost-ladder".to_string(),
+            title: format!(
+                "Upgrade dmgAll Boost: +{}% -> +{}% ({})",
+                owned_dmg_pct, next_rung.boost_percent, next_rung.item_name
+            ),
+            category: "Boost Ladder".to_string(),
+            priority: if owned_dmg_pct < 30 {
+                Priority::High
+            } else {
+                Priority::Medium
+            },
+            message: format!(
+                "Your strongest dmgAll gear is +{}%. Next upgrade: {} (+{}%) — {}",
+                owned_dmg_pct, next_rung.item_name, next_rung.boost_percent, next_rung.route
+            ),
+            action,
+        });
+    }
+
+    // 5. Faction ranks: Blacksmithing & StoneCrusher trio
+    let faction_rank = |name: &str| -> u8 {
+        snapshot
+            .factions
+            .iter()
+            .find(|f| f.name.eq_ignore_ascii_case(name))
+            .map(|f| f.rank)
+            .unwrap_or(0)
+    };
+    let bs_rank = blacksmithing_rank.unwrap_or(0);
+    if ref_level >= 60 && bs_rank < 10 {
+        let target_label = if bs_rank < 4 {
+            "Rank 4 (Forge Helm/Cape)"
+        } else {
+            "Rank 10 (Valiance / Endgame Forge)"
+        };
+        tips.push(DynamicTip {
+            id: "dynamic-faction-blacksmithing".to_string(),
+            title: format!("Blacksmithing Rep Rank {bs_rank}/10"),
+            category: "Factions".to_string(),
+            priority: if bs_rank < 4 {
+                Priority::High
+            } else {
+                Priority::Medium
+            },
+            message: format!(
+                "Blacksmithing is Rank {bs_rank}/10 — push to {target_label} in /join hydrachallenge with Rep Boost."
+            ),
+            action: TipAction::OpenMissionBuilder {
+                mission_id: "rep-blacksmithing".to_string(),
+                label: "Build Blacksmithing Rep".to_string(),
+            },
+        });
+    }
+
+    if !owned_item_names.contains("stonecrusher") && ref_level >= 50 {
+        let sc_factions = [
+            ("Arcangrove", "rep-arcangrove"),
+            ("Mythsong", "rep-mythsong"),
+            ("Brightoak", "rep-brightoak"),
+        ];
+        let ranks: Vec<(&str, &str, u8)> = sc_factions
+            .iter()
+            .map(|&(name, mid)| (name, mid, faction_rank(name)))
+            .collect();
+        if let Some(&(lowest_name, lowest_mid, lowest_rank)) = ranks
+            .iter()
+            .filter(|&&(_, _, r)| r < 10)
+            .min_by_key(|x| x.2)
+        {
+            let summary = ranks
+                .iter()
+                .map(|(n, _, r)| format!("{n} R{r}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            tips.push(DynamicTip {
+                id: "dynamic-stonecrusher-reps".to_string(),
+                title: "Unlock StoneCrusher Support Class".to_string(),
+                category: "Classes".to_string(),
+                priority: Priority::Medium,
+                message: format!(
+                    "Current StoneCrusher reps: {summary}. Finish {lowest_name} (Rank {lowest_rank}/10) next."
+                ),
+                action: TipAction::OpenMissionBuilder {
+                    mission_id: lowest_mid.to_string(),
+                    label: format!("Build {lowest_name} Rep"),
+                },
+            });
+        }
+    }
+
+    // 6. Missing Core Support role gap (Lord of Order / ArchPaladin)
+    let has_ultra_support = owned_meta_classes
+        .iter()
+        .any(|c| c.roles.contains(&CombatRole::Support) && c.tier == ClassTier::CoreSupport);
+    if !has_ultra_support && ref_level >= 50 {
+        tips.push(DynamicTip {
+            id: "dynamic-missing-support-role".to_string(),
+            title: "No Core Ultra Support Class Owned".to_string(),
+            category: "Classes".to_string(),
+            priority: Priority::High,
+            message: "Start Lord of Order's 10 daily quests in /join battleoff and Good Rep Rank 10 for ArchPaladin — both are mandatory for Ultra Boss rooms.".to_string(),
+            action: TipAction::JoinMap {
+                map: "battleoff".to_string(),
+                label: "Join /battleoff".to_string(),
+            },
+        });
+    }
+
+    // 7. ACs balance advice (real AC count)
+    if let Some(acs) = snapshot.acs {
+        let owns_lightcaster = owned_item_names.contains("lightcaster");
+        let owns_legion_revs = owned_item_names.contains("legion revenant");
+        let owns_undead_warrior = owned_item_names.contains("undead warrior");
+        if acs >= 1_200 && !owns_legion_revs && !owns_undead_warrior {
+            tips.push(DynamicTip {
+                id: "dynamic-acs-legion".to_string(),
+                title: format!("You Have {} ACs — Join Undead Legion", format_commas(acs)),
+                category: "ACs".to_string(),
+                priority: Priority::High,
+                message: format!(
+                    "With {} ACs, buy Undead Warrior (1,200 ACs), pre-farm 200 Combat Trophies, finish Fail to the King in <24h, and sell it back for 1,080 ACs (net 120 ACs for permanent Legion access).",
+                    format_commas(acs)
+                ),
+                action: TipAction::JoinMap {
+                    map: "underworld".to_string(),
+                    label: "Join /underworld".to_string(),
+                },
+            });
+        } else if acs >= 1_000 && ref_level >= 80 && !owns_lightcaster {
+            tips.push(DynamicTip {
+                id: "dynamic-acs-lightcaster".to_string(),
+                title: format!("You Have {} ACs — LightCaster Unlock Ready", format_commas(acs)),
+                category: "ACs".to_string(),
+                priority: Priority::Medium,
+                message: format!(
+                    "With {} ACs at Lv {ref_level}, Evolved LightCaster Armor (1,000 ACs) unlocks LightCaster — top solo & Ultra support class.",
+                    format_commas(acs)
+                ),
+                action: TipAction::JoinMap {
+                    map: "celestialrealm".to_string(),
+                    label: "Join /celestialrealm".to_string(),
+                },
+            });
+        }
+    }
+
+    // 8. Gold balance advice (cap warning or low gold with pending enhancements)
+    if let Some(gold) = snapshot.gold {
+        if gold >= 75_000_000 {
+            tips.push(DynamicTip {
+                id: "dynamic-gold-cap".to_string(),
+                title: format!("Approaching Gold Cap ({} Gold)", format_commas(gold)),
+                category: "Economy".to_string(),
+                priority: Priority::Medium,
+                message: format!(
+                    "You hold {} Gold (cap 100M). Spend excess on Swindle's Receipt / Alchemy Potions & Scroll of Enrage so quest Gold isn't wasted.",
+                    format_commas(gold)
+                ),
+                action: TipAction::JoinMap {
+                    map: "alchemyacademy".to_string(),
+                    label: "Join /alchemyacademy".to_string(),
+                },
+            });
+        } else if gold < 100_000 && !outdated_equipped.is_empty() && ref_level >= 60 {
+            tips.push(DynamicTip {
+                id: "dynamic-gold-low".to_string(),
+                title: format!("Low Gold ({} Gold) for Enhancements", format_commas(gold)),
+                category: "Economy".to_string(),
+                priority: Priority::Medium,
+                message: format!(
+                    "Only {} Gold available while {} slot(s) need upgrading — run a quick SevenCirclesWar Gold session first.",
+                    format_commas(gold),
+                    outdated_equipped.len()
+                ),
+                action: TipAction::OpenMissionBuilder {
+                    mission_id: "sevencircleswar-gold".to_string(),
+                    label: "Build Gold Farm".to_string(),
+                },
+            });
+        }
+    }
+
+    // 9. Active Membership time-sensitive perks
+    if snapshot.is_member == Some(true)
+        && !owned_item_names.contains("sepulchure's doomknight armor")
+        && ref_level >= 50
+    {
+        tips.push(DynamicTip {
+            id: "dynamic-member-sdka".to_string(),
+            title: "Active Membership: Prioritize Sepulchure's DoomKnight Armor".to_string(),
+            category: "Membership".to_string(),
+            priority: Priority::High,
+            message: "Your Membership is active! Farming SDKA now permanently unlocks the fastest Void Aura quest for Necrotic Sword of Doom (+51% dmgAll) even after Membership expires.".to_string(),
+            action: TipAction::JoinMap {
+                map: "necropolis".to_string(),
+                label: "Join /necropolis".to_string(),
+            },
+        });
+    }
+
+    tips
 }
 
 fn format_commas(value: i64) -> String {

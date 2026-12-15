@@ -6,7 +6,7 @@ use crate::bridge::{AccountAnalysis, FlashBridge};
 use crate::i18n::Strings;
 use crate::panels::PanelState;
 use egui::Context;
-use grimforge_core::{GameCatalog, LoadoutPreset, render_audit_markdown};
+use grimforge_core::{EnhancementStep, GameCatalog, LoadoutPreset, render_audit_markdown};
 use grimlite_bot::Bot;
 use std::sync::Arc;
 
@@ -96,6 +96,53 @@ pub fn auto_enhance(
             ctx.clone(),
         );
     }
+}
+
+/// Runs 1-click Unbank -> verified Auto-Enhance on a single class or boost item.
+pub fn enhance_single_item(
+    ctx: &Context,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    state: &PanelState,
+    analysis: &AccountAnalysis,
+    step: EnhancementStep,
+) {
+    if bridge.is_busy() {
+        return;
+    }
+    if let Some(cat) = catalog {
+        bridge.spawn_enhance_single_item(
+            Arc::clone(bot),
+            step,
+            analysis.loadouts.protection_policy.clone(),
+            state.preferences.loadout_policy.allow_auto_bank,
+            Arc::clone(cat),
+            state.preferences.clone(),
+            ctx.clone(),
+        );
+    }
+}
+
+/// Equips a single held boost item immediately without enhancing (`Unbank -> Equip`).
+pub fn force_equip_item(
+    ctx: &Context,
+    bot: &Arc<Bot>,
+    bridge: &FlashBridge,
+    state: &PanelState,
+    analysis: &AccountAnalysis,
+    item_name: String,
+) {
+    if bridge.is_busy() {
+        return;
+    }
+    bridge.spawn_force_equip_item(
+        Arc::clone(bot),
+        item_name,
+        analysis.loadouts.protection_policy.clone(),
+        state.preferences.loadout_policy.allow_auto_bank,
+        ctx.clone(),
+    );
 }
 
 /// Equips the boost stack chosen in the Loadout panel.

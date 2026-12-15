@@ -11,8 +11,11 @@ use crate::theme::{
     kv_row, section_header,
 };
 use egui::{Color32, Context, Label, RichText, Ui, vec2};
-use grimforge_core::{EnhanceableSlot, GameCatalog, GearSlot, PresetKey, RoleKey};
+use grimforge_core::{
+    CombatMode, EnhanceableSlot, GameCatalog, GearReadiness, GearSlot, PresetKey, RoleKey,
+};
 use grimlite_bot::Bot;
+use grimlite_bot::host::FlashArg;
 use std::sync::Arc;
 
 fn preset_label(key: PresetKey, s: &Strings) -> &'static str {
@@ -332,52 +335,243 @@ pub fn show(
                         grimforge_core::ItemLocation::Bank => "Bank",
                         grimforge_core::ItemLocation::House => "House",
                     };
-                    kv_row(
-                        ui,
-                        slot_name(slot),
-                        &format!("{} ({loc}) [{}]", sel.name, sel.boost_summary),
-                        AqwPalette::GOLD_SOFT,
-                    );
+                    let (status_badge, status_color) = match &sel.readiness {
+                        GearReadiness::Ready => (s.lbl_ready.to_string(), AqwPalette::ONLINE_GREEN),
+                        GearReadiness::NeedsAutoEnhance {
+                            target_enhancement,
+                            estimated_gold,
+                            ..
+                        } => (
+                            format!("Auto-Enhance -> {target_enhancement} (~{estimated_gold}g)"),
+                            AqwPalette::LATENCY_YELLOW,
+                        ),
+                        GearReadiness::ManualEnhanceRequired {
+                            target_enhancement, ..
+                        } => (
+                            format!("Manual Enhance ({target_enhancement})"),
+                            AqwPalette::DANGER_RED,
+                        ),
+                    };
+                    aqw_inset_box(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        kv_row(
+                            ui,
+                            slot_name(slot),
+                            &format!("{} ({loc}) [{}]", sel.name, sel.boost_summary),
+                            AqwPalette::GOLD_SOFT,
+                        );
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(&status_badge).size(11.0).color(status_color));
+                            match &sel.readiness {
+                                GearReadiness::Ready => {}
+                                GearReadiness::NeedsAutoEnhance { shop_id, .. } => {
+                                    ui.add_enabled_ui(!busy, |ui| {
+                                        if aqw_secondary_button(
+                                            ui,
+                                            s.btn_equip_without_enh,
+                                            false,
+                                            vec2(138.0, 20.0),
+                                        )
+                                        .clicked()
+                                        {
+                                            actions::force_equip_item(
+                                                ctx,
+                                                bot,
+                                                bridge,
+                                                state,
+                                                data,
+                                                sel.name.clone(),
+                                            );
+                                        }
+                                        if aqw_secondary_button(
+                                            ui,
+                                            &format!("{} #{shop_id}", s.btn_open_shop),
+                                            false,
+                                            vec2(104.0, 20.0),
+                                        )
+                                        .clicked()
+                                        {
+                                            bot.spawn_flash_action(
+                                                "loadShop",
+                                                vec![FlashArg::from(*shop_id as i32)],
+                                            );
+                                        }
+                                    });
+                                }
+                                GearReadiness::ManualEnhanceRequired {
+                                    shop_id, reason, ..
+                                } => {
+                                    ui.add(
+                                        Label::new(
+                                            RichText::new(reason)
+                                                .size(10.5)
+                                                .color(AqwPalette::TEXT_SECONDARY),
+                                        )
+                                        .wrap(),
+                                    );
+                                    ui.add_enabled_ui(!busy, |ui| {
+                                        if aqw_secondary_button(
+                                            ui,
+                                            s.btn_equip_without_enh,
+                                            false,
+                                            vec2(138.0, 20.0),
+                                        )
+                                        .clicked()
+                                        {
+                                            actions::force_equip_item(
+                                                ctx,
+                                                bot,
+                                                bridge,
+                                                state,
+                                                data,
+                                                sel.name.clone(),
+                                            );
+                                        }
+                                        if let Some(sid) = shop_id {
+                                            if aqw_secondary_button(
+                                                ui,
+                                                &format!("{} #{sid}", s.btn_open_shop),
+                                                false,
+                                                vec2(104.0, 20.0),
+                                            )
+                                            .clicked()
+                                            {
+                                                bot.spawn_flash_action(
+                                                    "loadShop",
+                                                    vec![FlashArg::from(*sid as i32)],
+                                                );
+                                            }
+                                        } else if aqw_secondary_button(
+                                            ui,
+                                            "/join forge",
+                                            false,
+                                            vec2(88.0, 20.0),
+                                        )
+                                        .clicked()
+                                        {
+                                            bot.spawn_flash_action(
+                                                "joinMap",
+                                                vec![
+                                                    FlashArg::from("forge"),
+                                                    FlashArg::from("Enter"),
+                                                    FlashArg::from("Spawn"),
+                                                ],
+                                            );
+                                        }
+                                    });
+                                }
+                            }
+                        });
+                    });
                 }
             }
             ui.add_space(6.0);
             ui.add_enabled_ui(!busy, |ui| {
-                if aqw_primary_button(ui, s.btn_equip_loadout, vec2(140.0, 26.0)).clicked() {
+                if aqw_primary_button(ui, s.btn_equip_loadout, vec2(152.0, 26.0)).clicked() {
                     actions::equip_loadout(ctx, bot, bridge, state, data);
                 }
             });
         }
     });
 
-    // Blocked low-EnhLvl boost gear (Safety Guard)
+    // Boost gear needing enhancement (1-click Unbank -> Auto-Enhance or Open Shop)
     if !data.loadouts.needs_enhancement_first.is_empty() {
         section_header(ui, s.sec_blocked_gear);
         aqw_card(ui, |ui| {
-            ui.add(
-                Label::new(
-                    RichText::new(s.enh_blocked_note)
-                        .size(11.5)
-                        .color(AqwPalette::LATENCY_YELLOW),
-                )
-                .wrap(),
-            );
+            ui.spacing_mut().item_spacing.y = 4.0;
             for item in data.loadouts.needs_enhancement_first.iter().take(6) {
-                kv_row(
-                    ui,
-                    &item.name,
-                    &format!(
-                        "{} (EnhLvl {}/{})",
-                        item.boost_summary, item.current_enh_level, item.reference_level
-                    ),
-                    AqwPalette::DANGER_RED,
-                );
+                let loc = match item.location {
+                    grimforge_core::ItemLocation::Inventory => "Inv",
+                    grimforge_core::ItemLocation::Bank => "Bank",
+                    grimforge_core::ItemLocation::House => "House",
+                };
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(
+                            RichText::new(format!("{} ({loc})", item.name))
+                                .size(11.5)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+                        ui.label(
+                            RichText::new(format!(
+                                "{} · EnhLvl {}/{} -> {}",
+                                item.boost_summary,
+                                item.current_enh_level,
+                                item.reference_level,
+                                item.target_enhancement
+                            ))
+                            .size(11.0)
+                            .color(AqwPalette::LATENCY_YELLOW),
+                        );
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.add_enabled_ui(!busy, |ui| {
+                            if item.verified && item.shop_id.is_some() && catalog.is_some() {
+                                if aqw_secondary_button(
+                                    ui,
+                                    s.btn_enhance_one,
+                                    false,
+                                    vec2(74.0, 22.0),
+                                )
+                                .clicked()
+                                {
+                                    actions::enhance_single_item(
+                                        ctx,
+                                        bot,
+                                        catalog,
+                                        bridge,
+                                        state,
+                                        data,
+                                        item.to_enhancement_step(),
+                                    );
+                                }
+                            } else if let Some(sid) = item.shop_id
+                                && aqw_secondary_button(
+                                    ui,
+                                    s.btn_open_shop,
+                                    false,
+                                    vec2(82.0, 22.0),
+                                )
+                                .clicked()
+                            {
+                                bot.spawn_flash_action(
+                                    "loadShop",
+                                    vec![FlashArg::from(sid as i32)],
+                                );
+                            }
+                        });
+                    });
+                });
             }
         });
     }
 
-    // Enhancement Advisor (Standard / Awe / Forge) + 1-click Auto-Enhance All 4 Slots
+    // Enhancement Advisor (Context-Aware Farm | Solo | Ultra + Forge Protection Guard)
     section_header(ui, s.sec_enh_advisor);
     aqw_card(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(s.lbl_combat_mode)
+                    .size(11.5)
+                    .strong()
+                    .color(AqwPalette::GOLD_TEXT),
+            );
+            for (mode, label) in [
+                (CombatMode::Farm, "Farm"),
+                (CombatMode::Solo, "Solo"),
+                (CombatMode::Ultra, "Ultra"),
+            ] {
+                let active = state.preferences.combat_mode == mode;
+                if aqw_secondary_button(ui, label, active, vec2(66.0, 22.0)).clicked() && !active {
+                    state.preferences.combat_mode = mode;
+                    if let Some(cat) = catalog {
+                        bridge.recompute_with_preferences(cat, &state.preferences);
+                    }
+                }
+            }
+        });
+        ui.add_space(3.0);
         ui.label(
             RichText::new(&data.enhancements.recipe_label)
                 .size(11.5)
@@ -386,15 +580,20 @@ pub fn show(
         ui.add_space(3.0);
         for step in &data.enhancements.steps {
             let needs = step.needs_level_upgrade || step.needs_pattern_change;
-            let color = if needs {
+            let color = if step.protected_forge {
+                AqwPalette::XP_PURPLE
+            } else if needs {
                 AqwPalette::LATENCY_YELLOW
             } else {
                 AqwPalette::ONLINE_GREEN
             };
-            kv_row(
-                ui,
-                &format!("{} ({})", enh_slot_name(step.slot), step.item_name),
-                &format!(
+            let right_text = if step.protected_forge {
+                format!(
+                    "{} ({}) Lv {}",
+                    step.target_enhancement, s.lbl_forge_protected, step.current_level
+                )
+            } else {
+                format!(
                     "{} Lv {} -> {} Lv {}",
                     step.current_special
                         .as_deref()
@@ -402,7 +601,12 @@ pub fn show(
                     step.current_level,
                     step.target_enhancement,
                     step.target_level
-                ),
+                )
+            };
+            kv_row(
+                ui,
+                &format!("{} ({})", enh_slot_name(step.slot), step.item_name),
+                &right_text,
                 color,
             );
         }
@@ -453,20 +657,76 @@ pub fn show(
         }
     });
 
-    // Owned Classes Behind on Enhancement
+    // Owned Classes Behind on Enhancement (1-click Unbank -> Enhance)
     if !data.enhancements.outdated_owned_classes.is_empty() {
         section_header(ui, s.sec_outdated_classes);
         aqw_card(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 4.0;
             for cls in &data.enhancements.outdated_owned_classes {
-                kv_row(
-                    ui,
-                    &cls.name,
-                    &format!(
-                        "{} Lv {} -> {} (-{})",
-                        cls.current_pattern, cls.current_level, cls.target_pattern, cls.level_gap
-                    ),
-                    Color32::from_rgb(242, 223, 42),
-                );
+                let loc = match cls.location {
+                    grimforge_core::ItemLocation::Inventory => "Inv",
+                    grimforge_core::ItemLocation::Bank => "Bank",
+                    grimforge_core::ItemLocation::House => "House",
+                };
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(
+                            RichText::new(format!("{} ({loc})", cls.name))
+                                .size(11.5)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+                        ui.label(
+                            RichText::new(format!(
+                                "{} Lv {} -> {} Lv {} (-{})",
+                                cls.current_pattern,
+                                cls.current_level,
+                                cls.target_pattern,
+                                cls.target_level,
+                                cls.level_gap
+                            ))
+                            .size(11.0)
+                            .color(AqwPalette::LATENCY_YELLOW),
+                        );
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.add_enabled_ui(!busy, |ui| {
+                            if cls.verified && cls.shop_id.is_some() && catalog.is_some() {
+                                if aqw_secondary_button(
+                                    ui,
+                                    s.btn_enhance_one,
+                                    false,
+                                    vec2(74.0, 22.0),
+                                )
+                                .clicked()
+                                {
+                                    actions::enhance_single_item(
+                                        ctx,
+                                        bot,
+                                        catalog,
+                                        bridge,
+                                        state,
+                                        data,
+                                        cls.to_enhancement_step(),
+                                    );
+                                }
+                            } else if let Some(sid) = cls.shop_id
+                                && aqw_secondary_button(
+                                    ui,
+                                    s.btn_open_shop,
+                                    false,
+                                    vec2(82.0, 22.0),
+                                )
+                                .clicked()
+                            {
+                                bot.spawn_flash_action(
+                                    "loadShop",
+                                    vec![FlashArg::from(sid as i32)],
+                                );
+                            }
+                        });
+                    });
+                });
             }
         });
     }

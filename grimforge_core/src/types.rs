@@ -264,6 +264,27 @@ impl Default for LoadoutPolicy {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CombatMode {
+    #[default]
+    Farm,
+    Solo,
+    Ultra,
+}
+
+impl CombatMode {
+    pub const ALL: [Self; 3] = [Self::Farm, Self::Solo, Self::Ultra];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Farm => "farm",
+            Self::Solo => "solo",
+            Self::Ultra => "ultra",
+        }
+    }
+}
+
 /// Non-secret, player-owned configuration for an account workspace.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -271,6 +292,8 @@ pub struct AccountPreferences {
     pub username: String,
     #[serde(default = "default_server")]
     pub preferred_server: String,
+    #[serde(default)]
+    pub combat_mode: CombatMode,
     #[serde(default)]
     pub char_page: CharPageSettings,
     #[serde(default)]
@@ -290,6 +313,7 @@ impl AccountPreferences {
         Self {
             username: username.into(),
             preferred_server: default_server(),
+            combat_mode: CombatMode::default(),
             char_page: CharPageSettings::default(),
             role_classes: RoleClassPreferences::default(),
             pinned_items: Vec::new(),

@@ -1,7 +1,7 @@
 use grimforge_core::{
-    AccountPreferences, GearSlot, NormalizeOptions, PlanEnhancementsInput, PresetKey,
-    RawTelemetryBundle, RoleKey, SolveLoadoutsInput, load_embedded_catalog, normalize_telemetry,
-    plan_enhancements, render_lua_manifest, solve_loadouts,
+    AccountPreferences, GearReadiness, GearSlot, NormalizeOptions, PlanEnhancementsInput,
+    PresetKey, RawTelemetryBundle, RoleKey, SolveLoadoutsInput, load_embedded_catalog,
+    normalize_telemetry, plan_enhancements, render_lua_manifest, solve_loadouts,
 };
 use serde_json::{Value, json};
 
@@ -69,20 +69,32 @@ fn computes_multiplicative_dmgall_x_racial_stacks_across_inv_and_bank() {
 }
 
 #[test]
-fn blocks_low_enhlvl_weapon_helm_cape_and_reports_needs_enhancement_first() {
+fn selects_best_boost_gear_with_prepare_and_equip_readiness() {
     let bundle = solve_veteran();
 
+    // Prepare & Equip: Dragonkin preset now selects Beleen's DragonBlade (+75% Dragonkin)
+    // even though it is EnhLvl 1 in Bank, marking it NeedsAutoEnhance instead of blocking it!
     let dragonkin = &bundle.presets[&PresetKey::Dragonkin];
-    assert_ne!(
-        dragonkin.slots[&GearSlot::Weapon].name,
-        "Beleen's DragonBlade"
-    );
-    assert_eq!(dragonkin.slots[&GearSlot::Weapon].name, "Burning Blade");
+    let weapon = &dragonkin.slots[&GearSlot::Weapon];
+    assert_eq!(weapon.name, "Beleen's DragonBlade");
+    assert!(matches!(
+        weapon.readiness,
+        GearReadiness::NeedsAutoEnhance {
+            shop_id: 639,
+            target_level: 92,
+            ..
+        }
+    ));
+
+    // Ready items keep GearReadiness::Ready.
+    let undead_weapon = &bundle.presets[&PresetKey::Undead].slots[&GearSlot::Weapon];
+    assert_eq!(undead_weapon.readiness, GearReadiness::Ready);
 
     assert_eq!(
         bundle.needs_enhancement_first[0].name,
         "Beleen's DragonBlade"
     );
+    assert!(bundle.needs_enhancement_first[0].verified);
     assert!(
         bundle
             .needs_enhancement_first

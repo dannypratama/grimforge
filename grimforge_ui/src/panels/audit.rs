@@ -14,10 +14,11 @@ use crate::theme::{
 use crate::{GbotDialogRequest, ShellOutput};
 use egui::{Color32, Context, CornerRadius, Label, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
 use grimforge_core::{
-    BotAdaptContext, CombatRole, EnhanceableSlot, GameCatalog, Priority, SnapshotDiff, YearsSource,
-    compile_mission_spec,
+    BotAdaptContext, CombatRole, EnhanceableSlot, GameCatalog, Priority, SnapshotDiff, TipAction,
+    YearsSource, compile_mission_spec,
 };
 use grimlite_bot::Bot;
+use grimlite_bot::host::FlashArg;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -156,7 +157,9 @@ pub fn show(
 
     let report = &data.audit;
     let unclaimed_count = report.unclaimed_milestones.len();
-    let gaps_count = report.missing_core_classes.len() + report.applicable_secrets.len();
+    let gaps_count = report.missing_core_classes.len()
+        + report.dynamic_tips.len()
+        + report.applicable_secrets.len();
 
     let bol_tab_label = if unclaimed_count > 0 {
         format!("{} ({unclaimed_count})", s.tab_audit_bol)
@@ -200,7 +203,7 @@ pub fn show(
             show_overview_tab(ctx, ui, bot, catalog, bridge, data, state, s, output);
         }
         AuditTab::BookOfLore => show_book_of_lore_tab(ui, catalog.map(Arc::as_ref), data, s),
-        AuditTab::Gaps => show_gaps_tab(ui, catalog.map(Arc::as_ref), bridge, data, state, s),
+        AuditTab::Gaps => show_gaps_tab(ctx, ui, bot, catalog, bridge, data, state, s),
         AuditTab::Builder => {
             show_builder_tab(
                 ui,
@@ -730,9 +733,12 @@ fn show_book_of_lore_tab(
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn show_gaps_tab(
+    ctx: &Context,
     ui: &mut Ui,
-    catalog: Option<&GameCatalog>,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
     data: &AccountAnalysis,
     state: &mut PanelState,
@@ -781,6 +787,76 @@ fn show_gaps_tab(
     section_header(ui, s.sec_account_tips);
     aqw_card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
+        let busy = bridge.is_busy();
+        for tip in &report.dynamic_tips {
+            let (prio_txt, prio_col) = priority_style(tip.priority, s);
+            aqw_inset_box(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.horizontal_wrapped(|ui| {
+                    pill(ui, prio_txt, prio_col);
+                    pill(ui, &tip.category, AqwPalette::GOLD_TEXT);
+                });
+                wrap_label(
+                    ui,
+                    RichText::new(&tip.title)
+                        .size(12.0)
+                        .strong()
+                        .color(Color32::WHITE),
+                );
+                wrap_label(
+                    ui,
+                    RichText::new(&tip.message)
+                        .size(11.5)
+                        .color(AqwPalette::TEXT_SECONDARY),
+                );
+                ui.add_space(2.0);
+                ui.add_enabled_ui(!busy, |ui| {
+                    let btn_w = (tip.action.label().len() as f32 * 7.2 + 24.0).clamp(112.0, 220.0);
+                    if aqw_secondary_button(ui, tip.action.label(), false, vec2(btn_w, 22.0))
+                        .clicked()
+                    {
+                        match &tip.action {
+                            TipAction::OpenShop { shop_id, .. } => {
+                                bot.spawn_flash_action(
+                                    "loadShop",
+                                    vec![FlashArg::from(*shop_id as i32)],
+                                );
+                            }
+                            TipAction::JoinMap { map, .. } => {
+                                bot.spawn_flash_action(
+                                    "joinMap",
+                                    vec![
+                                        FlashArg::from(map.as_str()),
+                                        FlashArg::from("Enter"),
+                                        FlashArg::from("Spawn"),
+                                    ],
+                                );
+                            }
+                            TipAction::OpenMissionBuilder { mission_id, .. } => {
+                                state.selected_mission_id = mission_id.clone();
+                                state.audit_tab = AuditTab::Builder;
+                                rebuild_selected_mission(
+                                    catalog.map(Arc::as_ref),
+                                    data,
+                                    state,
+                                    bridge,
+                                );
+                            }
+                            TipAction::RunAutoEnhance { .. } => {
+                                actions::auto_enhance(ctx, bot, catalog, bridge, state, data);
+                            }
+                            TipAction::OpenBookOfLore { .. } => {
+                                bot.spawn_flash_action(
+                                    "callGameFunction0",
+                                    vec![FlashArg::from("showBookOfLore")],
+                                );
+                                state.audit_tab = AuditTab::BookOfLore;
+                            }
+                        }
+                    }
+                });
+            });
+        }
         for secret in &report.applicable_secrets {
             let (prio_txt, prio_col) = priority_style(secret.priority, s);
             aqw_inset_box(ui, |ui| {
@@ -809,7 +885,7 @@ fn show_gaps_tab(
                     {
                         state.selected_mission_id = "bboa-aranx".to_string();
                         state.audit_tab = AuditTab::Builder;
-                        rebuild_selected_mission(catalog, data, state, bridge);
+                        rebuild_selected_mission(catalog.map(Arc::as_ref), data, state, bridge);
                     }
                 }
             });

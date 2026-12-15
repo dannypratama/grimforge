@@ -238,3 +238,111 @@ fn detects_proc_id_awe_enhancement_and_matches_overrides_case_insensitively() {
     assert_eq!(class_step.current_pattern, "Lucky");
     assert!(!class_step.needs_pattern_change);
 }
+
+#[test]
+fn combat_mode_switches_recipes_dynamically_for_multi_role_classes() {
+    let catalog = load_embedded_catalog().unwrap();
+    let mut snapshot = load_snapshot(VETERAN_FIXTURE);
+    for item in &mut snapshot.items {
+        if item.name == "ArchFiend" {
+            item.is_equipped = false;
+        }
+        if item.name == "ArchPaladin" {
+            item.is_equipped = true;
+        }
+    }
+
+    let mut prefs_solo = AccountPreferences::for_username("hero_alpha");
+    prefs_solo.combat_mode = grimforge_core::CombatMode::Solo;
+    let solo_plan = plan_enhancements(&PlanEnhancementsInput {
+        snapshot: &snapshot,
+        preferences: &prefs_solo,
+        catalog: &catalog,
+        target_item_names: &[],
+    });
+    assert_eq!(solo_plan.recipe_id, "physical_lucky");
+
+    let mut prefs_ultra = AccountPreferences::for_username("hero_alpha");
+    prefs_ultra.combat_mode = grimforge_core::CombatMode::Ultra;
+    let ultra_plan = plan_enhancements(&PlanEnhancementsInput {
+        snapshot: &snapshot,
+        preferences: &prefs_ultra,
+        catalog: &catalog,
+        target_item_names: &[],
+    });
+    assert_eq!(ultra_plan.recipe_id, "ultra_support_lucky");
+    let ultra_weapon = ultra_plan
+        .steps
+        .iter()
+        .find(|s| s.slot == EnhanceableSlot::Weapon)
+        .unwrap();
+    assert_eq!(ultra_weapon.target_enhancement, "Awe Blast");
+}
+
+#[test]
+fn level_below_50_uses_legacy_lucky_shop_147_and_gates_unverified_standard() {
+    let catalog = load_embedded_catalog().unwrap();
+    let mut snapshot = load_snapshot(VETERAN_FIXTURE);
+    snapshot.level = Some(35);
+
+    let prefs = AccountPreferences::for_username("hero_low");
+    let plan = plan_enhancements(&PlanEnhancementsInput {
+        snapshot: &snapshot,
+        preferences: &prefs,
+        catalog: &catalog,
+        target_item_names: &[],
+    });
+
+    let class_step = plan
+        .steps
+        .iter()
+        .find(|s| s.slot == EnhanceableSlot::Class)
+        .unwrap();
+    assert_eq!(class_step.target_enhancement, "Lucky");
+    assert_eq!(class_step.shop_id, Some(147));
+    assert!(class_step.verified);
+
+    // Below Lv 50 must not try to use Lv 50+ Awe/Forge targets.
+    let weapon_step = plan
+        .steps
+        .iter()
+        .find(|s| s.slot == EnhanceableSlot::Weapon)
+        .unwrap();
+    assert_eq!(weapon_step.target_tier, EnhancementTier::Standard);
+    assert_eq!(weapon_step.shop_id, Some(147));
+}
+
+#[test]
+fn forge_protection_guard_never_overwrites_forge_gear_with_standard_or_awe() {
+    let catalog = load_embedded_catalog().unwrap();
+    let snapshot = load_snapshot(VETERAN_FIXTURE);
+
+    let mut prefs = AccountPreferences::for_username("hero_alpha");
+    // Player has Valiance equipped on BLoD, even though unlocked_forge list is empty.
+    prefs.enhancement_overrides.insert(
+        "Blinding Light of Destiny".to_string(),
+        EnhancementOverride {
+            pattern: None,
+            special: Some("Valiance".to_string()),
+        },
+    );
+
+    let plan = plan_enhancements(&PlanEnhancementsInput {
+        snapshot: &snapshot,
+        preferences: &prefs,
+        catalog: &catalog,
+        target_item_names: &[],
+    });
+
+    let weapon_step = plan
+        .steps
+        .iter()
+        .find(|s| s.item_name == "Blinding Light of Destiny")
+        .unwrap();
+    assert!(weapon_step.protected_forge);
+    assert!(!weapon_step.needs_pattern_change);
+    assert!(!weapon_step.needs_level_upgrade);
+    assert!(!weapon_step.verified);
+    assert_eq!(weapon_step.shop_id, None);
+    assert!(weapon_step.reason.contains("Forge Protection Guard"));
+}
