@@ -1,0 +1,128 @@
+# GrimForge v0.7 — Intelligent AQW Companion Blueprint
+
+**Visi:** Mengubah GrimForge dari sekadar client + sidebar audit menjadi **Intelligent AQW Companion** yang deterministik (tanpa API key AI), benar-benar memahami kondisi akun, dan setiap rekomendasinya langsung _actionable_.
+
+**Cara Eksekusi (Antigravity):**
+Ikuti aturan di `AGENTS.md`. Sebelum memulai setiap Phase, jalankan skill **`grill-me` (Matt Pocock)** untuk mengunci detail UX & edge case bersama user, lalu eksekusi sampai seluruh Verification Gate hijau dan centang progresnya di bawah ini.
+
+---
+
+## Phase 1 — Stability & Bank Sync Polish (Quick Wins)
+
+**Target:** Menutup gangguan UX harian yang paling terasa sebelum ekspansi fitur pintar.
+
+- [ ] **Auto-Close Bank after Sync (Poin #7):**
+  - Cek read-only `host/` / `bot/` untuk metode silent load bank atau penutupan UI bank (`toggleBank` / `closeBank` / tutup popup).
+  - Perbaiki bug `is_empty_json("[]")` agar akun dengan 0 item di bank tidak memicu buka bank berulang kali.
+  - Simpan flag `bank_loaded_this_session` per tab (reset saat logout/ganti akun) dan tutup bank otomatis hanya jika GrimForge yang membukanya.
+  - Tambahkan toggle _"Auto-close Bank after Sync"_ (default: **ON**) di settings.
+- [ ] **Pastikan Fondasi Persistence & Concurrency Bersih:**
+  - Pastikan `storage.rs` (atomic write via `tempfile` untuk `preferences.json`, `last_snapshot.json.gz`, dan CharPage TTL cache 12 jam) serta single-worker `FlashBridge` berjalan stabil tanpa freeze.
+
+**Acceptance Criteria:**
+
+- Klik `Sync` saat bank belum terbuka → data bank terbaca lalu jendela bank otomatis tertutup kembali.
+- Restart aplikasi → preferensi akun & snapshot terakhir tetap terbaca.
+
+---
+
+## Phase 2 — Curated AQW Knowledge Core (`data/*.json`)
+
+**Target:** Memperluas "otak" pengetahuan AQW di `data/*.json` secara terkurasi (fokus pada progresi bernilai tinggi, **bukan** dump ribuan item kosmetik agar binary `.exe` tetap ramping dan compile Rust tetap cepat).
+
+### Sumber Pengetahuan AQW & Aturan Verifikasi
+
+Setiap file di `data/*.json` wajib memiliki metadata `provenance` (`source`, `verified`, `verifiedAt`, `notes`).
+
+| Sumber Potensial                | Kegunaan Utama di GrimForge                                                  | Batas Penggunaan                                                                  |
+| :------------------------------ | :--------------------------------------------------------------------------- | :-------------------------------------------------------------------------------- |
+| **AQWorlds Wiki**               | Syarat quest, lokasi map/NPC, daftar drop, detail item & faction.            | Advisory & referensi progresi.                                                    |
+| **AQW Hub**                     | Tier list class, rotasi skill, panduan Forge, strategi Ultra Boss & farming. | Resep enhancement & rotasi per mode (`farm`/`solo`/`ultra`).                      |
+| **Companion Atlas**             | Referensi silang relasi item, monster, quest, map, dan shop.                 | Validasi struktur misi & prerequisite.                                            |
+| **AQWikiTools**                 | Database JSON terstruktur untuk kurasi massal data progresi.                 | Bahan kurasi selektif (JANGAN dump mentah ke binary).                             |
+| **AQW Design Notes**            | Update resmi buff/nerf class, rilisan Forge baru, dan event musiman.         | Pembaruan berkala katalog meta.                                                   |
+| **AQW Lorepedia**               | Mekanisme resmi game (stacking boost, scaling stat, combat rules).           | Validasi rumus solver & enhancement advisor.                                      |
+| **Live Flash Dump (Akun Asli)** | Angka protokol server: `ShopID`, `ProcID`, `EnhPatternID`, `ItemID`.         | **Satu-satunya sumber sah untuk `verified: true` pada Auto-Enhance / Auto-Shop.** |
+
+### Cakupan Kurasi Data
+
+- [ ] **`data/classes.json`:** Perluas dari ~15 ke **45–60 class penting** (early/mid stepping stones + endgame + ultra + chrono utama), lengkap dengan rotasi skill & resep enhancement per mode (`farm`, `solo`, `ultra`).
+- [ ] **`data/enhancements.json` & `data/shops.json`:** Lengkapi katalog **Forge Enhancements** (Weapon: _Lacerate, Smite, Praxis, Valiance, Elysium, Dauntless, Ravenous, Arcana's Concerto_; Helm: _Vim, Examen, Anima, Pneuma, Hearty_; Cape: _Penitence, Lament, Vainglory, Avarice, Absolution_). Pertahankan `verified: false` sampai terkonfirmasi live-dump.
+- [ ] **`data/boost-ladder.json` _(Baru)_:** Tangga progresi **DmgAll** (`+15%` → `+30%` → `+35%` → `+51%`) dan **Racial +75%** (_BLoD, DragonBlade, SDKA, Polly Roger, Chaorrupter_) beserta jalur farm tercepatnya.
+- [ ] **`data/factions.json` _(Baru)_:** Reputasi inti (_Blacksmithing, Arcangrove, Mythsong, Brightoak, Good, Evil, DoomWood, Chaos, Ravenloss, Alchemy, Spellcrafting_) → unlock Rank 10 & map/quest farm terbaik.
+- [ ] **`data/dailies-weeklies.json` _(Baru)_:** Checklist harian/mingguan (_Lord of Order_, _TimeInn Exalted Apotheosis_, _Friendship NPCs_, _Void Aura daily_, _Originul_, _Ultra Bosses_) dengan pengecekan kepemilikan item.
+- [ ] **`data/ultras.json` _(Baru)_:** Komposisi 4-class, role taunt/support, dan syarat enhancement untuk Ultra Bosses utama (_Tyndarius, Champion Drakath, Ultra Dage, Ultra Nulgath, Ultra Drago, Ultra Darkon, Ultra Speaker_).
+- [ ] **`data/missions/*.json`:** Perluas dari 3 ke **15–20 misi prioritas** lintas fase level (early/mid/endgame XP, CP, Gold, Rep, BBoA, Blade of Awe, ArchPaladin, StoneCrusher, TimeInn).
+
+**Acceptance Criteria:**
+
+- `parse_game_catalog` memvalidasi seluruh referential integrity file baru.
+- Tidak ada angka protokol (`ShopID`/`ProcID`/`EnhPatternID`) yang ditandai `verified: true` tanpa bukti live-dump.
+
+---
+
+## Phase 3 — Account Intelligence (Prepare & Equip + Dynamic Tips)
+
+**Target:** Menghapus kesan "template" pada Enhancement, Loadout, dan Account-Aware Tips.
+
+- [ ] **Hapus _Blocked Gear_, Ganti jadi _Prepare & Equip Pipeline_ (Poin #4):**
+  - Loadout Solver selalu memilih boost gear terbaik (termasuk senjata +51% / +75% ras yang masih Lv 1 di Bank) dan menandai status per slot: `Ready` atau `Needs Auto-Enhance (est. Gold)`.
+  - Klik **Equip Loadout** menjalankan pipeline otomatis: `Unbank` → `Auto-Enhance (jika shop verified & Gold cukup & non-combat)` → `Equip`.
+  - Item hanya ditahan jika shop belum verified / Forge manual / Gold kurang, dengan tombol opsi _"Equip tanpa enhance"_ atau _"Buka Shop"_.
+- [ ] **Context-Aware Enhancement Intelligence (Poin #5):**
+  - Tambahkan selector mode tempur (**Farm** | **Solo** | **Ultra**) yang mengubah resep enhancement secara dinamis.
+  - Level-aware scaling (di bawah Lv 50 utamakan Fighter/Wizard/Hybrid, mid-game Lucky/Wizard + Awe, endgame Forge).
+  - **Forge Protection Guard:** Jangan pernah menimpa gear yang sudah memiliki proc Forge kembali ke Standard/Awe.
+  - Tombol 1-klik **Enhance** langsung pada daftar _Outdated Owned Classes_ & boost gear di Bank.
+- [ ] **Dynamic Account-Aware Tips (Poin #3):**
+  - Evaluasi kondisi nyata akun: saldo **ACs & Gold**, status **Member**, **Rank Faction**, **Boost Ladder** tertinggi, role class yang bolong, dan item penting nganggur di Bank.
+  - Hasilkan kalimat saran dinamis yang menyebut angka & nama item asli milik akun.
+  - Setiap tip membawa `TipAction` terstruktur (`OpenShop(id)`, `JoinMap(map)`, `OpenMissionBuilder(id)`, `RunAutoEnhance`, `OpenBookOfLore`).
+
+**Acceptance Criteria:**
+
+- Tidak ada lagi daftar "Blocked from Auto-Equip" yang membuang senjata boost terbaik; unit test memverifikasi pipeline unbank → enhance → equip dan Forge Protection Guard.
+
+---
+
+## Phase 4 — Automation 2.0 (Adaptive `.gbot` Generator & Builder)
+
+**Target:** Hasil `.gbot` benar-benar menyesuaikan kondisi, kekuatan, dan progres akun.
+
+- [ ] **Resume-From-Progress Compiler (Poin #1):**
+  - Sebelum compile misi multi-tahap, cek `snapshot.items` & `snapshot.factions` lalu **lewati otomatis** tahap yang sudah selesai.
+  - Tampilkan badge kesiapan misi di Builder: `Ready`, `Need Lv X`, atau `Already Owned`.
+- [ ] **Account-Adaptive Combat & Boosts (Poin #1 & #8):**
+  - Sesuaikan `CmdRest`, safe-skill HP, dan rotasi berdasarkan tier akun (mid-game sustain vs endgame full-speed).
+  - Scan item `ServerUse` (XP/CP/Rep/Gold Boost) di Inventory/Bank dan sediakan opsi centang _"Auto-Attach Boosts"_ untuk mengisi array `Boosts` di `.gbot`.
+- [ ] **Builder Overrides & Smart Community `.gbot` Sanitizer (Poin #8):**
+  - Tambahkan dropdown override **Class**, **Preset Gear (semua 9 preset)**, dan **Mode** di UI Builder, plus preview validasi sebelum Load/Save.
+  - Saat mem-patch `.gbot` komunitas di panel Party, deteksi `CmdEquip` class yang tidak dimiliki akun di tengah skrip dan tawarkan/ganti otomatis ke class terbaik milik akun.
+
+**Acceptance Criteria:**
+
+- Unit test memverifikasi skip tahap yang sudah dimiliki, auto-attach `ServerUse` boost, dan sanitizer mengganti `CmdEquip` class tak dimiliki di tengah skrip `.gbot`.
+
+---
+
+## Phase 5 — Companion UX (Book of Lore Action Center & Tools/Options Redesign)
+
+**Target:** Menjadikan seluruh panel terasa seperti satu kesatuan produk yang enak dipakai harian.
+
+- [ ] **Book of Lore Action Center (Poin #2):**
+  - Petakan milestone Years Played ke `shopId` terverifikasi (atau map/badge terkait).
+  - Tambahkan tombol aksi langsung di tiap kartu milestone **Unclaimed**: **[Open Shop]** (`loadShop`) dan **[Sync & Equip Reward]** setelah diklaim.
+- [ ] **Redesign Panel `Tools` & `Options` (Poin #6):**
+  - Kelompokkan 9 sub-tab `Tools` menjadi 3 grup visual (_Navigasi_, _Otomasi & Kontrol_, _Akun & Utilitas_) dan tambahkan **GrimForge Quick Jumps** (`/join forge`, `/join museum`, `/join timeinn`, `/join icestormarena`, `/join battleon`, `/join shadowbattleon`).
+  - Hapus duplikasi blok Log kecil dari `Options -> Quick`, pusatkan di `Tools -> Logs` dengan filter teks & tombol _Copy Logs_.
+  - Bagi `Options` menjadi 3 sub-tab jelas: **`Gameplay`** (dengan 1-Click Presets: _Potato/Multi-Tab_, _Ultra Boss_, _Normal_), **`GrimForge`** (Auto-Close Bank, CharPage Sync + Refresh, Unlocked Forge checklist, Preferred Server, Pinned Items, Auto-Enhance Gold Guard), dan **`Advanced`** (native `game_options`).
+  ### Tambahan Phase 5 — In-App Interactive Guide ("GrimForge Codex")
+  Tambahkan fitur panduan penggunaan langsung di dalam `grimforge_ui` (tanpa crate parser Markdown baru, tetap patuh aturan Zero Modals & bilingual `en-US`/`id-ID`):
+
+1. **First-Run Quickstart Checklist:** Kartu 3 langkah kontekstual di panel `Audit` sebelum user melakukan Sync & aksi pertama (auto-hide & tersimpan di `storage.rs` setelah selesai/dismiss).
+2. **Contextual `?` Help Tooltips:** Penjelasan singkat 2–3 kalimat di sebelah fitur utama (Auto-Bank, Prepare & Equip, Forge Unlocks, `.gbot` Patcher, Maid Party Commands).
+3. **Searchable In-App Codex (`Options -> Guide` + shortcut ikon `?` di bawah Left Rail):** Menyajikan 5 bab ringkas dari `docs/grimforge/guides/` & `events.md` (_Quickstart_, _Enhancements_, _IoDA Anti-Regret_, _AC & Shortcuts_, _Maid & Multi-Tab_) dalam bentuk kartu terstruktur dengan tombol aksi langsung (`JoinMap`, `SwitchPanel`, `OpenMissionBuilder`).
+
+**Acceptance Criteria:**
+
+- Seluruh kontrol `AccountPreferences` dapat diubah dari UI, tersimpan otomatis ke disk, dan langsung memperbarui kalkulasi tanpa restart.

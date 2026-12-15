@@ -1,6 +1,8 @@
 ---
-status: accepted
+status: superseded
 ---
+
+> **Superseded:** Replaced by the native Rust `grimforge_core` + `grimforge_ui::bridge` architecture embedded directly inside `GrimForge.exe` (no external Lua manifest executor required).
 
 # Hybrid Offline Loadout Manifest and Thin Lua Executor
 

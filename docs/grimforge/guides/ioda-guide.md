@@ -30,4 +30,4 @@ Before redeeming one, read the three ironclad community rules below so you never
 3. **Permanently Rare Prestige Cosmetics / Classes:**
    Iconic unobtainable rares (e.g., classic Naval Commanders, rare Darkon/Nulgath sets, or collector classes) that can never be farmed again.
 
-> **Account-Aware Filtering:** Running `grimforge sync <username>` automatically checks your Inventory and Bank and removes any IoDA recommendation you already own from your personalized `audit.md`.
+> **Account-Aware Filtering:** Clicking **Sync** in `GrimForge.exe` automatically checks your Inventory and Bank and hides any IoDA recommendation you already own in the **Audit** panel.

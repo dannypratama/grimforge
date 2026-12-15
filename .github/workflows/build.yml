@@ -4,17 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       build_macos:
-        description: "Build macOS (Apple Silicon)"
+        description: "Build macOS (Apple Silicon — experimental)"
         type: boolean
-        default: true
+        default: false
       build_windows:
-        description: "Build Windows (x64)"
+        description: "Build Windows (x64 — Tier-1 official)"
         type: boolean
         default: true
       build_linux:
-        description: "Build Linux (x64)"
+        description: "Build Linux (x64 — experimental)"
         type: boolean
-        default: true
+        default: false
       build_android:
         description: "Build Android (ARMv8 / arm64-v8a — upstream Grimlite Ri APK; GrimForge UI not yet integrated)"
         type: boolean

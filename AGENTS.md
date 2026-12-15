@@ -1,0 +1,68 @@
+# GrimForge — Agent Operating Rules (`AGENTS.md`)
+
+Dokumen ini adalah panduan permanen untuk **Antigravity** agar dapat bekerja secara mandiri, hemat token, hemat waktu kompilasi Rust, dan rapi tanpa perlu bolak-balik validasi ke AI eksternal.
+
+---
+
+## 1. Workflow Wajib: Matt Pocock `grill-me` Skill
+
+Sebelum mulai menulis kode pada **Phase baru** atau fitur yang masih punya ruang interpretasi:
+1. **Jalankan skill `grill-me` (Matt Pocock):** Wawancarai user secara tajam, terstruktur, dan **satu pertanyaan per giliran** untuk mengunci seluruh detail desain, edge case, dan perilaku UI/UX sampai tidak ada asumsi yang menggantung.
+2. **Jangan tanyakan hal yang bisa dijawab dari kode:** Gunakan `rg` untuk memeriksa kode/data di repo terlebih dahulu. Hanya tanyakan keputusan produk/UX ke user.
+3. **Selalu sertakan rekomendasi default:** Di setiap pertanyaan, berikan 1 opsi rekomendasi yang paling masuk akal agar user cukup menjawab singkat (mis. "oke default" atau pilih opsi).
+4. **Setelah seluruh pertanyaan terkunci:** Rangkum keputusan final dalam 5–8 poin singkat, catat ke `docs/grimforge/V07_BLUEPRINT.md`, lalu langsung eksekusi implementasi.
+
+---
+
+## 2. Hard Guardrails (Tidak Boleh Dilanggar)
+
+* **Upstream Isolation (Read-Only):** JANGAN memodifikasi `ruffle/`, `host/`, `bot/`, `frontend/`, `android/`, `headless/`, `LICENSE`, atau dokumentasi upstream (`docs/ARCHITECTURE.md`, `docs/PLUGINS.md`, `docs/screenshots/`). Perubahan hanya diperbolehkan di `grimforge_core/`, `grimforge_ui/`, `data/`, seam tipis di `app/` & `egui_ui/`, `scripts/`, `.github/`, dan `docs/grimforge/`.
+* **Platform Policy (Windows-First):** **Windows x64 Desktop** (`GrimForge.exe`) adalah satu-satunya platform Tier-1 yang didukung & dirilis resmi. macOS & Linux bersifat experimental build-from-source; `android/` & `headless/` dipertahankan utuh sebagai upstream-only tanpa integrasi UI GrimForge demi clean upstream merge dari `Froztt13/Grimlite-Ri`.
+* **Pure Core Mandate:** `grimforge_core` wajib tetap 100% pure Rust (zero UI, zero Ruffle, zero filesystem/network I/O).
+* **No Guessed Protocol IDs:** Data dari Wiki/AQW Hub hanya untuk advisory/progresi. Angka protokol server (`ShopID`, `ProcID`, `EnhPatternID`) wajib `verified: true` hanya jika terbukti dari live-dump/fixture repo; jika belum, tandai `verified: false` dan jangan dipakai Auto-Enhance.
+* **No Release Panics:** `[profile.release]` memakai `panic = "abort"`. Hindari `.unwrap()` / `.expect()` pada jalur runtime Flash/JSON/file I/O.
+* **Zero Unnecessary Dependencies:** Gunakan crate yang sudah ada di `[workspace.dependencies]` (`Cargo.toml`) sebelum mempertimbangkan crate baru.
+* **Strict Clippy Lints:** Patuhi seluruh lint workspace (`redundant_clone = "deny"`, `enum_glob_use = "deny"`, `trivially_copy_pass_by_ref = "deny"`, `unused_async = "deny"`, `used_underscore_items = "deny"`).
+
+---
+
+## 3. Peta Ringkas Repository (Hindari Full-Repo Scan)
+
+* `grimforge_core/src/` — Pure domain engine:
+  * `types.rs`, `catalog.rs`, `telemetry.rs`, `enhancements.rs`, `loadout.rs`, `auditor.rs`, `gbot.rs`, `synergy.rs`, `lib.rs`
+* `grimforge_ui/src/` — Native AQW `egui` shell & async Flash bridge:
+  * `lib.rs` (`GrimForgeShell`), `bridge.rs` (`FlashBridge`), `actions.rs`, `storage.rs` (persistence), `rail.rs`, `theme.rs`, `brand.rs`, `i18n.rs`, `panels/` (`mod.rs`, `audit.rs`, `loadout.rs`, `party.rs`, `options.rs`, `tools.rs`, `bot_panel.rs`, `maid.rs`, `packets.rs`)
+* `data/` — Embedded curated AQW knowledge JSON (`classes.json`, `enhancements.json`, `shops.json`, `milestones.json`, `secrets.json`, `ioda-picks.json`, `missions/*.json`).
+* `app/src/gui.rs` & `egui_ui/src/lib.rs` — Seam integrasi tipis ke desktop client.
+* `docs/grimforge/V07_BLUEPRINT.md` — Blueprint fitur v0.7 dan checklist progres (SSOT roadmap).
+* `docs/grimforge/DESIGN_SYSTEM.md` — Token warna AQW, layout Left Rail, tipografi, dan aturan bahasa/copy.
+* `docs/grimforge/research/aqw-mechanics.md` — Referensi mekanisme AQW, paket `%xt%`, dan aturan boost/enhancement.
+* `docs/grimforge/research/grimlite-ri-api.md` — Referensi API internal `grimlite_bot` & jembatan Flash Ruffle.
+
+**Aturan Hemat Token:** Selalu gunakan `rg` untuk mencari simbol/struct/fungsi secara spesifik. Jangan membaca seluruh direktori atau file yang tidak relevan dengan task aktif.
+
+---
+
+## 4. Standar Build & Test Rust (Hemat Cache Cargo)
+
+Agar incremental compilation tidak rusak dan build tetap cepat:
+1. **Iterasi cepat:** Gunakan `cargo check -p grimforge_core -p grimforge_ui` saat mengedit.
+2. **Test terarah:** Jalankan `cargo test -p grimforge_core` atau `cargo test -p grimforge_ui` (bisa tambah filter nama test) selama pengerjaan.
+3. **Validasi akhir Phase:**
+   ```bash
+   cargo fmt --check -p grimforge_core -p grimforge_ui
+   cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings
+   cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot -p grimlite_egui
+   ```
+4. **Jangan rusak cache Cargo:** Hindari `cargo clean` dan jangan gonta-ganti kombinasi `--features` di luar kebutuhan build rilis Windows (`--no-default-features --features software_video,external_video,lzma,jpegxr`).
+
+---
+
+## 5. Self-Review & Auto-Advance Protocol
+
+Setiap menyelesaikan satu Phase atau sub-fitur di `docs/grimforge/V07_BLUEPRINT.md`:
+1. Jalankan seluruh perintah **Validasi akhir Phase** di atas.
+2. Cek `git diff --stat` untuk memastikan `ruffle/`, `host/`, `bot/`, dan `frontend/` memiliki **0 perubahan**.
+3. Jika semua hijau:
+   * Centang item yang selesai di `docs/grimforge/V07_BLUEPRINT.md`.
+   * Laporkan hasil ringkas ke user (apa yang berubah, cara coba langsung di `GrimForge.exe`), lalu tawarkan untuk masuk ke Phase berikutnya dengan `grill-me`.

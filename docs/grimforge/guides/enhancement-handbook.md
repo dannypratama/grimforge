@@ -17,7 +17,7 @@ Out of your 6 main gear slots, **only 4 take enhancements**:
 | **Armor** | `co` | **No** | Purely cosmetic + boost tags (`sMeta`); swaps freely! |
 | **Pet** | `pe` | **No** | Purely cosmetic + quests + boost tags; swaps freely! |
 
-> **Why `EnhLvl` matters:** Keeping a Class or Weapon at Level 65 when you are Level 92–100 cuts your HP, Attack Power, and Crit Damage massively. GrimForge automatically blocks `Weapon`/`Helm`/`Cape` boost gear that is more than 5 levels behind your character level and flags it under **"Needs Enhancement First"** in `audit.md`.
+> **Why `EnhLvl` matters:** Keeping a Class or Weapon at Level 65 when you are Level 92–100 cuts your HP, Attack Power, and Crit Damage massively. GrimForge flags outdated `Weapon`/`Helm`/`Cape` boost gear in the **Audit** and **Loadout** panels so you can enhance it before fighting.
 
 ---
 
@@ -57,13 +57,6 @@ Requires **Blacksmithing Rep** (Rank 4 for early quests, Rank 10 for endgame wea
 
 ## 3. Telling GrimForge About Your Unlocks
 
-As you unlock Forge enhancements, add them to your local `accounts/<username>/config.json`:
-```json
-{
-  "unlockedForge": ["Vim", "Pneuma", "Vainglory", "Valiance"],
-  "enhancementOverrides": {
-    "Blinding Light of Destiny": { "special": "Health Vamp" }
-  }
-}
-```
-Re-run `grimforge sync` and both your Audit Report and Smart Loadout Manifest automatically upgrade to your newly unlocked Forge tier.
+As you unlock Forge enhancements, toggle them in **Options → Account Settings** (saved automatically to your local `preferences.json` under `accounts/`). You can also record manual special-enhancement overrides there if needed.
+
+Changes apply immediately on the next **Sync**—upgrading both your **Audit** report and **Loadout** enhancement plan to your newly unlocked Forge tier.

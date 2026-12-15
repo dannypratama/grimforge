@@ -1,6 +1,8 @@
 ---
-status: accepted
+status: superseded
 ---
+
+> **Superseded:** The pure TypeScript core was ported 1:1 into native Rust (`grimforge_core` + `grimforge_ui`) inside `dannypratama/grimforge-client` with upstream directories isolated for clean merges.
 
 # Two-Repo Strategy and Port-Ready Core for Phase 4 Branded Client
 

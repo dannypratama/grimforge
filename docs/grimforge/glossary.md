@@ -7,7 +7,7 @@ Multi-account AdventureQuest Worlds progression intelligence, enhancement planni
 ### Telemetry & Account State
 
 **Account Workspace**:
-A player-specific local workspace containing one character's telemetry, preferences, audit report, progression roadmap, loadout manifest, and adapted bots.
+A player-specific local directory under `accounts/` storing one character's preferences (`preferences.json`), gzipped last snapshot (`last_snapshot.json.gz`), CharPage cache, and exported reports or bots.
 _Avoid_: Profile folder, account repo, user directory
 
 **Telemetry Dump**:
@@ -58,8 +58,8 @@ _Avoid_: Safe list, bank filter, exclusion list
 
 ### Loadouts, Auditing & Knowledge
 
-**Loadout Manifest**:
-A precomputed, account-specific table of optimal Boost Stacks, Role Presets, Protection Policy exclusions, and Enhancement Plans produced offline for thin in-game execution.
+**Loadout Bundle**:
+A precomputed, account-specific collection of optimal Boost Stacks, Role Presets, Protection Policy exclusions, and Enhancement Plans produced by `grimforge_core` for direct execution by `FlashBridge` inside `GrimForge.exe`.
 _Avoid_: Gear config, preset dump, loadout cache
 
 **Role Preset**:
@@ -67,7 +67,7 @@ An optional combat loadout combining a target Class with its optimal Boost Stack
 _Avoid_: Class build, combat profile
 
 **Audit Report**:
-A fully generated progression report for an Account Workspace covering unclaimed Book of Lore milestones, enhancement level gaps, boost gear needing enhancement, Forge and reputation gaps, progression diffs, and Account-Aware Secrets.
+A deterministic progression analysis rendered in the native `Audit` panel (and optionally exported to Markdown) covering unclaimed Book of Lore milestones, enhancement level gaps, boost gear needing enhancement, Forge and reputation gaps, progression diffs, and Account-Aware Secrets.
 _Avoid_: Account summary, status doc
 
 **Account-Aware Secret**:

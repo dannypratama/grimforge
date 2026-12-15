@@ -1,14 +1,14 @@
 # GrimForge Architecture Blueprint
 
-This document defines GrimForge's **modules**, **interfaces**, **seams**, **adapters**, and **data contracts** using deep-module principles: large domain behavior behind small, pure interfaces where the interface is the test surface.
+This document defines GrimForge's **modules**, **interfaces**, **seams**, **adapters**, and **data contracts** using deep-module principles: rich AQW progression intelligence behind small, pure Rust interfaces where the public API is the test surface.
 
-See [glossary.md](./glossary.md) for canonical domain vocabulary and [adr/](./adr/) for locked architectural trade-offs.
+See [glossary.md](./glossary.md) for canonical domain vocabulary, [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) for UI/branding rules, and [adr/](./adr/) for architectural decision history.
 
 ---
 
-## 1. Native Rust Desktop Architecture (`grimforge-client`, Implemented)
+## 1. Native Rust Desktop Architecture (`grimforge-client`)
 
-GrimForge runs natively inside the Rust/Ruffle/`egui` desktop client (`dannypratama/grimforge-client`, GPL-3.0-or-later) while keeping upstream directories (`ruffle/`, `host/`, `bot/`, `frontend/`) completely untouched:
+GrimForge runs natively inside the Rust / Ruffle (`ruffle-aqw`) / `egui` desktop client (`dannypratama/grimforge-client`, `GPL-3.0-or-later`, Windows x64 Tier-1) while keeping upstream directories (`ruffle/`, `host/`, `bot/`, `frontend/`, `android/`, `headless/`) untouched:
 
 ```mermaid
 flowchart LR
@@ -43,146 +43,112 @@ flowchart LR
     SHELL -. GbotDialogRequest .-> DLG -. GbotDialogEvent .-> SHELL
 ```
 
-### Historical Stage 1 Reference (`dannypratama/grimforge`)
-Sections below also preserve the original Stage 1 TypeScript/Lua design contracts that guided the 1:1 port into `grimforge_core/` and `grimforge_ui/`.
-
 ---
 
-## 2. Deep Core Modules (`src/core/`)
+## 2. Pure Domain Core (`grimforge_core/src/`)
 
-Each module owns one cohesive slice of domain complexity behind a minimal interface.
+`grimforge_core` is 100% pure Rust (zero UI, zero Ruffle, zero filesystem or network I/O). Each module owns one cohesive slice of AQW domain complexity behind a minimal interface.
 
-### 2.1 `src/core/telemetry/` — Telemetry Normalizer & Snapshot Differ *(Slice 1)*
-- **Dependency Category:** In-process (pure).
-- **Interface:**
-  - `normalizeTelemetry(raw: RawTelemetryBundle, options: { capturedAt: string; charPageBadges?: string[] }): NormalizedSnapshot`
-  - `diffSnapshots(previous: NormalizedSnapshot, current: NormalizedSnapshot): SnapshotDiff`
-- **Implementation Depth Hidden Behind the Interface:**
-  - Coerces AQW Flash mixed boolean/numeric fields (`true | 1 | "1"`).
+### 2.1 `catalog.rs` — Embedded Validated Knowledge Catalog
+- **Interface:** `embedded_catalog() -> &'static GameCatalog`, `parse_game_catalog(...) -> Result<GameCatalog, CatalogError>`
+- **Depth:** Embeds all curated `data/*.json` catalogs via `OnceLock`, validates schema & referential integrity (class recipe references, enhancement shop IDs, mission targets), and enforces `verified: bool` provenance metadata.
+
+### 2.2 `telemetry.rs` — Telemetry Normalizer & Snapshot Differ
+- **Interface:** `normalize_telemetry(raw: &RawTelemetryBundle, options: &NormalizeOptions) -> NormalizedSnapshot`, `diff_snapshots(previous: &NormalizedSnapshot, current: &NormalizedSnapshot) -> SnapshotDiff`
+- **Depth:**
+  - Coerces AQW Flash mixed boolean/numeric fields (`true | 1 | "1"`), `bCoins`, `bUpg` (`is_member_only`), and `ProcID`.
   - Maps `sES` slot codes (`Weapon`, `ar`, `he`, `ba`, `co`, `pe`, `am`, `mi`, `None`), marks the 4 Enhanceable Slots (`ar`, `Weapon`, `he`, `ba`), and interprets `iQty` on Classes as Class Points (`302500` = Rank 10).
   - Parses `sMeta` into typed `BoostMap` (`dmgAll`, `Undead`, `Dragonkin`, `Chaos`, `Elemental`, `Human`, `exp`, `cp`, `rep`, `gold`), filtering traps (`chance`, `anim`, bare numeric refs, `NoSell`, `Bank`).
-  - Tolerates partial telemetry (`missingSources: TelemetrySource[]`) when `objdata.json`, `factions.json`, or `house_dump.json` has not been captured yet.
-  - Computes deterministic diffs between two `NormalizedSnapshot` records (level gain, new/ranked-up classes, new boost items, rep rank-ups, enhancement upgrades).
+  - Tolerates partial telemetry (`missing_sources`) and computes deterministic diffs between snapshots (level gain, new/ranked-up classes, new boost items, rep rank-ups, enhancement upgrades).
 
-### 2.2 `src/core/enhancements/` — Enhancement Advisor *(Slice 1)*
-- **Dependency Category:** In-process (pure).
-- **Interface:**
-  - `planEnhancements(input: { snapshot: NormalizedSnapshot; preferences: AccountPreferences; catalog: GameCatalog; targetItemNames?: string[] }): EnhancementPlan`
-- **Implementation Depth Hidden Behind the Interface:**
+### 2.3 `enhancements.rs` — Enhancement Advisor
+- **Interface:** `plan_enhancements(input: &EnhancementPlanInput) -> EnhancementPlan`
+- **Depth:**
   - Evaluates all 4 Enhanceable Slots (`ar`, `Weapon`, `he`, `ba`); skips non-enhanceable `co` and `pe`.
-  - Resolves current `EnhPatternID` (`1..9`), `EnhLvl`, and player-declared `preferences.enhancementOverrides` (e.g., Awe/Forge overrides when Flash `EnhID` mapping is incomplete).
-  - Detects unlocked enhancement tiers on the account (Standard always unlocked; Awe if `Blade of Awe` badge/unlock present; Forge entries gated by Blacksmithing Rep + Forge unlock status).
-  - Selects the strongest unlocked **Enhancement Recipe** per active/favorite class and produces prioritized `EnhancementStep[]` (`itemName`, `slot`, `currentPattern`, `currentLevel`, `targetEnhancement`, `shopId`, `verified`, `reason`) plus `lockedUpgrades` pointing toward Forge unlocks.
+  - Resolves current `EnhPatternID` (`1..9`), `EnhLvl`, `ProcID`, and player-declared `AccountPreferences::enhancement_overrides`.
+  - Detects unlocked tiers (Standard always unlocked; Awe via `Blade of Awe` badge/unlock; Forge via Blacksmithing Rep + player unlock flags).
+  - Selects the strongest unlocked Enhancement Recipe per class/role and emits prioritized `EnhancementStep` items gated by `verified: true` for safe Auto-Enhance, plus `locked_upgrades` pointing toward Forge unlocks.
 
-### 2.3 `src/core/loadout/` — Smart Loadout Solver & Manifest Compiler *(Slice 1)*
-- **Dependency Category:** In-process (pure).
-- **Interface:**
-  - `solveLoadouts(input: { snapshot: NormalizedSnapshot; preferences: AccountPreferences; catalog: GameCatalog; enhancementPlan: EnhancementPlan }): LoadoutBundle`
-  - `renderLuaManifest(bundle: LoadoutBundle): string`
-- **Implementation Depth Hidden Behind the Interface:**
-  - Optimizes **Boost Stacks** across Inventory + Bank under AQW's exact stacking math: highest single item per Boost Category, multiplicative `max(dmgAll) × max(racial)` for damage targets, and slot-economy packing so resource boosts (`exp`/`cp`/`rep`/`gold`) prefer non-enhanceable slots (`co`, `pe`) when available.
-  - Enforces **Strict Enhancement Safety**: `Weapon`, `he`, and `ba` are eligible for auto-equip only when `playerLevel - EnhLvl <= maxEnhLevelDelta` (default `5`) and no protected Forge/Awe override is broken. Higher-boost low-`EnhLvl` gear is emitted into `needsEnhancementFirst[]` rather than blindly equipped.
-  - Produces Boost-Gear-only presets (`all`, `undead`, `dragonkin`, `chaos`, `elemental`, `human`, `exp_cp`, `rep`, `gold`) leaving active Class untouched, plus optional **Role Presets** (`farm`, `solo`, `support`) pairing Class + Boost Stack.
-  - Compiles the concrete **Protection Policy** (protecting favorite classes, utility pets, `ServerUse` boosts, quest/reagent items, and `preferences.pinnedItems`) so Lua only auto-banks unprotected non-equipped AC (`bCoins == true`) gear.
-  - Serializes deterministic Lua 5.4 syntax (`accounts/<user>/loadouts.lua`), gating `autoEnhanceSteps` on `verified === true`.
+### 2.4 `loadout.rs` — Smart Loadout Solver
+- **Interface:** `solve_loadouts(input: &LoadoutSolverInput) -> LoadoutBundle`
+- **Depth:**
+  - Optimizes Boost Stacks across Inventory + Bank under AQW's stacking math: highest single item per Boost Category, multiplicative `max(dmgAll) × max(racial)` for damage targets, Pareto pruning, member-only filtering (`is_member`), and slot-economy packing so resource boosts prefer non-enhanceable slots (`co`, `pe`).
+  - Enforces enhancement-level safety guards and protects active Forge/Awe procs.
+  - Produces 9 Boost-Gear presets (`all`, `undead`, `dragonkin`, `chaos`, `elemental`, `human`, `exp_cp`, `rep`, `gold`) leaving active Class untouched, plus optional Role Presets (`farm`, `solo`, `support`) pairing Class + Boost Stack.
+  - Compiles the Protection Policy (protecting favorite classes, utility pets, `ServerUse` boosts, quest/reagent items, and `pinned_items`) so Auto-Bank only moves unprotected unequipped AC (`bCoins == true`) gear.
 
-### 2.4 `src/core/auditor/` — Account Auditor & Account-Aware Secrets *(Slice 1)*
-- **Dependency Category:** In-process (pure).
-- **Interface:**
-  - `auditAccount(input: { snapshot: NormalizedSnapshot; previousSnapshot?: NormalizedSnapshot; preferences: AccountPreferences; catalog: GameCatalog; loadouts: LoadoutBundle; enhancements: EnhancementPlan }): AuditReport`
-  - `renderAuditMarkdown(report: AuditReport): string`
-- **Implementation Depth Hidden Behind the Interface:**
+### 2.5 `auditor.rs` — Account Auditor & Account-Aware Secrets
+- **Interface:** `audit_account(input: &AuditInput) -> AuditReport`, `render_audit_markdown(report: &AuditReport) -> String`
+- **Depth:**
   - Estimates account age from `objData.dCreated` or veteran badges (e.g., Upholder year) and flags unclaimed Book of Lore Years Played milestones (6–15 years).
-  - Summarizes owned meta classes, utility pets, crafting resources, enhancement level gaps across all 4 Enhanceable Slots, boost gear flagged `needsEnhancementFirst`, and Forge/Reputation gaps.
-  - Evaluates declarative **Account-Aware Secret** & **IoDA** predicates from `data/secrets.json` and `data/ioda-picks.json` against actual ownership (suppressing tips for items already owned and warning against `(IoDA)` unlock traps).
-  - Renders 100% auto-generated `accounts/<user>/audit.md` including snapshot progress diffs when a previous snapshot exists.
+  - Summarizes owned meta classes, utility pets, crafting resources, enhancement level gaps across all 4 Enhanceable Slots, boost gear needing enhancement, and Forge/Reputation gaps.
+  - Evaluates declarative Account-Aware Secrets & IoDA rules from `data/secrets.json` and `data/ioda-picks.json` against real ownership, suppressing owned items and warning against `(IoDA)` unlock traps.
 
-### 2.5 `src/core/gbot/` — Dual-Mode `.gbot` Compiler, Patcher & Validator *(Slice 2)*
-- **Dependency Category:** In-process (pure).
-- **Interface:**
-  - `patchGbot(rawGbot: unknown, context: BotCompileContext): CompiledBotResult`
-  - `compileMissionSpec(spec: MissionSpec, context: BotCompileContext): CompiledBotResult`
-  - `validateGbot(rawGbot: unknown): ValidationResult`
-- **Implementation Depth Hidden Behind the Interface:**
-  - Accepts any upstream (`runtime/grimlite-ri/bots/`) or external community `.gbot` file, preserving Grimlite Ri C# `$type` serialization.
-  - Injects a **Pre-Flight Block** (`CmdBankTransfer`, `CmdEquip`, `Boosts`) from `LoadoutBundle`, swaps `Skills` to the account's best owned class rotation from `data/classes.json`, and sets `Server` from `preferences.preferredServer`.
-  - Compiles declarative `MissionSpec` files (`data/missions/*.json`) into full validated `.gbot` payloads.
+### 2.6 `gbot.rs` — Dual-Mode `.gbot` Compiler, Patcher & Validator
+- **Interface:** `patch_gbot(raw: &Value, ctx: &BotCompileContext) -> Result<CompiledBotResult, GbotError>`, `compile_mission_spec(spec: &MissionSpec, ctx: &BotCompileContext) -> Result<CompiledBotResult, GbotError>`, `validate_gbot(raw: &Value) -> ValidationResult`
+- **Depth:**
+  - Accepts any upstream (`bots/`) or community `.gbot` file while preserving Grimlite Ri C# `$type` serialization and upstream `sName`-only `Server` contracts.
+  - Injects an idempotent `GRIMFORGE_PREFLIGHT` block (`CmdBankTransfer`, `CmdEquip`, `Boosts`), handles banked-class preflight, swaps `Skills` to the account's best owned class rotation from `data/classes.json`, and sets `Server` from `AccountPreferences::preferred_server`.
+  - Compiles declarative `MissionSpec` JSON files (`data/missions/*.json`) into validated `.gbot` payloads ready for 1-click **Load into Bot** or disk save.
 
-### 2.6 `src/core/synergy/` — Multi-Account Synergy Planner *(Slice 3)*
-- **Dependency Category:** In-process (pure).
-- **Interface:**
-  - `planSynergy(accounts: NormalizedSnapshot[], catalog: GameCatalog): SynergyPlan`
-- **Implementation Depth Hidden Behind the Interface:**
-  - Compares `N >= 2` accounts across support/DPS roles (`AP`, `LOO`, `SC`, `LR`, `VHL`, etc.), Forge readiness, and Ultra insignias, producing complementary progression priorities and Maid Remake role configs.
+### 2.7 `synergy.rs` — Multi-Account Synergy Planner
+- **Interface:** `plan_synergy(accounts: &[NormalizedSnapshot], catalog: &GameCatalog) -> SynergyPlan`, `render_synergy_markdown(plan: &SynergyPlan) -> String`
+- **Depth:**
+  - Compares `N >= 2` open account tabs across support/DPS roles (`AP`, `LOO`, `SC`, `LR`, `VHL`, etc.), Forge readiness, and Ultra roles, producing complementary progression priorities and ready-to-push `MaidRemakeConfig` assignments.
 
 ---
 
-## 3. Seams & Adapters (Only Where Two Adapters Exist)
+## 3. Native UI Shell & Async Bridge (`grimforge_ui/src/`)
 
-Per seam discipline, ports exist strictly where production and test adapters genuinely diverge:
+- **`lib.rs` (`GrimForgeShell`) & `rail.rs`:** 64px Left Rail + collapsible slide-over dock hosting 8 panels (`Audit`, `Loadout`, `Party`, `Bot`, `Packets`, `Tools`, `Maid`, `Options`), using `Arc<AccountAnalysis>` / `Arc<NormalizedSnapshot>` and cached render structures for zero-clone 60 FPS redraws.
+- **`bridge.rs` (`FlashBridge`):**
+  - One dedicated `grimforge-worker` thread per account tab with `generation` cancellation, RAII `BusyGuard` / `WorkerSlotGuard`, non-blocking `Drop`, and `wait_until` polling.
+  - Executes live telemetry capture (`getGameObject` + bank loading), AC-only safe Auto-Bank + `transferToInv` + `equipItem`, `world.monsters` dominant race matching, and verified `%xt%zm%enhanceItemShop%...%` Auto-Enhance gated by fail-closed `live_room_id`, live Gold check, and non-combat (`intState != 2`) safety guards.
+- **`storage.rs` (`StorageRoot`):**
+  - Per-account isolation under `accounts/<sanitized>_<8hex>/` (gitignored).
+  - Atomic writes via `tempfile` for `preferences.json`, gzipped `last_snapshot.json.gz`, 12-hour TTL CharPage badge cache, and Markdown report exports under `<StorageRoot>/reports/`.
+- **`theme.rs`, `brand.rs`, `i18n.rs`:** Authentic AQW obsidian/gold/crimson theme, `OnceLock` `BlackChancery` display font loader, embedded brand artwork, and live `en-US` / `id-ID` localization.
+
+---
+
+## 4. Seams & Adapters (Only Where Two Adapters Exist)
 
 | Seam | Dependency Category | Production Adapter | Test Adapter |
 | :--- | :--- | :--- | :--- |
-| **`WorkspaceStore`** (`src/adapters/workspace-store.ts`) | Local-substitutable | Node `fs/promises` reading `data/` & `accounts/<user>/` (auto-scaffolds `config.json`, never overwrites `roadmap.md`) | In-memory or temp-dir fixture store |
-| **`CharPageFetcher`** (`src/adapters/charpage-fetcher.ts`) | True external (HTTP) | `fetch()` against `account.aq.com/CharPage` with local cache & graceful `--offline` skip | Deterministic fake returning fixture badges |
+| **`FlashTransport`** (`grimforge_ui/src/bridge.rs`) | Live Flash / Ruffle bridge | `BotTransport` wrapping `Arc<grimlite_bot::Bot>` | `MockTransport` for deterministic worker/guard tests |
+| **`StorageRoot`** (`grimforge_ui/src/storage.rs`) | Local filesystem persistence | Real workspace `accounts/` directory | Isolated `tempfile::TempDir` per test |
+| **CharPage Fetcher** (`grimforge_ui/src/bridge.rs`) | External HTTP (`account.aq.com/CharPage`) | Cached HTTPS fetch (12h TTL, graceful offline fallback) | Cached/fixture badge injection |
 
 ---
 
-## 4. Application Orchestrator & CLI (`src/app/` & `src/cli/`)
+## 5. Thin Desktop Integration Seam (`app/` & `egui_ui/`)
 
-- **`src/app/sync-account.ts`:** `syncAccount(username, options, deps)` coordinates `WorkspaceStore` + optional `CharPageFetcher` + pure core pipeline (`normalizeTelemetry` → `planEnhancements` → `solveLoadouts` → `auditAccount`), archives `snapshots/YYYY-MM-DD.json`, writes `audit.md` and `loadouts.lua`, and returns a compact status object.
-- **CLI Entry Point (`npm run grimforge -- <command>`):**
-  - `grimforge sync <user> [--offline]` — All-in-one daily sync (also invoked automatically by `plugins/grimforge.lua`).
-  - `grimforge sync-all [--offline]` — Syncs all local workspaces under `accounts/` (excluding `_example`).
-  - `grimforge audit <user> [--offline]` — Runs audit & prints concise gap summary.
-  - `grimforge loadout <user>` — Recompiles `accounts/<user>/loadouts.lua`.
-  - `grimforge bot patch <user> <gbotPath> [--role farm|solo|support] [--race ...]` *(Slice 2)*
-  - `grimforge bot compile <user> <missionId>` *(Slice 2)*
-  - `grimforge synergy <user1> <user2> [...userN]` *(Slice 3)*
-
----
-
-## 5. Thin In-Game Executor (`plugins/grimforge.lua`)
-
-Replaces separate prototype plugins with a single all-in-one Grimlite Ri Lua 5.4 plugin:
-
-1. **Sync Account (1-Click):** Auto-loads Bank if empty → writes `raw/*.json` → invokes `grimforge sync <user>` via background shell command (graceful notice if Node/CLI unavailable) → hot-reloads `accounts/<user>/loadouts.lua`.
-2. **Smart Loadout Panel:**
-   - Preset buttons (`All`, `Undead`, `Dragonkin`, `Chaos`, `Elemental`, `Human`, `XP/CP`, `Rep`, `Gold`) — Boost Gear only, preserving active Class.
-   - Optional Role Preset buttons (`Farm`, `Solo`, `Support`) — switches Class + Boost Stack together.
-   - Optional toggle **Auto-Match Map Race** — detects active monster `sRace` from `world.monsters` on map change.
-   - Safe inventory management: moves ONLY unprotected, unequipped AC (`bCoins == 1`) items to Bank when bag slots are needed before `transferToInv` + `equipItem`.
-3. **Auto-Enhance Active Set (Explicit 1-Click):**
-   - Executes only steps present in `loadouts.lua` where `verified == true`.
-   - Loads target enhancement shop (`loadShop` → `isShopLoaded`), logs every action, supports a dry-run preview mode, and never overwrites Forge/Awe tags silently.
+- `app/src/gui.rs` mounts `GrimForgeShell`, handles native Tokio `AsyncFileDialog` requests for `.gbot` open/save via `mpsc`, collects multi-tab snapshots for the `Party` panel, and applies follower `MaidRemakeConfig` updates across tabs.
+- `egui_ui/src/lib.rs` exposes thin inline hosting hooks (`show_nav_bar`, `show_tool_windows`, `ExternalBrand`) so upstream Bot, Packets, Tools, Maid, and Options panels render inside the GrimForge slide-over dock with 0-frame lag.
 
 ---
 
 ## 6. Knowledge Catalog Schemas (`data/`)
 
-All catalog files share a common provenance contract:
-```json
-{
-  "verified": true,
-  "source": "live-dump | wiki | upstream-gbot",
-  "verifiedAt": "2026-12-15"
-}
-```
+All catalog files carry explicit provenance metadata (`source`, `verified`, `verifiedAt`, `notes`):
 
-| File | Contents | Slice |
-| :--- | :--- | :---: |
-| `data/milestones.json` | Book of Lore Years Played (6–15 years), badges, free ACs, boost rewards | Slice 1 |
-| `data/enhancements.json` | `EnhPatternID` map (`1..9`), Standard/Awe/Forge tiers, unlock prereqs, shop IDs (`verified` gated), and Class/Role Enhancement Recipes | Slice 1 |
-| `data/classes.json` | Core Early/Mid/Endgame classes, roles, prerequisites, default Enhancement Recipe refs, and verified skill rotations | Slice 1 |
-| `data/shops.json` | Verified Enhancement, Forge, Rep, and Merge Shop IDs | Slice 1 |
-| `data/secrets.json` | Account-Aware Secrets & high-ROI shortcuts with declarative ownership predicates | Slice 1 |
-| `data/ioda-picks.json` | IoDA anti-regret rules & curated high-ROI picks filtered against owned items | Slice 1 |
-| `data/missions/*.json` | Declarative verified Mission Specs compiled into `.gbot` scripts | Slice 2 |
+| File | Contents |
+| :--- | :--- |
+| `data/milestones.json` | Book of Lore Years Played (6–15 years), badges, free ACs, boost rewards |
+| `data/enhancements.json` | `EnhPatternID` map (`1..9`), Standard/Awe/Forge tiers, unlock prereqs, shop IDs (`verified` gated), and Class/Role Enhancement Recipes |
+| `data/classes.json` | Curated Early/Mid/Endgame classes, roles, prerequisites, default Enhancement Recipe refs, and verified skill rotations |
+| `data/shops.json` | Enhancement, Forge, Rep, and Merge Shop IDs (`verified: true` only when proven by live dump/fixture) |
+| `data/secrets.json` | Account-Aware Secrets & high-ROI shortcuts with declarative ownership predicates |
+| `data/ioda-picks.json` | IoDA anti-regret rules & curated high-ROI picks filtered against owned items |
+| `data/missions/*.json` | Declarative verified Mission Specs compiled into runnable `.gbot` scripts |
 
 ---
 
-## 7. Verification Strategy (TDD)
+## 7. Verification Strategy
 
-- **Test Surface = Module Interface:** Tests target `normalizeTelemetry`, `planEnhancements`, `solveLoadouts`, `renderLuaManifest`, `auditAccount`, and `syncAccount`—never internal private helpers.
-- **Synthetic Fixtures (`tests/fixtures/`):** Anonymized fixtures modeled on real AQW Flash JSON quirks (mixed `bCoins`/`bEquip`, `sMeta` traps like `chance:.3`, low-`EnhLvl` boost items in Bank, partial telemetry dumps, veteran badges, 50+ AC classes in inventory).
-- **Golden Tests:** Snapshot/golden expectations for `LoadoutBundle`, `EnhancementPlan`, `AuditReport`, and compiled `loadouts.lua` output so Phase 4 Rust porting can reuse the exact same verification suite.
+- **Test Surface = Module Interface:** Unit and integration tests target `grimforge_core` public entry points (`normalize_telemetry`, `plan_enhancements`, `solve_loadouts`, `audit_account`, `patch_gbot`, `compile_mission_spec`, `plan_synergy`) plus `grimforge_ui` `MockTransport` worker, safety guard, and `StorageRoot` persistence tests.
+- **Synthetic Fixtures (`tests/fixtures/`):** Anonymized fixtures modeled on real AQW Flash JSON quirks (`veteran-mid.raw.json`, `partial-telemetry.raw.json`). Never commit real user dumps or credentials.
+- **Phase Verification Gate:**
+  - `cargo fmt --check -p grimforge_core -p grimforge_ui`
+  - `cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings`
+  - `cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot -p grimlite_egui`

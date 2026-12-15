@@ -1,184 +1,118 @@
-# Grimlite Ri
+# GrimForge
 
-**Grimlite Ri** is a full **Rust** and **Ruffle (`ruffle-aqw`)** revamp of **Grimlite-Li** with **egui**, rebuilt from the ground up for cross-platform support — no Adobe Flash Player required.
+**GrimForge** (`github.com/dannypratama/grimforge-client`) is a native **Rust**, **Ruffle (`ruffle-aqw`)**, and **`egui`** *AdventureQuest Worlds* (AQW) desktop client and deterministic progression companion built as a downstream fork of [**Grimlite Ri**](https://github.com/Froztt13/Grimlite-Ri).
 
-It brings your existing **`.gbot` scripts** and Grimlite-Li bot features to **Windows**, **macOS**, **Linux**, and **Android**, plus an ultra-lightweight **Headless** mode for multi-account AFK farming.
-
-> [!NOTE]
-> **Beta Status**: Grimlite Ri is currently in **beta** and under active development. Expect frequent development updates, feature additions, and bug fixes—check **Releases** or use the built-in **Software Updater** in **About** to stay up to date.
-
----
-
-## Screenshots
-
-| Main Window & Resource Monitor | Bot Manager (`.gbot` Scripts & Options) |
-|---|---|
-| ![Grimlite Ri Overview & About](docs/screenshots/overview-about.jpg) | ![Grimlite Ri Bot Manager](docs/screenshots/bot-manager.jpg) |
-
----
-
-## Quick Start (For AQW Players)
-
-1. **Download**: Grab the latest build for your device from **Releases** (or run the [GitHub Actions build workflow](.github/workflows/build.yml)):
-   - **Windows (x64)**: `grimlite-ri-*-windows-x64.zip` (or `grimlite-headless-*-windows-x64.zip` for low-CPU farming)
-   - **macOS (Apple Silicon)**: `grimlite-ri-*-macos-arm64.zip` (or `grimlite-headless-*-macos-arm64.zip` for headless farming)
-   - **Linux (x64)**: `grimlite-ri-*-linux-x64.tar.gz` (or `grimlite-headless-*-linux-x64.tar.gz` for headless farming — extract and optionally run `./install-desktop.sh` to add to your app menu)
-   - **Android (`arm64-v8a`)**: `grimlite-ri-*-android-arm64-v8a.apk`
-2. **Log In**: Launch Grimlite Ri and log in to your AQW account.
-   - Use the **Accounts** menu to save accounts for one-click login, or click **`+`** in the top tab bar to run multiple accounts at once.
-3. **Run a Bot**:
-   - Open **Bot → Bots** to load any existing Grimoire / Grimlite-Li `.gbot` file, then click **Start Bot**.
-   - Want quick combat without a script? Click **Auto Attack** in the top bar (or in **Quick Controls** on Android).
-   - Playing in a support/party comp? Check **Maid** to configure **Maid Remake** (auto-follow, heals/buffs, and ultra boss mechanics).
-
-### What Each Menu Does
-
-| Menu | What It's For |
-|---|---|
-| **Accounts** | Save AQW login profiles and manage account tabs. |
-| **Bot** | Load, edit, and run `.gbot` scripts (`Combat`, `Skills`, `Map`, `Item`, `Quest`, `Misc`, `Options`, `Bots`, `Info`). |
-| **Tools** | **Fast Travel**, **Loader / Grabber** (load shops/quests/SWFs or grab IDs), **Smart Combat**, **Hotkeys**, **Cosmetics**, **Logs**, **Floating Keys** *(Android)*, and **Packets** (Logger, Spammer, Tamperer). |
-| **Packets** *(Desktop)* | Quick access to Packet Logger, Spammer & Sender, and Tamperer / Interceptor (also inside **Tools** on Android). |
-| **Plugins** | Load cross-platform `.lua` addons via **Plugin Manager** without restarting (see [docs/PLUGINS.md](docs/PLUGINS.md)). |
-| **Options** | Toggle game helpers (Infinite Attack Range, Enemy Magnet, Lag Killer, Hide Players, Disable FX, Skip Cutscenes, Walk Speed, Anti-Counter Attack), **Low Resource Mode**, and **Android Graphics & Memory** controls (**Graphics API**, **Render Scale**, **Frame Interpolation**, FPS overlay, memory trimming). |
-| **Maid** | Party/follower automation (Maid Remake) with presets and ultra boss support. |
+It runs **offline and deterministically** (zero AI API keys, zero Node.js, zero manual Lua plugin setup), combining Grimlite Ri's full `.gbot` / Maid Remake / Packet / Plugin runtime with an integrated AQW-styled **Left Rail** companion for account auditing, boost-stack solving, enhancement planning, and account-adapted `.gbot` generation.
 
 ---
 
 ## Highlights
 
-- **Grimlite-Li & `.gbot` Compatibility**: Supports `$type` + `$values` `.gbot` files and command execution (`Combat`, `SkillSet` + Safe Skill, `Map`, `Item` including `UnBankItems` / `BankingItems`, `Quest` with accept-first Auto Quest coordination, `Misc`, `Misc 2` including nested `LoadBot` / `Return` call stacks, `Boosts` auto-activation, conditional statements, `Beep` sound alerts, Anti-Counter Attack, Anti-Mod staff alert, Ultra/boss special handlers, and Auto-Relogin).
-- **Smart Combat**: Aura-aware class rotation profiles with custom rule editing and Skill 6 (potion/scroll) support.
-- **No Adobe Flash Required**: Powered by `ruffle-aqw`, with built-in disk SWF caching (`HttpCache`), socket packet capture/injection (`CaptureNavigator`), and multi-tab support.
-- **Maid Remake**: Built-in support/follower engine with party coordination (`.tp`, `.join`, `.acc`, `.turnin`, `.target`), cell jumping, copy-walk, and boss-specific packet handlers.
-- **Cross-Platform Lua 5.4 Plugins**: Single-file `.lua` addons powered by `mlua` with dedicated worker threads, packet hooks, Flash calls, auto-attack API, hot-reload, and declarative `egui` UIs.
-- **Built-In Software Updater**: Checks GitHub Releases once daily (or on demand in **About**), with in-place auto-update on Windows, macOS & Linux and direct browser APK download on Android.
-- **Desktop, Android & Headless**:
-  - **Desktop**: Responsive top navigation bar, detached tool windows, frame interpolation pacing, and **Low Resource Mode** with live player telemetry & active quest progress.
-  - **Android**: Touch-friendly collapsible left icon rail with flyout menus, floating keys, native IME text bar above the soft keyboard, SAF folder/file pickers, threaded rendering + async present, display-synced frame interpolation (`60–120 Hz`), render scale presets (`540p` / `660p` / `Native`), hardware `GpuBlit`, background foreground-service botting with automatic headless transition, and mobile memory management.
-  - **Headless**: Multi-account dashboard using Ruffle `NullRenderer` (0% GPU, 2 FPS in-game) with room number tracking and per-tab inventory search.
+- **Native AQW Companion Shell (`grimforge_ui`):** 64px **Left Rail** + collapsible slide-over dock with 8 one-click panels (`Audit`, `Loadout`, `Party`, `Bot`, `Packets`, `Tools`, `Maid`, `Options`), zero modal clutter, and live `en-US` / `id-ID` switching.
+- **1-Click Account Audit:** Captures live Flash telemetry (`objData`, `factions`, `items`, `bankinfo.items`, `houseitems`) plus cached CharPage badges to audit Book of Lore Years Played milestones, `EnhLvl` gaps, IoDA anti-regret picks, and Account-Aware Secrets.
+- **Smart Loadout Solver & Safe Auto-Bank:** Solves optimal boost stacks across Inventory and Bank under AQW's multiplicative `dmgAll × racial` stacking rules, protects favorite classes/pets/reagents/pinned items when freeing AC bag slots, and supports Auto-Match Map Race.
+- **Enhancement Advisor & Verified Auto-Enhance:** Recommends Standard → Awe → Forge enhancement recipes per class/role and executes verified enhancement shops safely with live Gold and non-combat guards.
+- **Dual-Mode `.gbot` Generator & Patcher:** Compiles declarative built-in missions or patches any upstream/community `.gbot` with your account's owned classes, optimal gear Pre-Flight Block, and preferred server, plus 1-click **Load into Bot**.
+- **Multi-Tab Party Synergy:** Coordinates multiple open account tabs into Ultra Boss comps and pushes **Maid Remake** configs directly to follower tabs.
+- **Full Upstream Grimlite Ri Engine:** Preserves `.gbot` execution, Smart Combat, Maid Remake, Packet Sniffer/Spammer/Tamperer, Lua 5.4 plugins (`docs/PLUGINS.md`), and multi-tab `ruffle-aqw` playback with zero Adobe Flash Player required.
 
 ---
 
-## Workspace Architecture (For Developers)
+## Platform Support Policy (Windows-First)
 
-- `ruffle/` — [`Froztt13/ruffle-aqw`](https://github.com/Froztt13/ruffle-aqw) submodule (fork of [`muktiarafi/ruffle-aqw`](https://github.com/muktiarafi/ruffle-aqw))
-- `host/` — `grimlite_host`: ActionScript 3 host SWF (`grimlite.swf`), based on `grimlite-li-swf` and compiled with Ruffle's `asc.jar`
-- `bot/` — `grimlite_bot`: Core bot engine (`.gbot` runner, Maid Remake, auto-attack, command executors, packet capture/tampering/spamming, boss/Maid handlers, grabber, Lua 5.4 plugin runtime, self-updater, state) with zero Ruffle/UI dependencies
-- `frontend/` — `grimlite_frontend`: Shared Ruffle `Player` ↔ `grimlite_bot` bridge (`RuffleFlashHost`, `GrimliteExternalInterface`, `CaptureNavigator`, `shared_http_cache`, frame interpolation `Pacing`, and `wgpu` helpers)
-- `egui_ui/` — `grimlite_egui`: Shared cross-platform `egui` interface, design system (`theme.rs`), modular Bot Manager (`bot_managers/`), Maid UI, Command Editor, Tools, and mobile left-rail UI (`mobile.rs`)
-- `app/` — `grimlite-ri`: Desktop application (`winit` + `wgpu`) with multi-tab support
-- `headless/` — `grimlite-headless`: Multi-account headless runner using Ruffle `NullRenderer` (0% GPU, 2 FPS in-game)
-- `android/` — `grimlite_android`: Android runtime (`cdylib` via `android-activity` `GameActivity` + `wgpu` + `egui`) packaged with Gradle
+| Platform | Support Tier | Notes |
+| :--- | :---: | :--- |
+| **Windows (x64 Desktop)** | **Tier-1 (Official)** | Primary target and default GitHub Releases artifact (`GrimForge.exe`). |
+| **macOS / Linux (Desktop)** | **Experimental** | Build from source (or opt-in via manual GitHub Actions dispatch). |
+| **Android & Headless** | **Upstream-Only** | Retained unmodified from `Froztt13/Grimlite-Ri` for clean upstream merges; GrimForge UI is not integrated. |
 
-## Build & Run
+---
 
-Requires **Rust (`1.99.1`, via `rust-toolchain.toml`)** and **Java 17+** (for Gradle/Android or if rebuilding `bot/assets/grimlite.swf`).
+## Quick Start (Windows x64)
 
-```bash
-# Clone with the ruffle-aqw submodule
-git clone --recursive https://github.com/Froztt13/Grimlite-Ri.git
-cd Grimlite-Ri
+1. **Download or Build:** Grab `grimforge-*-windows-x64.zip` from **Releases** (or build from source below) and extract it.
+2. **Launch `GrimForge.exe`:** Log in to your AQW account (or save multiple accounts and click **`+`** in the top tab bar for multi-tab play).
+3. **Click `Sync`:** GrimForge reads your character, inventory, bank, and factions into local storage (`accounts/`, gitignored).
+4. **Use the Left Rail:**
+   - **`Audit`** — Review unclaimed Book of Lore rewards, enhancement gaps, IoDA picks, or build & load an account-tailored `.gbot`.
+   - **`Loadout`** — Equip optimal boost stacks (`All`, racial presets, `XP/CP`, `Rep`, `Gold`, or `Farm`/`Solo`/`Support` roles) and run verified Auto-Enhance.
+   - **`Party`** — Patch community `.gbot` scripts for your account or sync Maid Remake across open tabs.
+   - **`Bot` / `Packets` / `Tools` / `Maid` / `Options`** — Full native Grimlite Ri automation suite.
 
-# Optional: rebuild embedded host SWF (bot/assets/grimlite.swf)
-cargo run -p grimlite_host
-```
+See [docs/grimforge/guides/grimlite-quickstart.md](docs/grimforge/guides/grimlite-quickstart.md) for a step-by-step walkthrough.
 
-### macOS (Apple Silicon)
+---
 
-```bash
-# Fast debug .app bundle (build & launch)
-./scripts/build-macos-app.sh --debug --run
+## Build from Source
 
-# Release .app bundle (target/release/bundle/Grimlite Ri.app)
-./scripts/build-macos-app.sh --release
-
-# Headless multi-account `.app` bundle (target/release/bundle/Grimlite Ri Headless.app)
-./scripts/build-macos-headless-app.sh --release
-```
-
-### Android (`arm64-v8a`)
-
-Requires Android SDK/NDK (`ANDROID_HOME` / `ANDROID_NDK_HOME`) and [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk) with target `aarch64-linux-android` installed.
-
-```bash
-# Build native library + debug APK (android/app/build/outputs/apk/debug/app-debug.apk)
-./scripts/build-android-apk.sh --debug
-
-# Build release APK
-./scripts/build-android-apk.sh --release
-
-# Install debug APK onto a connected device/emulator via adb
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-### Linux (x64 / arm64)
-
-Install system development libraries first (Debian/Ubuntu example — see [`.github/linux-dependencies.txt`](.github/linux-dependencies.txt)):
-
-```bash
-sudo apt-get update
-sudo apt-get install -y $(cat .github/linux-dependencies.txt)
-```
-
-Then build and stage (or package `.tar.gz` archives):
-
-```bash
-# Build & stage both desktop and headless release binaries (or add --archive / --run)
-./scripts/build-linux.sh --release --target all
-
-# Build desktop only in debug mode and launch
-./scripts/build-linux.sh --debug --target app --run
-
-# Add extracted/staged Grimlite Ri to your desktop application menu (no root required)
-./dist/linux-x64/release/grimlite-ri/install-desktop.sh
-
-# Or build directly with cargo:
-cargo build --release -p grimlite-ri --no-default-features --features software_video,external_video,lzma,jpegxr,fontconfig-dlopen
-cargo build --release -p grimlite-headless
-```
-
-> [!TIP]
-> On Linux Wayland/X11, `grimlite-ri` defaults to **Vulkan** (and falls back to **OpenGL** automatically; you can also switch in the right-click menu). For `grimlite-headless` on older OpenGL-only GPUs or VMs, launch with `GRIMLITE_RENDERER=glow ./grimlite-headless`.
-
-### Windows (x64)
+Requires **Rust (`1.99.1`, via `rust-toolchain.toml`)**, MSVC Build Tools + LLVM/Clang (`LIBCLANG_PATH`) on Windows, and Git with submodules enabled.
 
 ```powershell
-# Build both desktop and headless release binaries (or add -Zip / -Run)
-./scripts/build-windows-exe.ps1 -Profile release -Target all
+# Clone with the ruffle-aqw submodule
+git clone --recursive https://github.com/dannypratama/grimforge-client.git
+cd grimforge-client
 
-# Or build directly with cargo:
+# Build & package Windows x64 release (outputs dist/windows/release/GrimForge.exe)
+./scripts/build-windows-exe.ps1 -Profile release -Target app -Zip
+
+# Or build directly with Cargo
 cargo build --release -p grimlite-ri --no-default-features --features software_video,external_video,lzma,jpegxr
-cargo build --release -p grimlite-headless
 ```
 
-Prebuilt artifacts can also be generated on demand via **GitHub Actions** ([`.github/workflows/build.yml`](.github/workflows/build.yml)).
+### Development Checks
+
+```powershell
+cargo fmt --check -p grimforge_core -p grimforge_ui
+cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings
+cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot -p grimlite_egui
+```
+
+<details>
+<summary>Experimental macOS / Linux Build Commands</summary>
+
+- **macOS (Apple Silicon):** `./scripts/build-macos-app.sh --release` (produces `target/release/bundle/GrimForge.app`)
+- **Linux (x64):** Install dependencies from `.github/linux-dependencies.txt`, then run `./scripts/build-linux.sh --release --target app`
+
+</details>
+
+---
+
+## Workspace Architecture
+
+GrimForge keeps upstream Grimlite Ri crates strictly isolated for clean upstream merges:
+
+- **GrimForge Crates & Data:**
+  - `grimforge_core/` — Pure Rust domain engine (telemetry normalizer, enhancement advisor, boost-stack loadout solver, account auditor, `.gbot` compiler/patcher, multi-account synergy planner — zero UI, zero Ruffle, zero I/O)
+  - `grimforge_ui/` — Native AQW-styled `egui` shell (`GrimForgeShell`), dedicated per-tab async `FlashBridge`, atomic local `storage.rs`, bilingual `i18n.rs`, and 8 Left Rail panels
+  - `data/` — Curated, provenance-tracked AQW knowledge catalogs (`classes.json`, `enhancements.json`, `shops.json`, `milestones.json`, `secrets.json`, `ioda-picks.json`, `missions/*.json`)
+- **Thin Integration Seam:** `app/src/gui.rs` & `egui_ui/src/lib.rs`
+- **Upstream Crates (Read-Only):** `ruffle/`, `host/`, `bot/`, `frontend/`, `headless/`, `android/`
+
+---
 
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Workspace crate map, key files, and threading rules
-- [docs/PLUGINS.md](docs/PLUGINS.md) — Cross-platform Lua 5.4 plugin development guide
+- [docs/grimforge/V07_BLUEPRINT.md](docs/grimforge/V07_BLUEPRINT.md) — Current v0.7 roadmap and feature checklist
+- [docs/grimforge/architecture.md](docs/grimforge/architecture.md) — Native Rust module map, seams, and data contracts
+- [docs/grimforge/DESIGN_SYSTEM.md](docs/grimforge/DESIGN_SYSTEM.md) — AQW visual tokens, Left Rail layout, typography, and copy standards
+- [docs/grimforge/guides/grimlite-quickstart.md](docs/grimforge/guides/grimlite-quickstart.md) — Quickstart guide for `GrimForge.exe`
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Upstream Grimlite Ri workspace architecture
+- [docs/PLUGINS.md](docs/PLUGINS.md) — Upstream Lua 5.4 plugin development guide
 
-## References & Credits
+---
 
-Grimlite Ri builds upon and draws reference from the following open-source projects:
+## Attribution & Credits
 
-- **[Grimlite-Li](https://github.com/Froztt13/Grimlite-Li)** — Base project.
-- **[grimlite-li-swf](https://github.com/Froztt13/grimlite-li-swf)** — ActionScript 3 host SWF architecture (`grimoire.game.*`, `Externalizer`, `Caller`) adapted in `host/as3/`.
-- **[ruffle-aqw](https://github.com/muktiarafi/ruffle-aqw)** (`aqw` branch, incorporating **Mugetsu** and **Turu** patches) — AQW-compatible Ruffle runtime and socket capture/injection hooks.
-- **[Ruffle](https://github.com/ruffle-rs/ruffle)** — Open-source Flash Player emulator written in Rust (Copyright © Ruffle LLC and Ruffle contributors, dual-licensed under MIT / Apache-2.0).
-- **[egui](https://github.com/emilk/egui)** & **[wgpu](https://github.com/gfx-rs/wgpu)** — Cross-platform immediate-mode GUI and GPU rendering stack (MIT / Apache-2.0).
+GrimForge is created and maintained by **Danny Pratama (`@dannypratama` / `dansverine`)** and builds directly upon these open-source projects:
 
-## Contact
+- **[Grimlite Ri](https://github.com/Froztt13/Grimlite-Ri)** by `Froztt13` — Upstream Rust/Ruffle/`egui` client and bot engine.
+- **[Grimlite-Li](https://github.com/Froztt13/Grimlite-Li)** & **[grimlite-li-swf](https://github.com/Froztt13/grimlite-li-swf)** — Base bot architecture and ActionScript 3 host SWF.
+- **[ruffle-aqw](https://github.com/muktiarafi/ruffle-aqw)** (incorporating **Mugetsu** and **Turu** patches) — AQW-compatible Ruffle runtime and socket capture/injection hooks.
+- **[Ruffle](https://github.com/ruffle-rs/ruffle)** — Open-source Flash Player emulator in Rust (MIT / Apache-2.0).
+- **[egui](https://github.com/emilk/egui)** & **[wgpu](https://github.com/gfx-rs/wgpu)** — Immediate-mode GUI and GPU rendering stack (MIT / Apache-2.0).
 
-- **Discord**: `@froztt13`
+## License & Disclaimer
 
-## License & Copyright
-
-- **Grimlite Ri** is licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**, matching `ruffle-aqw` and Mugetsu.
-- Copyright © 2026 Grimlite Ri contributors.
+- **GrimForge** is licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**, see [LICENSE](LICENSE).
 - Third-party components retain their respective copyrights and licenses (see `ruffle/LICENSE.md` for Ruffle's MIT / Apache-2.0 notices).
-
-## Disclaimer
-
-*AdventureQuest Worlds* (AQW) and its assets are trademarks and copyrights of **Artix Entertainment, LLC**. Grimlite Ri is an independent, unofficial open-source project and is not affiliated with, endorsed by, or supported by Artix Entertainment, LLC.
+- *AdventureQuest Worlds* (AQW) and its assets are trademarks and copyrights of **Artix Entertainment, LLC**. GrimForge is an independent, unofficial open-source project and is not affiliated with, endorsed by, or supported by Artix Entertainment, LLC.

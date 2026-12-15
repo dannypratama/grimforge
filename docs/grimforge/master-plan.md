@@ -28,7 +28,7 @@
 ---
 
 ## Tier 2 — Ultra-Ready Support Quartet (Ticket to Endgame)
-- [ ] **Lord of Order (LOO):** 10 daily quests (`runtime/grimlite-ri/bots/LOO/1..10`).
+- [ ] **Lord of Order (LOO):** 10 daily quests (`bots/LOO/1..10`).
 - [ ] **ArchPaladin (AP):** Tank / DR / heal staple.
 - [ ] **StoneCrusher (SC):** Haste / mana / shield support.
 - [ ] **LightCaster (LC):** Offensive support + reliable boss DPS.
