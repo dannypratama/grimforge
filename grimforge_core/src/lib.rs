@@ -1,0 +1,70 @@
+//! Pure Rust domain core for GrimForge.
+//!
+//! Zero UI, Ruffle, or filesystem coupling: deterministic JSON in, structured data out.
+
+pub mod auditor;
+pub mod catalog;
+pub mod enhancements;
+pub mod gbot;
+pub mod loadout;
+pub mod synergy;
+pub mod telemetry;
+pub mod types;
+
+use thiserror::Error;
+
+/// Errors returned by pure `grimforge_core` parsers and planners.
+#[derive(Debug, Error)]
+pub enum CoreError {
+    #[error("failed to parse catalog '{name}': {source}")]
+    CatalogParse {
+        name: &'static str,
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error("unsupported schemaVersion {version} in catalog '{name}' (expected 1)")]
+    UnsupportedSchemaVersion { name: &'static str, version: u32 },
+    #[error("catalog integrity validation failed: {0}")]
+    CatalogValidation(String),
+    #[error("cannot patch invalid .gbot: {0}")]
+    InvalidGbot(String),
+    #[error("invalid mission spec: {0}")]
+    InvalidMissionSpec(String),
+    #[error("Synergy planning requires at least 2 accounts (got {0}).")]
+    InsufficientSynergyAccounts(usize),
+}
+
+pub use auditor::{
+    AccountCounts, ApplicableSecret, AuditInput, AuditReport, IodaAdvice, IodaPickSummary,
+    MissingCoreClass, OwnedMetaClass, UnclaimedMilestone, YearsSource, audit_account,
+    render_audit_markdown,
+};
+pub use catalog::{
+    CatalogSummary, GameCatalog, MissionSpec, MissionStep, Provenance, ProvenanceSource,
+    embedded_catalog, load_embedded_catalog,
+};
+pub use enhancements::{
+    EnhancementPlan, EnhancementStep, EnhancementTier, LockedForgeUpgrade, OutdatedClassEntry,
+    PlanEnhancementsInput, plan_enhancements,
+};
+pub use gbot::{
+    BotAdaptContext, CompiledBotResult, CompiledBotSummary, GbotValidationResult,
+    compile_mission_spec, patch_gbot, validate_gbot,
+};
+pub use loadout::{
+    EffectiveMultipliers, EnhancementCandidate, GearSlot, LoadoutBundle, LoadoutPreset, PresetKey,
+    ProtectionPolicySummary, RoleKey, SelectedGearItem, SolveLoadoutsInput, render_lua_manifest,
+    solve_loadouts,
+};
+pub use synergy::{
+    FollowerMaidOutput, MaidRemakeConfig, PartyAssignment, PartyRole,
+    ProgressionSplitRecommendation, SynergyPlan, UltraQuartetCoverage, plan_synergy,
+    plan_synergy_at, render_synergy_markdown,
+};
+pub use telemetry::{NormalizeOptions, RawTelemetryBundle, diff_snapshots, normalize_telemetry};
+pub use types::{
+    AccountPreferences, BoostCategory, BoostMap, CombatRole, ENHANCEABLE_SLOTS, EnhanceableSlot,
+    EnhancementOverride, EquipmentSlot, ItemLocation, LoadoutPolicy, MonsterRace,
+    NormalizedFaction, NormalizedItem, NormalizedSnapshot, Priority, RoleClassPreferences,
+    SnapshotDiff, TelemetrySource,
+};

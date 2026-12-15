@@ -249,7 +249,7 @@ impl MobilePerfState {
 
 pub const TAB_BAR_HEIGHT: f32 = 26.0;
 pub const TAB_RAIL_WIDTH: f32 = MOBILE_RAIL_WIDTH;
-pub const NAV_BAR_HEIGHT: f32 = 34.0;
+pub const NAV_BAR_HEIGHT: f32 = 38.0;
 const APP_ICON_RGBA: &[u8] = include_bytes!("../assets/grimlite-icon-64.rgba");
 const GITHUB_URL: &str = "https://github.com/Froztt13/Grimlite-Ri";
 
@@ -454,13 +454,17 @@ pub fn show_tab_bar(egui_ui: &mut Ui, tabs: &[TabDescriptor], active_id: u64) ->
     let mut action = TabBarAction::None;
     let can_close = tabs.len() > 1;
 
+    let visuals = egui_ui.style().visuals.clone();
     Panel::top("grimlite_tab_bar")
         .exact_size(TAB_BAR_HEIGHT)
         .frame(
             egui::Frame::new()
-                .fill(theme::Palette::BG_INPUT)
+                .fill(visuals.extreme_bg_color)
                 .inner_margin(egui::Margin::symmetric(6, 2))
-                .stroke(egui::Stroke::new(1.0, theme::Palette::BORDER_SUBTLE)),
+                .stroke(egui::Stroke::new(
+                    1.0,
+                    visuals.widgets.noninteractive.bg_stroke.color,
+                )),
         )
         .show(egui_ui, |ui| {
             ui.horizontal_centered(|ui| {
@@ -469,12 +473,12 @@ pub fn show_tab_bar(egui_ui: &mut Ui, tabs: &[TabDescriptor], active_id: u64) ->
                 for tab in tabs {
                     let is_active = tab.id == active_id;
                     let fill = if is_active {
-                        theme::Palette::BG_SURFACE
+                        visuals.widgets.active.weak_bg_fill
                     } else {
                         Color32::TRANSPARENT
                     };
                     let stroke = if is_active {
-                        egui::Stroke::new(1.0, theme::Palette::BORDER_CONTROL)
+                        egui::Stroke::new(1.0, visuals.widgets.hovered.bg_stroke.color)
                     } else {
                         egui::Stroke::NONE
                     };
@@ -692,6 +696,38 @@ pub fn show_detached_window_sized_ex(
     if !*open {
         return;
     }
+    let docked = ctx
+        .data(|d| d.get_temp::<DockHost>(egui::Id::new(DOCK_HOST_KEY)))
+        .filter(|host| host.window_id == id);
+    if let Some(host) = docked {
+        // Hosted inline by the GrimForge dock: no floating chrome, fixed to the dock's content slot.
+        // Uses Order::Middle and raises above the dock backdrop so ComboBox popups (Order::Foreground)
+        // and modals still appear cleanly on top.
+        let frame = egui::Frame::new()
+            .fill(theme::Palette::BG_BASE)
+            .inner_margin(egui::Margin::symmetric(6, 4));
+        let inner_size = (host.rect.size() - frame.total_margin().sum()).max(egui::vec2(120.0, 80.0));
+        let resp = egui::Area::new(egui::Id::new(id).with("docked"))
+            .order(egui::Order::Middle)
+            .fixed_pos(host.rect.min)
+            .constrain(false)
+            .interactable(true)
+            .show(ctx, |ui| {
+                frame.show(ui, |ui| {
+                    ui.set_min_size(inner_size);
+                    ui.set_max_size(inner_size);
+                    ui.set_clip_rect(ui.max_rect());
+                    ui.horizontal(|ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            header_extra(ui);
+                        });
+                    });
+                    add_contents(ui);
+                });
+            });
+        ctx.move_to_top(resp.response.layer_id);
+        return;
+    }
     let mobile_bounds =
         ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(mobile::MOBILE_CONSTRAIN_RECT_KEY)));
     let (eff_default, eff_min) = if let Some(bounds) = mobile_bounds {
@@ -818,6 +854,134 @@ pub fn show_detached_window_sized_ex(
     }
 }
 
+/// `egui::Context` temp-data key under which the GrimForge dock publishes the tool window it hosts.
+const DOCK_HOST_KEY: &str = "grimforge_dock_host";
+
+/// A tool window that the GrimForge dock hosts inline instead of floating it over the stage.
+#[derive(Clone)]
+struct DockHost {
+    window_id: &'static str,
+    rect: egui::Rect,
+}
+
+impl Default for DockHost {
+    fn default() -> Self {
+        Self {
+            window_id: "",
+            rect: egui::Rect::NOTHING,
+        }
+    }
+}
+
+/// Localizable captions for the top command bar (GrimForge passes translated copy each frame).
+#[derive(Clone, Debug)]
+pub struct NavLabels {
+    pub start_bot: String,
+    pub botting: String,
+    pub auto_attack: String,
+    pub maid: String,
+    pub maid_tip: String,
+    pub bank: String,
+    pub accounts: String,
+    pub accounts_tip: String,
+    pub refresh_tip: String,
+}
+
+impl Default for NavLabels {
+    fn default() -> Self {
+        Self {
+            start_bot: "Start Bot".into(),
+            botting: "Botting".into(),
+            auto_attack: "Auto Attack".into(),
+            maid: "Maid".into(),
+            maid_tip: "Start / Stop Maid".into(),
+            bank: "Bank".into(),
+            accounts: "Accounts".into(),
+            accounts_tip: "Open Account Manager (quick fill / direct login)".into(),
+            refresh_tip: "Refresh cells & re-sync current cell/pad".into(),
+        }
+    }
+}
+
+/// Maps a tool key (see [`GrimliteUi::toggle_tool_window`]) to the id of its tool window.
+fn tool_window_id(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "accounts" => "grimlite_account_manager",
+        "bot_manager" => "grimlite_bot_manager",
+        "fast_travel" => "grimlite_fast_travel",
+        "floating_keys" => "grimlite_floating_keys",
+        "game_options" => "grimlite_options",
+        "hotkeys" => "grimlite_hotkeys",
+        "loaders" => "grimlite_loaders",
+        "logs" => "grimlite_logs",
+        "maid" => "grimlite_maid",
+        "packet_logger" => "grimlite_packet_logger",
+        "packet_spammer" => "grimlite_packet_spammer",
+        "packet_tamperer" => "grimlite_packet_tamperer",
+        "plugins" => "grimlite_plugin_manager",
+        "cosmetics" => "grimlite_cosmetics",
+        "smart_combat" => "grimlite_smart_combat",
+        _ => return None,
+    })
+}
+
+/// Optional external navbar brand configuration (used by the GrimForge desktop shell).
+pub struct ExternalBrand {
+    pub tooltip: &'static str,
+    pub emblem_image: Option<egui::ColorImage>,
+    pub wordmark_image: Option<egui::ColorImage>,
+    emblem_tex: Option<egui::TextureHandle>,
+    wordmark_tex: Option<egui::TextureHandle>,
+    wordmark_aspect: f32,
+}
+
+impl ExternalBrand {
+    pub fn new(
+        emblem: egui::ColorImage,
+        wordmark: egui::ColorImage,
+        tooltip: &'static str,
+    ) -> Self {
+        let [w, h] = wordmark.size;
+        let wordmark_aspect = if h > 0 { w as f32 / h as f32 } else { 4.18 };
+        Self {
+            tooltip,
+            emblem_image: Some(emblem),
+            wordmark_image: Some(wordmark),
+            emblem_tex: None,
+            wordmark_tex: None,
+            wordmark_aspect,
+        }
+    }
+
+    fn textures(&mut self, ctx: &Context) -> (egui::TextureId, egui::TextureId, f32) {
+        let emblem_id = self
+            .emblem_tex
+            .get_or_insert_with(|| {
+                let img = self
+                    .emblem_image
+                    .take()
+                    .unwrap_or_else(|| egui::ColorImage::filled([1, 1], Color32::TRANSPARENT));
+                ctx.load_texture("grimlite_ext_brand_emblem", img, egui::TextureOptions::LINEAR)
+            })
+            .id();
+        let wordmark_id = self
+            .wordmark_tex
+            .get_or_insert_with(|| {
+                let img = self
+                    .wordmark_image
+                    .take()
+                    .unwrap_or_else(|| egui::ColorImage::filled([1, 1], Color32::TRANSPARENT));
+                ctx.load_texture(
+                    "grimlite_ext_brand_wordmark",
+                    img,
+                    egui::TextureOptions::LINEAR,
+                )
+            })
+            .id();
+        (emblem_id, wordmark_id, self.wordmark_aspect)
+    }
+}
+
 pub struct GrimliteUi {
     bot: Arc<Bot>,
     bot_manager: BotManagerWindow,
@@ -832,6 +996,12 @@ pub struct GrimliteUi {
     pub(crate) mobile_left_inset: f32,
 
     theme_applied: bool,
+    external_brand: Option<ExternalBrand>,
+    external_about_clicked: bool,
+    nav_labels: NavLabels,
+    dock_tool: Option<(String, egui::Rect)>,
+    last_dock_tool: Option<String>,
+    dock_request: Option<&'static str>,
     app_icon: Option<egui::TextureHandle>,
     resources: system::ResourceMonitor,
     mobile_perf: Option<Arc<MobilePerfState>>,
@@ -869,6 +1039,12 @@ impl GrimliteUi {
             mobile_combo_open: false,
             mobile_left_inset: 0.0,
             theme_applied: false,
+            external_brand: None,
+            external_about_clicked: false,
+            nav_labels: NavLabels::default(),
+            dock_tool: None,
+            last_dock_tool: None,
+            dock_request: None,
             app_icon: None,
             resources: system::ResourceMonitor::default(),
             mobile_perf: None,
@@ -909,6 +1085,115 @@ impl GrimliteUi {
         self.game_options.set_mobile_perf(mobile_perf.clone());
         self.mobile_perf = Some(mobile_perf);
         self
+    }
+
+    /// Marks the global egui theme as managed externally (used by the GrimForge AQW shell).
+    pub fn with_external_theme(mut self) -> Self {
+        self.theme_applied = true;
+        self
+    }
+
+    /// Replaces the top navbar brand badge with an external emblem + wordmark and routes clicks
+    /// to [`Self::take_about_clicked`] instead of opening Grimlite Ri's built-in About/Updater UI.
+    pub fn with_external_brand(mut self, brand: ExternalBrand) -> Self {
+        self.external_brand = Some(brand);
+        self
+    }
+
+    /// Returns `true` once if the user clicked the external navbar brand logo this frame.
+    pub fn take_about_clicked(&mut self) -> bool {
+        std::mem::take(&mut self.external_about_clicked)
+    }
+
+    /// Thin integration seam allowing an outer shell to toggle Grimlite's existing tool windows.
+    pub fn toggle_tool_window(&mut self, target: &str) {
+        match target {
+            "accounts" => self.tools.accounts.open = !self.tools.accounts.open,
+            "bot_manager" => self.show_bot_manager = !self.show_bot_manager,
+            "fast_travel" => self.tools.travels.open = !self.tools.travels.open,
+            "floating_keys" => self.tools.floating_keys.open = !self.tools.floating_keys.open,
+            "game_options" => self.game_options.open = !self.game_options.open,
+            "hotkeys" => self.tools.hotkeys.open = !self.tools.hotkeys.open,
+            "loaders" => self.tools.loaders.open = !self.tools.loaders.open,
+            "logs" => self.tools.logs.toggle(),
+            "maid" => self.tools.maid.open = !self.tools.maid.open,
+            "packet_logger" => self.tools.packets.show_logger = !self.tools.packets.show_logger,
+            "packet_spammer" => self.tools.packets.show_spammer = !self.tools.packets.show_spammer,
+            "packet_tamperer" => {
+                self.tools.packets.show_tamperer = !self.tools.packets.show_tamperer;
+            }
+            "plugins" => self.tools.plugins.toggle_open(),
+            "cosmetics" => self.tools.cosmetics.open = !self.tools.cosmetics.open,
+            "smart_combat" => self.tools.smart_combat.open = !self.tools.smart_combat.open,
+            _ => {}
+        }
+    }
+
+    /// Whether the tool window behind `target` (see [`Self::toggle_tool_window`]) is open.
+    pub fn is_tool_open(&self, target: &str) -> bool {
+        match target {
+            "accounts" => self.tools.accounts.open,
+            "bot_manager" => self.show_bot_manager,
+            "fast_travel" => self.tools.travels.open,
+            "floating_keys" => self.tools.floating_keys.open,
+            "game_options" => self.game_options.open,
+            "hotkeys" => self.tools.hotkeys.open,
+            "loaders" => self.tools.loaders.open,
+            "logs" => self.tools.logs.open,
+            "maid" => self.tools.maid.open,
+            "packet_logger" => self.tools.packets.show_logger,
+            "packet_spammer" => self.tools.packets.show_spammer,
+            "packet_tamperer" => self.tools.packets.show_tamperer,
+            "plugins" => self.tools.plugins.open,
+            "cosmetics" => self.tools.cosmetics.open,
+            "smart_combat" => self.tools.smart_combat.open,
+            _ => false,
+        }
+    }
+
+    fn set_tool_open(&mut self, target: &str, open: bool) {
+        if self.is_tool_open(target) != open {
+            self.toggle_tool_window(target);
+        }
+    }
+
+    /// Hosts `tool` (a tool key) inline inside `rect` (the GrimForge dock's content slot), or stops
+    /// hosting when `None`. A hosted tool is opened on demand and closed again when it is replaced.
+    pub fn set_docked_tool(&mut self, tool: Option<(&str, egui::Rect)>) {
+        self.dock_tool = tool.map(|(key, rect)| (key.to_string(), rect));
+    }
+
+    /// Returns a tool the user asked for from the command bar (such as `accounts`) once.
+    pub fn take_dock_request(&mut self) -> Option<&'static str> {
+        self.dock_request.take()
+    }
+
+    /// Replaces the top command bar captions (used to localize the bar).
+    pub fn set_nav_labels(&mut self, labels: NavLabels) {
+        self.nav_labels = labels;
+    }
+
+    fn sync_docked_tool(&mut self, ctx: &Context) {
+        let wanted = self.dock_tool.as_ref().map(|(key, _)| key.clone());
+        if wanted != self.last_dock_tool {
+            if let Some(prev) = self.last_dock_tool.take() {
+                self.set_tool_open(&prev, false);
+            }
+            self.last_dock_tool = wanted.clone();
+        }
+        let host_id = egui::Id::new(DOCK_HOST_KEY);
+        let rect = self.dock_tool.as_ref().map(|(_, rect)| *rect);
+        match (&wanted, rect) {
+            (Some(key), Some(rect)) => {
+                self.set_tool_open(key, true);
+                if let Some(window_id) = tool_window_id(key) {
+                    ctx.data_mut(|d| d.insert_temp(host_id, DockHost { window_id, rect }));
+                }
+            }
+            _ => {
+                ctx.data_mut(|d| d.remove_temp::<DockHost>(host_id));
+            }
+        }
     }
 
     /// Whether Low Resource Mode (Flash rendering suspended) is enabled for this tab.
@@ -988,12 +1273,13 @@ impl GrimliteUi {
 
     /// Whether any Grimlite overlay window or flyout is currently open on the canvas.
     pub fn has_open_window(&self) -> bool {
+        let updater_open = self.external_brand.is_none() && self.updater.has_modal_open();
         self.show_about
             || self.show_bot_manager
             || self.game_options.open
             || self.mobile_flyout.is_some()
             || self.tools.has_open_window()
-            || self.updater.has_modal_open()
+            || updater_open
     }
 
     pub(crate) fn ensure_app_icon(&mut self, ctx: &Context) -> egui::TextureHandle {
@@ -1006,10 +1292,25 @@ impl GrimliteUi {
     }
 
     pub fn show(&mut self, ctx: &Context, egui_ui: &mut Ui) {
+        self.show_with(ctx, egui_ui, |_| {});
+    }
+
+    /// Same as [`Self::show`], with `extra` rendered in the command bar after the brand
+    /// (the GrimForge shell puts its flagship quick actions there).
+    pub fn show_with(&mut self, ctx: &Context, egui_ui: &mut Ui, extra: impl FnOnce(&mut Ui)) {
+        self.show_nav_bar(ctx, egui_ui, extra);
+        self.show_tool_windows(ctx);
+    }
+
+    /// Renders only the top command bar. Hosts that dock native tool windows inside an external
+    /// panel call [`Self::show_nav_bar`], update [`Self::set_docked_tool`] with the current
+    /// frame's slot rect, and then call [`Self::show_tool_windows`] so there is zero 1-frame lag.
+    pub fn show_nav_bar(&mut self, ctx: &Context, egui_ui: &mut Ui, extra: impl FnOnce(&mut Ui)) {
         if !self.theme_applied {
             theme::apply(ctx);
             self.theme_applied = true;
         }
+        let mut extra = Some(extra);
         let snap = self.bot.player_snapshot();
         if snap.logged_in && self.tools.accounts.open {
             self.tools.accounts.open = false;
@@ -1019,51 +1320,90 @@ impl GrimliteUi {
         }
 
         // Switch to wrapped / stacked layout when the window is too narrow for a single row.
-        let single_row_min_width = if snap.logged_in { 860.0 } else { 480.0 };
+        let single_row_min_width = if self.external_brand.is_some() {
+            if snap.logged_in { 760.0 } else { 320.0 }
+        } else if snap.logged_in {
+            860.0
+        } else {
+            480.0
+        };
 
-        Panel::top("grimlite_nav_bar").show(egui_ui, |ui| {
-            let is_wide = ui.available_width() >= single_row_min_width;
-            if is_wide {
-                ui.set_min_height(NAV_BAR_HEIGHT - 8.0);
-                ui.horizontal_centered(|ui| {
-                    self.show_nav_menu_items(ui, snap.logged_in);
-                    if snap.logged_in {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            const QA_H: f32 = 18.0;
-                            ui.spacing_mut().interact_size.y = QA_H;
+        let nav_frame = if self.external_brand.is_some() {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(28, 28, 28))
+                .inner_margin(egui::Margin::symmetric(8, 4))
+                .stroke(egui::Stroke::new(1.0, Color32::from_rgb(200, 150, 46)))
+        } else {
+            egui::Frame::side_top_panel(ctx.global_style().as_ref())
+        };
 
-                            self.show_nav_bank_button(ui, QA_H);
-                            ui.separator();
-                            self.show_nav_cell_pad_controls(ui, &snap, QA_H);
-                            ui.separator();
-                            self.show_nav_bot_toggles(ui, true);
-                        });
-                    }
-                });
-            } else {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 4.0;
-                    ui.horizontal_wrapped(|ui| {
+        Panel::top("grimlite_nav_bar")
+            .exact_size(NAV_BAR_HEIGHT)
+            .frame(nav_frame)
+            .show(egui_ui, |ui| {
+                let full_w = ui.available_width();
+                let is_wide = full_w >= single_row_min_width;
+                if is_wide {
+                    ui.horizontal_centered(|ui| {
                         self.show_nav_menu_items(ui, snap.logged_in);
+                        if snap.logged_in
+                            && full_w >= 1000.0
+                            && let Some(extra) = extra.take()
+                        {
+                            ui.separator();
+                            extra(ui);
+                        }
+                        if snap.logged_in {
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                const QA_H: f32 = 20.0;
+                                ui.spacing_mut().interact_size.y = QA_H;
+
+                                self.show_nav_bank_button(ui, QA_H);
+                                ui.separator();
+                                self.show_nav_cell_pad_controls(ui, &snap, QA_H);
+                                ui.separator();
+                                if self.external_brand.is_some() {
+                                    let mut maid_on = self.bot.maid.is_running();
+                                    if crate::theme::checkbox(ui, &mut maid_on, &self.nav_labels.maid)
+                                        .on_hover_text(&self.nav_labels.maid_tip)
+                                        .changed()
+                                    {
+                                        self.bot.maid.toggle(self.bot.clone());
+                                    }
+                                    ui.separator();
+                                }
+                                self.show_nav_bot_toggles(ui, true);
+                            });
+                        }
                     });
-                    if snap.logged_in {
+                } else {
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 4.0;
                         ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            const QA_H: f32 = 22.0;
-                            ui.spacing_mut().interact_size.y = QA_H;
-
-                            self.show_nav_bot_toggles(ui, false);
-                            ui.separator();
-                            self.show_nav_cell_pad_controls(ui, &snap, QA_H);
-                            ui.separator();
-                            self.show_nav_bank_button(ui, QA_H);
+                            self.show_nav_menu_items(ui, snap.logged_in);
                         });
-                    }
-                });
-            }
-        });
+                        if snap.logged_in {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                const QA_H: f32 = 22.0;
+                                ui.spacing_mut().interact_size.y = QA_H;
 
+                                self.show_nav_bot_toggles(ui, false);
+                                ui.separator();
+                                self.show_nav_cell_pad_controls(ui, &snap, QA_H);
+                                ui.separator();
+                                self.show_nav_bank_button(ui, QA_H);
+                            });
+                        }
+                    });
+                }
+            });
+    }
+
+    /// Synchronizes any docked tool slot and renders all Grimlite tool windows & modals.
+    pub fn show_tool_windows(&mut self, ctx: &Context) {
+        self.sync_docked_tool(ctx);
         let hotkey_effects = self.tools.show(ctx);
         if hotkey_effects.toggle_bot_manager {
             self.show_bot_manager = !self.show_bot_manager;
@@ -1071,7 +1411,7 @@ impl GrimliteUi {
 
         self.low_resource.show(ctx);
 
-        if self.show_about {
+        if self.show_about && self.external_brand.is_none() {
             self.show_about_window(ctx);
         }
         if self.show_bot_manager {
@@ -1081,7 +1421,9 @@ impl GrimliteUi {
         }
         self.game_options.show(ctx);
         self.show_staff_alert_window(ctx);
-        updater::show_update_dialog(ctx, &self.updater);
+        if self.external_brand.is_none() {
+            updater::show_update_dialog(ctx, &self.updater);
+        }
         text_menu::show(ctx);
     }
 
@@ -1283,6 +1625,43 @@ impl GrimliteUi {
     }
 
     fn show_nav_menu_items(&mut self, ui: &mut Ui, logged_in: bool) {
+        if let Some(ext_brand) = &mut self.external_brand {
+            let (emblem_id, wordmark_id, aspect) = ext_brand.textures(ui.ctx());
+            let tooltip = ext_brand.tooltip;
+            let emblem_h = 26.0;
+            let wordmark_h = 24.0;
+            let wordmark_w = (wordmark_h * aspect).clamp(80.0, 124.0);
+            let emblem_resp = ui
+                .add(
+                    egui::Image::new((emblem_id, egui::vec2(emblem_h, emblem_h)))
+                        .sense(egui::Sense::click()),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(tooltip);
+            let wm_resp = ui
+                .add(
+                    egui::Image::new((wordmark_id, egui::vec2(wordmark_w, wordmark_h)))
+                        .sense(egui::Sense::click()),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(tooltip);
+            if emblem_resp.clicked() || wm_resp.clicked() {
+                self.external_about_clicked = true;
+            }
+
+            if !logged_in {
+                ui.separator();
+                if ui
+                    .selectable_label(self.tools.accounts.open, &self.nav_labels.accounts)
+                    .on_hover_text(&self.nav_labels.accounts_tip)
+                    .clicked()
+                {
+                    self.dock_request = Some("accounts");
+                }
+            }
+            return;
+        }
+
         let brand = ui
             .add(
                 egui::Label::new(
@@ -1386,7 +1765,7 @@ impl GrimliteUi {
 
     fn show_nav_bank_button(&self, ui: &mut Ui, qa_h: f32) {
         if ui
-            .add_sized([46.0, qa_h], egui::Button::new("Bank"))
+            .add_sized([46.0, qa_h], egui::Button::new(&self.nav_labels.bank))
             .clicked()
         {
             self.bot.spawn_flash_action("openBank", vec![]);
@@ -1403,8 +1782,8 @@ impl GrimliteUi {
                     ui,
                     bot_running,
                     bot_running || has_cmds,
-                    "Start Bot",
-                    "Botting",
+                    &self.nav_labels.start_bot,
+                    &self.nav_labels.botting,
                     None,
                 )
                 .clicked()
@@ -1417,7 +1796,14 @@ impl GrimliteUi {
                 }
             } else {
                 let aa_on = self.bot.auto_attack.is_running();
-                if theme::toggle_button(ui, aa_on, true, "Auto Attack", "Auto Attack", None)
+                if theme::toggle_button(
+                    ui,
+                    aa_on,
+                    true,
+                    &self.nav_labels.auto_attack,
+                    &self.nav_labels.auto_attack,
+                    None,
+                )
                     .clicked()
                 {
                     self.bot.auto_attack.toggle(self.bot.clone());
@@ -1440,7 +1826,7 @@ impl GrimliteUi {
             // Refresh cells & jump to current cell/pad (`x` button in Grimlite-Li)
             if ui
                 .add_sized([22.0, qa_h], egui::Button::new("x"))
-                .on_hover_text("Refresh cells & re-sync current cell/pad")
+                .on_hover_text(&self.nav_labels.refresh_tip)
                 .clicked()
             {
                 self.bot.refresh_map_cells();
@@ -1589,5 +1975,53 @@ mod tests {
         let collapsed = detached_window_constrain_rect(base, Some(egui::vec2(300.0, 28.0)));
         assert_eq!(collapsed.min.y, 28.0);
         assert_eq!(collapsed.max.y, 480.0);
+    }
+
+    #[test]
+    fn docked_bot_manager_renders_content_inside_exact_slot_rect() {
+        let bot = Bot::new();
+        let mut ui_state = GrimliteUi::new(bot, None, None).with_external_theme();
+        let slot = egui::Rect::from_min_size(egui::pos2(72.0, 150.0), egui::vec2(740.0, 440.0));
+        ui_state.set_docked_tool(Some(("bot_manager", slot)));
+
+        let ctx = egui::Context::default();
+        let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1024.0, 620.0));
+
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                ..Default::default()
+            },
+            |ui| {
+                ui_state.show(&ctx, ui);
+            },
+        );
+        out.textures_delta.clear();
+
+        let docked_id = egui::Id::new("grimlite_bot_manager").with("docked");
+        let area_rect = ctx
+            .memory(|m| m.area_rect(docked_id))
+            .expect("docked bot_manager area rendered");
+        assert!(
+            (area_rect.min.y - slot.min.y).abs() <= 1.0,
+            "docked area shifted vertically: got {}, expected {}",
+            area_rect.min.y,
+            slot.min.y
+        );
+        assert!(
+            area_rect.height() >= 400.0 && area_rect.height() <= slot.height() + 2.0,
+            "unexpected docked area height: {}",
+            area_rect.height()
+        );
+        // Verify Bot Manager tabs/explorer actually emitted shapes inside the docked area
+        let inner_shapes = out
+            .shapes
+            .iter()
+            .filter(|s| s.clip_rect.intersects(slot))
+            .count();
+        assert!(
+            inner_shapes > 10,
+            "expected Bot Manager widgets inside docked slot, got only {inner_shapes} shapes"
+        );
     }
 }

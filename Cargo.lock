@@ -2266,6 +2266,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "grimforge_core"
+version = "0.5.2"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "grimforge_ui"
+version = "0.5.2"
+dependencies = [
+ "chrono",
+ "egui",
+ "flate2",
+ "grimforge_core",
+ "grimlite_bot",
+ "image",
+ "parking_lot",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "grimlite-headless"
 version = "0.5.2"
 dependencies = [
@@ -2308,6 +2337,7 @@ dependencies = [
  "fontdb",
  "futures",
  "gilrs",
+ "grimforge_ui",
  "grimlite_bot",
  "grimlite_egui",
  "grimlite_frontend",

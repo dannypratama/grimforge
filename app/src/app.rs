@@ -1,5 +1,5 @@
 use crate::custom_event::{OpenType, RuffleEvent};
-use crate::gui::{GuiController, MENU_HEIGHT};
+use crate::gui::{GuiController, LEFT_RAIL_WIDTH, MENU_HEIGHT};
 use crate::player::{LaunchOptions, PlayerController};
 use crate::preferences::GlobalPreferences;
 use crate::util::{
@@ -1326,7 +1326,7 @@ impl MainWindow {
                 #[cfg(any(windows, target_os = "linux"))]
                 mugetsu::save_graphics(choice);
                 tracing::info!(
-                    "Graphics changed to {}; starting Grimlite Ri again",
+                    "Graphics changed to {}; starting GrimForge again",
                     choice.map_or("Automatic", mugetsu::Graphics::name)
                 );
                 // Closed like any other time (the player and renderer let go of while the
@@ -1335,7 +1335,7 @@ impl MainWindow {
                 let _ = self.event_loop_proxy.send_event(RuffleEvent::ExitRequested);
             }
             Setting::Restart => {
-                tracing::info!("Starting Grimlite Ri again (asked for in a prompt)");
+                tracing::info!("Starting GrimForge again (asked for in a prompt)");
                 mugetsu::start_again_after_exit();
                 let _ = self.event_loop_proxy.send_event(RuffleEvent::ExitRequested);
             }
@@ -1426,10 +1426,10 @@ impl MainWindow {
     }
 
     fn on_metadata(&mut self, swf_header: HeaderExt) {
-        let height_offset = if self.gui.window().fullscreen().is_some() {
-            0.0
+        let (width_offset, height_offset) = if self.gui.window().fullscreen().is_some() {
+            (0.0, 0.0)
         } else {
-            MENU_HEIGHT as f64
+            (LEFT_RAIL_WIDTH as f64, MENU_HEIGHT as f64)
         };
 
         // To prevent issues like waiting on resize indefinitely (#11364) or desyncing the window state on Windows,
@@ -1439,15 +1439,19 @@ impl MainWindow {
         let (viewport_size, state) = if should_resize {
             let movie_width = swf_header.stage_size().width().to_pixels();
             let movie_height = swf_header.stage_size().height().to_pixels();
+            let scale_f = self.gui.window().scale_factor();
 
             let window_size: Size = match (self.preferred_width, self.preferred_height) {
-                (None, None) => LogicalSize::new(movie_width, movie_height + height_offset).into(),
+                (None, None) => {
+                    LogicalSize::new(movie_width + width_offset, movie_height + height_offset)
+                        .into()
+                }
                 (Some(width), None) => {
                     let scale = width / movie_width;
                     let height = movie_height * scale;
                     PhysicalSize::new(
-                        width.max(1.0),
-                        height.max(1.0) + height_offset * self.gui.window().scale_factor(),
+                        width.max(1.0) + width_offset * scale_f,
+                        height.max(1.0) + height_offset * scale_f,
                     )
                     .into()
                 }
@@ -1455,14 +1459,14 @@ impl MainWindow {
                     let scale = height / movie_height;
                     let width = movie_width * scale;
                     PhysicalSize::new(
-                        width.max(1.0),
-                        height.max(1.0) + height_offset * self.gui.window().scale_factor(),
+                        width.max(1.0) + width_offset * scale_f,
+                        height.max(1.0) + height_offset * scale_f,
                     )
                     .into()
                 }
                 (Some(width), Some(height)) => PhysicalSize::new(
-                    width.max(1.0),
-                    height.max(1.0) + height_offset * self.gui.window().scale_factor(),
+                    width.max(1.0) + width_offset * scale_f,
+                    height.max(1.0) + height_offset * scale_f,
                 )
                 .into(),
             };
@@ -2119,8 +2123,8 @@ impl ApplicationHandler<RuffleEvent> for App {
 
         if cause == StartCause::Init {
             let movie_url = self.preferences.cli.movie_url.clone();
-            // Grimlite Ri window/taskbar icon (64x64 RGBA, matches macOS .icns and Windows .ico).
-            let icon_bytes = include_bytes!("../assets/grimlite-icon-64.rgba");
+            // GrimForge window/taskbar icon (64x64 RGBA, matches Windows .ico).
+            let icon_bytes = include_bytes!("../../assets/brand/grimforge-emblem-64.rgba");
             let icon =
                 Icon::from_rgba(icon_bytes.to_vec(), 64, 64).expect("App icon should be correct");
 

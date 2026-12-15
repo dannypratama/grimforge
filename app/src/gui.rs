@@ -38,11 +38,15 @@ use std::sync::{Arc, Weak};
 use std::{fs, mem};
 use winit::event_loop::EventLoopProxy;
 
-/// Size of the top chrome (account tab bar + Grimlite navbar) in logical pixels.
-/// This is the offset at which the movie will be shown,
+/// Size of the top chrome (account tab bar + GrimForge navbar) in logical pixels.
+/// This is the vertical offset at which the movie will be shown,
 /// and added to the window size if trying to match a movie.
 pub const MENU_HEIGHT: u32 =
     (grimlite_egui::TAB_BAR_HEIGHT + grimlite_egui::NAV_BAR_HEIGHT) as u32;
+
+/// Fixed width of the GrimForge left navigation rail in logical pixels.
+/// Reserved on the left side of the Flash viewport so the game stage is never covered.
+pub const LEFT_RAIL_WIDTH: u32 = grimforge_ui::RAIL_WIDTH as u32;
 
 fn build_grimlite_ui(bot: Arc<grimlite_bot::Bot>) -> grimlite_egui::GrimliteUi {
     grimlite_egui::GrimliteUi::new(
@@ -83,6 +87,26 @@ fn build_grimlite_ui(bot: Arc<grimlite_bot::Bot>) -> grimlite_egui::GrimliteUi {
             .pick_file()
     })))
     .with_bots_folder_dialog(Some(Box::new(|| rfd::FileDialog::new().pick_folder())))
+    .with_external_theme()
+    .with_external_brand(grimlite_egui::ExternalBrand::new(
+        grimforge_ui::brand::emblem_color_image(),
+        grimforge_ui::brand::wordmark_color_image(),
+        "About GrimForge",
+    ))
+}
+
+fn nav_labels_for(s: &grimforge_ui::Strings) -> grimlite_egui::NavLabels {
+    grimlite_egui::NavLabels {
+        start_bot: s.btn_start_bot.to_string(),
+        botting: s.btn_botting.to_string(),
+        auto_attack: s.btn_auto_attack.to_string(),
+        maid: s.nav_maid.to_string(),
+        maid_tip: s.nav_maid_tip.to_string(),
+        bank: s.btn_open_bank.to_string(),
+        accounts: s.nav_accounts.to_string(),
+        accounts_tip: s.nav_accounts_tip.to_string(),
+        refresh_tip: s.nav_refresh_tip.to_string(),
+    }
 }
 
 /// The main controller for the Ruffle GUI.
@@ -97,6 +121,8 @@ pub struct RuffleGui {
     was_suspended_before_debug: bool,
     preferences: GlobalPreferences,
     tab_uis: HashMap<u64, grimlite_egui::GrimliteUi>,
+    tab_shells: HashMap<u64, grimforge_ui::GrimForgeShell>,
+    tab_locales: HashMap<u64, String>,
     tab_bots: Vec<(u64, Arc<grimlite_bot::Bot>)>,
     active_tab_id: u64,
 }
@@ -130,6 +156,8 @@ impl RuffleGui {
             event_loop,
             preferences,
             tab_uis: HashMap::new(),
+            tab_shells: HashMap::new(),
+            tab_locales: HashMap::new(),
             tab_bots: Vec::new(),
             active_tab_id: 0,
         }
@@ -138,6 +166,14 @@ impl RuffleGui {
     pub fn register_tab(&mut self, tab_id: u64, bot: Arc<grimlite_bot::Bot>) {
         self.tab_uis
             .insert(tab_id, build_grimlite_ui(bot.clone()));
+        let mut shell = grimforge_ui::GrimForgeShell::new(bot.clone());
+        let lang_tag = self.preferences.language().to_string();
+        shell.sync_locale_tag(&lang_tag);
+        if let Some(active_ui) = self.tab_uis.get_mut(&tab_id) {
+            active_ui.set_nav_labels(nav_labels_for(shell.strings()));
+        }
+        self.tab_locales.insert(tab_id, lang_tag);
+        self.tab_shells.insert(tab_id, shell);
         if !self.tab_bots.iter().any(|(id, _)| *id == tab_id) {
             self.tab_bots.push((tab_id, bot));
         }
@@ -159,11 +195,15 @@ impl RuffleGui {
 
     pub fn remove_tab(&mut self, tab_id: u64) {
         self.tab_uis.remove(&tab_id);
+        self.tab_shells.remove(&tab_id);
+        self.tab_locales.remove(&tab_id);
         self.tab_bots.retain(|(id, _)| *id != tab_id);
     }
 
     pub fn clear_tabs(&mut self) {
         self.tab_uis.clear();
+        self.tab_shells.clear();
+        self.tab_locales.clear();
         self.tab_bots.clear();
         self.active_tab_id = 0;
     }
@@ -219,8 +259,42 @@ impl RuffleGui {
                 .send_event(RuffleEvent::GrimliteTabAction(tab_action));
         }
 
+        // Only collect multi-tab snapshots when the active tab is displaying Party synergy,
+        // preserving deterministic tab order and zero deep clones (Arc::clone).
+        let needs_party = self
+            .tab_shells
+            .get(&self.active_tab_id)
+            .is_some_and(grimforge_ui::GrimForgeShell::needs_party_snapshots);
+        let all_tab_snapshots: Vec<_> = if needs_party {
+            self.tab_bots
+                .iter()
+                .filter_map(|(tab_id, _)| {
+                    self.tab_shells
+                        .get(tab_id)
+                        .and_then(grimforge_ui::GrimForgeShell::synced_snapshot)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut shell_output = grimforge_ui::ShellOutput::default();
+        let mut dialog_sender = None;
         if let Some(active_ui) = self.tab_uis.get_mut(&self.active_tab_id) {
-            active_ui.show(egui_ctx, egui_ui);
+            if let Some(shell) = self.tab_shells.get_mut(&self.active_tab_id) {
+                let locale_tag = locale.to_string();
+                if self.tab_locales.get(&self.active_tab_id).map(String::as_str)
+                    != Some(locale_tag.as_str())
+                {
+                    shell.sync_locale_tag(&locale_tag);
+                    active_ui.set_nav_labels(nav_labels_for(shell.strings()));
+                    self.tab_locales.insert(self.active_tab_id, locale_tag);
+                }
+                active_ui.show_nav_bar(egui_ctx, egui_ui, |ui| {
+                    shell.show_command_bar_actions(egui_ctx, ui);
+                });
+            } else {
+                active_ui.show_nav_bar(egui_ctx, egui_ui, |_| {});
+            }
             let launches = active_ui.take_pending_launches();
             if !launches.is_empty() {
                 let _ = self.event_loop.send_event(RuffleEvent::GrimliteTabAction(
@@ -233,6 +307,128 @@ impl RuffleGui {
                     .event_loop
                     .send_event(RuffleEvent::GrimliteVirtualKeys(key_actions));
             }
+            let about_clicked = active_ui.take_about_clicked();
+            let dock_request = active_ui.take_dock_request();
+            if let Some(shell) = self.tab_shells.get_mut(&self.active_tab_id) {
+                if about_clicked {
+                    shell.toggle_about();
+                }
+                if dock_request == Some("accounts") {
+                    shell.open_accounts_panel();
+                }
+                shell_output = shell.show(egui_ctx, egui_ui, &all_tab_snapshots);
+                dialog_sender = Some(shell.dialog_event_sender());
+            }
+            // Same-frame inline tool hosting: sync slot rect before rendering tool windows.
+            active_ui.set_docked_tool(shell_output.hosted_tool);
+            active_ui.show_tool_windows(egui_ctx);
+        }
+        if let (Some(req), Some(tx)) = (shell_output.gbot_dialog_request, dialog_sender) {
+            let ctx_clone = egui_ctx.clone();
+            match req {
+                grimforge_ui::GbotDialogRequest::PickForPatch => {
+                    let dialog = AsyncFileDialog::new()
+                        .add_filter("Grimoire Bot", &["gbot", "json"]);
+                    if let Some(fut) = self
+                        .dialogs
+                        .file_picker()
+                        .show_dialog(dialog, |d| d.pick_file())
+                    {
+                        tokio::spawn(async move {
+                            let Some(handle) = fut.await else {
+                                return;
+                            };
+                            let path = handle.path().to_path_buf();
+                            let file_name = path
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or("patched.gbot")
+                                .to_string();
+                            let result = fs::read_to_string(&path).map_err(|e| e.to_string());
+                            let _ = tx.send(grimforge_ui::GbotDialogEvent::PickedForPatch {
+                                file_name,
+                                result,
+                            });
+                            ctx_clone.request_repaint();
+                        });
+                    }
+                }
+                grimforge_ui::GbotDialogRequest::SaveCompiled {
+                    suggested_name,
+                    contents,
+                } => {
+                    let dialog = AsyncFileDialog::new()
+                        .add_filter("Grimoire Bot", &["gbot"])
+                        .set_file_name(&suggested_name);
+                    if let Some(fut) = self
+                        .dialogs
+                        .file_picker()
+                        .show_dialog(dialog, |d| d.save_file())
+                    {
+                        tokio::spawn(async move {
+                            let Some(handle) = fut.await else {
+                                return;
+                            };
+                            let path = handle.path().to_path_buf();
+                            let result = fs::write(&path, contents)
+                                .map(|()| path.display().to_string())
+                                .map_err(|e| e.to_string());
+                            let _ = tx.send(grimforge_ui::GbotDialogEvent::SavedCompiled { result });
+                            ctx_clone.request_repaint();
+                        });
+                    }
+                }
+            }
+        }
+        if !shell_output.apply_maid_configs.is_empty() {
+            let mut report = grimforge_ui::MaidPushReport::default();
+            for (target_user, maid_cfg) in shell_output.apply_maid_configs {
+                let mut found = false;
+                let mut logged_in_match = false;
+                for (_, tab_bot) in &self.tab_bots {
+                    let snap = tab_bot.player_snapshot();
+                    if snap.username.eq_ignore_ascii_case(&target_user) {
+                        found = true;
+                        if !snap.logged_in {
+                            continue;
+                        }
+                        logged_in_match = true;
+                        tab_bot.maid.update_config(|cfg| {
+                            cfg.target = maid_cfg.Target.clone();
+                            cfg.skill_list = maid_cfg.SkillList.clone();
+                            cfg.safe_skill_list = maid_cfg.SafeSkillList.clone();
+                            cfg.relog_delay = maid_cfg.RelogDelay;
+                            cfg.skill_delay = maid_cfg.SkillDelay;
+                            cfg.safe_skill_hp = u32::from(maid_cfg.SafeSkillHP);
+                            cfg.anti_counter = maid_cfg.AntiCounter;
+                            cfg.copy_walk = maid_cfg.CopyWalk;
+                            cfg.wait_skill = maid_cfg.WaitSkill;
+                            cfg.stop_failed_goto = maid_cfg.StopFailedGoto;
+                            cfg.stop_failed_goto_limit = u32::from(maid_cfg.StopFailedGotoLimit);
+                            cfg.safe_skill = maid_cfg.SafeSkill;
+                            cfg.party_cmd = maid_cfg.PartyCmd;
+                            cfg.use_smart_combat = maid_cfg.UseSmartCombat;
+                        });
+                        report.updated.push(target_user.clone());
+                        break;
+                    }
+                }
+                if !found {
+                    report.not_found.push(target_user);
+                } else if !logged_in_match {
+                    report.not_logged_in.push(target_user);
+                }
+            }
+            if let Some(shell) = self.tab_shells.get(&self.active_tab_id) {
+                shell.report_maid_push_result(&report);
+            }
+        }
+        if let Some(next_locale) = shell_output.requested_locale
+            && let Ok(lang_id) = next_locale.as_lang_tag().parse()
+        {
+            let _ = self
+                .preferences
+                .write_preferences(|writer| writer.set_language(lang_id));
         }
 
         if let Some(player) = player {
@@ -372,7 +568,12 @@ impl RuffleGui {
             .tab_uis
             .get(&self.active_tab_id)
             .is_some_and(grimlite_egui::GrimliteUi::has_open_window);
+        let dock_open = self
+            .tab_shells
+            .get(&self.active_tab_id)
+            .is_some_and(grimforge_ui::GrimForgeShell::has_open_overlay);
         active_open
+            || dock_open
             || self.is_active_tab_low_resource()
             || !self.prompts.is_empty()
             || self.context_menu.is_some()

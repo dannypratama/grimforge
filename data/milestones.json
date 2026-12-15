@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": true,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "yearsPlayed": [
+    {
+      "years": 6,
+      "badgeName": "6 Years Played",
+      "rewards": ["LightMage", "Dark Sun Mage"],
+      "checkAnyItem": ["Light Mage", "LightMage", "Dark Sun Mage"],
+      "highlight": "+25% XP / Gold / Rep / Class Points gear",
+      "priority": "medium"
+    },
+    {
+      "years": 7,
+      "badgeName": "7 Years Played",
+      "rewards": ["Bright Star Cape", "Dark Star Cape"],
+      "checkAnyItem": ["Bright Star Cape", "Dark Star Cape"],
+      "highlight": "+25% XP / Gold / Rep / Class Points capes",
+      "priority": "medium"
+    },
+    {
+      "years": 8,
+      "badgeName": "8 Years Played",
+      "rewards": ["NostalgiaQuest Access (/join nostalgiaquest)"],
+      "checkAnyItem": ["Dual Blinding Light of Destiny", "Dual Necrotic Sword of Doom", "Dual Exalted Apotheosis"],
+      "highlight": "Dual Wield weapon conversion for multiple Forge copies",
+      "priority": "high"
+    },
+    {
+      "years": 9,
+      "badgeName": "9 Years Played",
+      "rewards": ["Shadowfall Fortress House"],
+      "checkAnyItem": ["Shadowfall Fortress"],
+      "highlight": "Free house with built-in Bank throne",
+      "priority": "low"
+    },
+    {
+      "years": 10,
+      "badgeName": "10 Years Played",
+      "rewards": ["HighSeas Commander"],
+      "checkAnyItem": ["HighSeas Commander"],
+      "highlight": "Free veteran class at /join highseas",
+      "priority": "medium"
+    },
+    {
+      "years": 11,
+      "badgeName": "11 Years Played",
+      "rewards": ["1,000 Free ACs", "Blades of Honor"],
+      "checkAnyItem": ["Blades of Honor"],
+      "highlight": "1,000 Free ACs + Blades of Honor (+25% dmgAll zero-grind weapon)",
+      "priority": "critical"
+    },
+    {
+      "years": 15,
+      "badgeName": "15 Years Played",
+      "rewards": ["Milestone IoDA (+1 Bonus IoDA on first 6 redemptions)"],
+      "checkAnyItem": ["Epic Item of Digital Awesomeness", "Bonus Item of Digital Awesomeness"],
+      "highlight": "Free Milestone IoDA + Bonus IoDA — check IoDA anti-regret guide first!",
+      "priority": "critical"
+    }
+  ],
+  "upholderBadgeYears": {
+    "1st Upholder": 2009,
+    "2nd Upholder": 2010,
+    "3rd Upholder": 2011,
+    "4th Upholder": 2012,
+    "5th Upholder": 2013,
+    "6th Upholder": 2014,
+    "7th Upholder": 2015,
+    "8th Upholder": 2016,
+    "9th Upholder": 2017,
+    "10th Upholder": 2018,
+    "11th Upholder": 2019,
+    "12th Upholder": 2020,
+    "13th Upholder": 2021,
+    "14th Upholder": 2022,
+    "15th Upholder": 2023,
+    "16th Upholder": 2024,
+    "17th Upholder": 2025,
+    "18th Upholder": 2026
+  }
+}

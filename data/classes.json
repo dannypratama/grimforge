@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": true,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "classes": [
+    {
+      "name": "ArchMage",
+      "tier": "endgame",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 100 },
+      "enhancementRecipeId": "caster_wizard",
+      "prerequisites": ["Level 100", "ArchMage questline (/join archmage)"],
+      "skillRotation": []
+    },
+    {
+      "name": "Legion Revenant",
+      "tier": "endgame",
+      "roles": ["farm", "support", "solo", "ultra"],
+      "rolePriority": { "farm": 95, "support": 92, "solo": 82, "ultra": 96 },
+      "enhancementRecipeId": "caster_wizard",
+      "prerequisites": ["Infinite Legion Dark Caster", "Level 80", "Legion Fealty 1-3"],
+      "skillRotation": [
+        { "index": "4", "text": "Depraved Empowerment" },
+        { "index": "2", "text": "Atramentous Shade" },
+        { "index": "3", "text": "Wicked Purgatory" },
+        { "index": "5", "text": "Anathema" }
+      ]
+    },
+    {
+      "name": "ArchFiend",
+      "tier": "core_support",
+      "roles": ["farm", "support"],
+      "rolePriority": { "farm": 90, "support": 60 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "prerequisites": ["Abyssal Contract / Nulgath Nation farm"],
+      "skillRotation": [
+        { "index": "2", "text": "Abyssal Contract" },
+        { "index": "3", "text": "Fiendish Strike" },
+        { "index": "4", "text": "Infernal Pact" },
+        { "index": "1", "text": "Basic Attack" }
+      ]
+    },
+    {
+      "name": "Vampire Lord",
+      "tier": "mid",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 80 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "prerequisites": ["Mogloween seasonal (October)"],
+      "skillRotation": [
+        { "index": "5", "text": "Aspect of the Bat" },
+        { "index": "2", "text": "Blood Siphon" },
+        { "index": "3", "text": "Ghoul Minion" },
+        { "index": "4", "text": "Vampire's Kiss" }
+      ]
+    },
+    {
+      "name": "Blaze Binder",
+      "tier": "mid",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 78 },
+      "enhancementRecipeId": "caster_wizard",
+      "prerequisites": ["Embersea Rep Rank 10", "DoomWood Rep Rank 10", "Pyromancer", "Necromancer"],
+      "skillRotation": [
+        { "index": "2", "text": "Combustion Blaze" },
+        { "index": "3", "text": "Choking Shadow Smoke" },
+        { "index": "4", "text": "Dark Fire" },
+        { "index": "5", "text": "Fire in Your Skin" }
+      ]
+    },
+    {
+      "name": "Master Ranger",
+      "tier": "mid",
+      "roles": ["farm"],
+      "rolePriority": { "farm": 65 },
+      "enhancementRecipeId": "farm_lucky_hv",
+      "prerequisites": ["Sandsea Rep Rank 10"],
+      "skillRotation": [
+        { "index": "2", "text": "Explosive Arrow" },
+        { "index": "3", "text": "Vampiric Shot" },
+        { "index": "4", "text": "Scorching Arrow" }
+      ]
+    },
+    {
+      "name": "Shaman",
+      "tier": "mid",
+      "roles": ["farm", "solo"],
+      "rolePriority": { "farm": 68, "solo": 55 },
+      "enhancementRecipeId": "caster_wizard",
+      "prerequisites": ["Arcangrove Rep Rank 10"],
+      "skillRotation": [
+        { "index": "2", "text": "Ancestors' Flame" },
+        { "index": "3", "text": "Hydrophobia" },
+        { "index": "4", "text": "Dry Lightning" }
+      ]
+    },
+    {
+      "name": "Void Highlord",
+      "tier": "endgame",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 98 },
+      "enhancementRecipeId": "physical_lucky",
+      "prerequisites": ["15 Roentgenium of Nulgath", "Void Crystal A & B"],
+      "skillRotation": [
+        { "index": "4", "text": "Armageddon" },
+        { "index": "3", "text": "Unshackle", "type": 1, "sType": 1, "safeValue": 60 },
+        { "index": "2", "text": "Highlord's Gaze" },
+        { "index": "1", "text": "Shackle", "type": 1, "sType": 1, "safeValue": 60 }
+      ]
+    },
+    {
+      "name": "Chaos Avenger",
+      "tier": "endgame",
+      "roles": ["solo", "ultra"],
+      "rolePriority": { "solo": 97, "ultra": 94 },
+      "enhancementRecipeId": "physical_lucky",
+      "prerequisites": ["Champion Drakath Insignias (Weekly Ultra)"],
+      "skillRotation": []
+    },
+    {
+      "name": "Verus DoomKnight",
+      "tier": "endgame",
+      "roles": ["solo", "support", "ultra"],
+      "rolePriority": { "solo": 92, "support": 88, "ultra": 92 },
+      "enhancementRecipeId": "physical_lucky",
+      "prerequisites": ["Verus DoomKnight questline (/join terminatemple)"],
+      "skillRotation": []
+    },
+    {
+      "name": "Dragon of Time",
+      "tier": "endgame",
+      "roles": ["solo", "farm"],
+      "rolePriority": { "solo": 86, "farm": 84 },
+      "enhancementRecipeId": "caster_wizard",
+      "prerequisites": ["Dragon of Time questline (/join classhallc)"],
+      "skillRotation": []
+    },
+    {
+      "name": "Arcana Invoker",
+      "tier": "endgame",
+      "roles": ["solo", "farm"],
+      "rolePriority": { "solo": 94, "farm": 92 },
+      "enhancementRecipeId": "caster_wizard",
+      "prerequisites": ["Darkon / Elegy endgame farm or Ultra Drago/Darkon Insignias"],
+      "skillRotation": []
+    },
+    {
+      "name": "LightCaster",
+      "tier": "core_support",
+      "roles": ["solo", "support", "ultra"],
+      "rolePriority": { "solo": 85, "support": 85, "ultra": 86 },
+      "enhancementRecipeId": "caster_wizard",
+      "prerequisites": ["1,000 ACs (Evolved LightCaster Armor) + Level 80 + LightMage"],
+      "skillRotation": [
+        { "index": "2", "text": "Lingering Light" },
+        { "index": "3", "text": "Illuminate" },
+        { "index": "4", "text": "Spotlight" },
+        { "index": "5", "text": "Burned by Light" }
+      ]
+    },
+    {
+      "name": "Lord of Order",
+      "tier": "core_support",
+      "roles": ["support", "ultra"],
+      "rolePriority": { "support": 100, "ultra": 100 },
+      "enhancementRecipeId": "support_lucky",
+      "prerequisites": ["10 Daily Quests at /join battleoff"],
+      "skillRotation": [
+        { "index": "2", "text": "Order of Magnitude" },
+        { "index": "3", "text": "Blessing of Order" },
+        { "index": "4", "text": "Quelling Wave" },
+        { "index": "5", "text": "Ascendancy" }
+      ]
+    },
+    {
+      "name": "ArchPaladin",
+      "tier": "core_support",
+      "roles": ["support", "solo", "ultra"],
+      "rolePriority": { "support": 96, "solo": 80, "ultra": 98 },
+      "enhancementRecipeId": "support_lucky",
+      "prerequisites": ["Good Rep Rank 10 + ArchPaladin questline (/join darkthronehub)"],
+      "skillRotation": [
+        { "index": "2", "text": "Commandment" },
+        { "index": "3", "text": "Hymn of Light" },
+        { "index": "4", "text": "Righteous Seal" },
+        { "index": "5", "text": "Sacred Magic: Eden" }
+      ]
+    },
+    {
+      "name": "StoneCrusher",
+      "tier": "core_support",
+      "roles": ["support", "solo", "ultra"],
+      "rolePriority": { "support": 90, "solo": 72, "ultra": 90 },
+      "enhancementRecipeId": "support_wizard",
+      "prerequisites": ["Arcangrove R10", "Brightoak R10", "Mythsong R10"],
+      "skillRotation": [
+        { "index": "2", "text": "Stalagmite" },
+        { "index": "3", "text": "Echoing Earth" },
+        { "index": "4", "text": "Land's Embrace" },
+        { "index": "5", "text": "Magnitude" }
+      ]
+    },
+    {
+      "name": "Chrono Assassin",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 76 },
+      "enhancementRecipeId": "dodge_thief",
+      "prerequisites": ["12 Svelgr Fangs (/join tachyon)"],
+      "skillRotation": []
+    },
+    {
+      "name": "Chaos Slayer Berserker",
+      "tier": "mid",
+      "roles": ["solo", "farm"],
+      "rolePriority": { "solo": 74, "farm": 72 },
+      "enhancementRecipeId": "physical_lucky",
+      "prerequisites": ["Chaos Rep Rank 10"],
+      "skillRotation": []
+    }
+  ],
+  "utilityPets": [
+    "Sir Ver Bank Pet",
+    "Bank Pet",
+    "Bright Paragon Pet",
+    "Shogun Paragon Pet",
+    "Arcane Paragon Pet",
+    "Crag & Bamboozle",
+    "Drudgen the Assistant",
+    "Nulgath Larvae",
+    "Tendurrr The Assistant",
+    "Ceremonial Assistant Pet",
+    "Nulgath Birthday Gift",
+    "Bounty Hunter's Drone Pet",
+    "Polly Roger"
+  ]
+}

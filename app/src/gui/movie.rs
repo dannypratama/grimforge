@@ -1,4 +1,4 @@
-use crate::gui::MENU_HEIGHT;
+use crate::gui::{LEFT_RAIL_WIDTH, MENU_HEIGHT};
 use ruffle_render_wgpu::descriptors::Descriptors;
 use ruffle_render_wgpu::target::{RenderTarget, RenderTargetFrame};
 use std::borrow::Cow;
@@ -13,21 +13,32 @@ pub struct MovieViewRenderer {
     vertices: wgpu::Buffer,
 }
 
-fn get_vertices(has_menu: bool, height: u32, scale_factor: f64) -> [[f32; 4]; 6] {
-    let top = if has_menu {
+fn get_vertices(
+    has_chrome: bool,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+) -> [[f32; 4]; 6] {
+    let top = if has_chrome {
         let menu_height = MENU_HEIGHT as f64 * scale_factor;
-        1.0 - ((menu_height / height as f64) * 2.0) as f32
+        1.0 - ((menu_height / height.max(1) as f64) * 2.0) as f32
     } else {
         1.0
     };
+    let left = if has_chrome {
+        let rail_width = LEFT_RAIL_WIDTH as f64 * scale_factor;
+        -1.0 + ((rail_width / width.max(1) as f64) * 2.0) as f32
+    } else {
+        -1.0
+    };
     // x y u v
     [
-        [-1.0, top, 0.0, 0.0],  // tl
+        [left, top, 0.0, 0.0],  // tl
         [1.0, top, 1.0, 0.0],   // tr
         [1.0, -1.0, 1.0, 1.0],  // br
         [1.0, -1.0, 1.0, 1.0],  // br
-        [-1.0, -1.0, 0.0, 1.0], // bl
-        [-1.0, top, 0.0, 0.0],  // tl
+        [left, -1.0, 0.0, 1.0], // bl
+        [left, top, 0.0, 0.0],  // tl
     ]
 }
 
@@ -35,7 +46,8 @@ impl MovieViewRenderer {
     pub fn new(
         device: &wgpu::Device,
         surface_format: wgpu::TextureFormat,
-        has_menu: bool,
+        has_chrome: bool,
+        width: u32,
         height: u32,
         scale_factor: f64,
     ) -> Self {
@@ -124,7 +136,7 @@ impl MovieViewRenderer {
         });
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
-            contents: bytemuck::cast_slice(&get_vertices(has_menu, height, scale_factor)),
+            contents: bytemuck::cast_slice(&get_vertices(has_chrome, width, height, scale_factor)),
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         });
 
@@ -139,14 +151,15 @@ impl MovieViewRenderer {
     pub fn update_resolution(
         &self,
         descriptors: &Descriptors,
-        has_menu: bool,
+        has_chrome: bool,
+        width: u32,
         height: u32,
         scale_factor: f64,
     ) {
         descriptors.queue.write_buffer(
             &self.vertices,
             0,
-            bytemuck::cast_slice(&get_vertices(has_menu, height, scale_factor)),
+            bytemuck::cast_slice(&get_vertices(has_chrome, width, height, scale_factor)),
         );
     }
 }

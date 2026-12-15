@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "bboa-aranx",
+  "name": "Burning Blade of Abezeth (+30% dmgAll)",
+  "description": "Solo Aranx in /join celestialarenad for the Burning Blade of Abezeth (+30% dmgAll weapon, Lv 80+).",
+  "provenance": {
+    "verified": false,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15",
+    "notes": "Confirm exact Aranx boss cell name in /join celestialarenad live on first run."
+  },
+  "role": "solo",
+  "recommendedPreset": "all",
+  "map": "celestialarenad",
+  "cell": "r2",
+  "pad": "Left",
+  "quests": [],
+  "drops": ["Burning Blade of Abezeth"],
+  "steps": [
+    { "type": "ensureMap", "map": "celestialarenad", "cell": "r2", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r2", "pad": "Left" },
+    { "type": "killFor", "monster": "Aranx", "itemName": "Burning Blade of Abezeth", "quantity": "1", "isTemp": false }
+  ]
+}

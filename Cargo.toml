@@ -1,12 +1,22 @@
 [workspace]
-members = ["host", "bot", "frontend", "egui_ui", "app", "headless", "android"]
+members = [
+    "host",
+    "bot",
+    "frontend",
+    "egui_ui",
+    "grimforge_core",
+    "grimforge_ui",
+    "app",
+    "headless",
+    "android",
+]
 default-members = ["app"]
 # `ruffle/` is the muktiarafi/ruffle-aqw submodule (Ruffle + Mugetsu 2.0.0 + Turu patches).
 exclude = ["ruffle"]
 resolver = "2"
 
 [workspace.package]
-authors = ["Grimlite Ri contributors"]
+authors = ["Danny Pratama", "Grimlite Ri contributors"]
 edition = "2024"
 license = "GPL-3.0-or-later"
 version = "0.5.2"

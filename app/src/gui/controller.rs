@@ -4,7 +4,7 @@ use crate::backends::DesktopUiBackend;
 use crate::custom_event::RuffleEvent;
 use crate::gui::movie::{MovieView, MovieViewRenderer};
 use crate::gui::theme::ThemeController;
-use crate::gui::{MENU_HEIGHT, RuffleGui};
+use crate::gui::{LEFT_RAIL_WIDTH, MENU_HEIGHT, RuffleGui};
 use crate::player::{LaunchOptions, PlayerController};
 use crate::preferences::GlobalPreferences;
 use anyhow::anyhow;
@@ -245,6 +245,7 @@ impl GuiController {
             &descriptors.device,
             surface_format,
             window.fullscreen().is_none(),
+            size.width,
             size.height,
             window.scale_factor(),
         ));
@@ -381,6 +382,7 @@ impl GuiController {
         self.movie_view_renderer.update_resolution(
             &self.descriptors,
             self.window.fullscreen().is_none(),
+            self.size.width,
             self.size.height,
             self.window.scale_factor(),
         );
@@ -413,7 +415,8 @@ impl GuiController {
         let was_in_top_bar = self.pointer_in_top_bar;
         match event {
             WindowEvent::CursorMoved { position, .. } => {
-                self.pointer_in_top_bar = position.y <= self.height_offset();
+                self.pointer_in_top_bar =
+                    position.y <= self.height_offset() || position.x <= self.left_offset();
             }
             WindowEvent::CursorLeft { .. } => {
                 self.pointer_in_top_bar = false;
@@ -453,10 +456,11 @@ impl GuiController {
 
         self.close_movie(player);
         let h_offset = self.height_offset() as u32;
+        let w_offset = self.left_offset() as u32;
         let movie_view = MovieView::new(
             self.movie_view_renderer.clone(),
             &self.descriptors.device,
-            crate::mugetsu::drawn_len(self.size.width),
+            crate::mugetsu::drawn_len(self.size.width.saturating_sub(w_offset)),
             crate::mugetsu::drawn_len(self.size.height.saturating_sub(h_offset)),
             #[cfg(feature = "tracy_images")]
             self.tracy_frame_captures.clone(),
@@ -499,10 +503,11 @@ impl GuiController {
         player: &mut PlayerController,
     ) -> Option<std::sync::Arc<grimlite_bot::Bot>> {
         let h_offset = self.height_offset() as u32;
+        let w_offset = self.left_offset() as u32;
         let movie_view = MovieView::new(
             self.movie_view_renderer.clone(),
             &self.descriptors.device,
-            crate::mugetsu::drawn_len(self.size.width),
+            crate::mugetsu::drawn_len(self.size.width.saturating_sub(w_offset)),
             crate::mugetsu::drawn_len(self.size.height.saturating_sub(h_offset)),
             #[cfg(feature = "tracy_images")]
             self.tracy_frame_captures.clone(),
@@ -566,7 +571,8 @@ impl GuiController {
             let size = self.size;
             let scale = self.window.scale_factor();
             let h_offset = self.height_offset() as u32;
-            let avail_w = size.width;
+            let w_offset = self.left_offset() as u32;
+            let avail_w = size.width.saturating_sub(w_offset);
             let avail_h = size.height.saturating_sub(h_offset);
             let max_fit_scale = (f64::from(avail_w.max(1)) / 960.0)
                 .min(f64::from(avail_h.max(1)) / 550.0)
@@ -594,19 +600,28 @@ impl GuiController {
         }
     }
 
+    pub fn left_offset(&self) -> f64 {
+        if self.window.fullscreen().is_some() {
+            0.0
+        } else {
+            LEFT_RAIL_WIDTH as f64 * self.window.scale_factor()
+        }
+    }
+
     pub fn window_to_movie_position(&self, position: PhysicalPosition<f64>) -> (f64, f64) {
         // AQW build: (the movie's own pixels are fewer than the window's in Performance
         // mode, see `mugetsu::Performance`.)
         let scale = crate::mugetsu::render_scale();
-        let x = position.x * scale;
+        let x = (position.x - self.left_offset()) * scale;
         let y = (position.y - self.height_offset()) * scale;
         (x, y)
     }
 
     pub fn movie_to_window_position(&self, x: f64, y: f64) -> PhysicalPosition<f64> {
         let scale = crate::mugetsu::render_scale();
+        let x = x / scale + self.left_offset();
         let y = y / scale + self.height_offset();
-        PhysicalPosition::new(x / scale, y)
+        PhysicalPosition::new(x, y)
     }
 
     /// AQW build: runs the UI on this thread, then draws and presents the window frame: on the

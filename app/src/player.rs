@@ -381,7 +381,7 @@ impl ActivePlayer {
         ));
         bot.set_host(flash_host);
 
-        window.set_title("Grimlite Ri");
+        window.set_title(&crate::window_title());
 
         SWF_INFO.with(|i| *i.borrow_mut() = Some(readable_name));
 

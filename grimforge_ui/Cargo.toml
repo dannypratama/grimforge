@@ -1,0 +1,24 @@
+[package]
+name = "grimforge_ui"
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true, features = ["clock", "std"] }
+egui = { workspace = true }
+flate2 = { workspace = true, features = ["rust_backend"] }
+grimforge_core = { path = "../grimforge_core" }
+grimlite_bot = { path = "../bot" }
+image = { workspace = true, features = ["png"] }
+parking_lot = { workspace = true }
+reqwest = { workspace = true, features = ["blocking"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+tracing = { workspace = true }

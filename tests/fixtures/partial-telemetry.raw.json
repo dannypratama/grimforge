@@ -1,0 +1,40 @@
+{
+  "username": "hero_partial",
+  "capturedAt": "2026-12-15T00:00:00Z",
+  "charPageBadges": ["7th Upholder"],
+  "inventory": [
+    {
+      "ItemID": 30001,
+      "CharItemID": 930001,
+      "sName": "Master Ranger",
+      "sES": "ar",
+      "sType": "Class",
+      "sMeta": "44",
+      "bCoins": true,
+      "bEquip": true,
+      "bBank": false,
+      "iQty": 302500,
+      "iStk": 302500,
+      "EnhID": 26394,
+      "EnhLvl": 65,
+      "EnhPatternID": 9
+    },
+    {
+      "ItemID": 30002,
+      "CharItemID": 930002,
+      "sName": "Starter Blade",
+      "sES": "Weapon",
+      "sType": "Sword",
+      "sMeta": "",
+      "bCoins": false,
+      "bEquip": true,
+      "bBank": false,
+      "iQty": 1,
+      "iStk": 1,
+      "EnhID": 26395,
+      "EnhLvl": 65,
+      "EnhPatternID": 9
+    }
+  ],
+  "bank": []
+}

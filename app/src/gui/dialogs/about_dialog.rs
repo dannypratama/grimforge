@@ -5,11 +5,11 @@ use unic_langid::LanguageIdentifier;
 
 const VERGEN_UNKNOWN: &str = "VERGEN_IDEMPOTENT_OUTPUT";
 
-/// Renders the About Ruffle dialog.
+/// Renders the GrimForge About dialog (used in `--gui` menu-bar mode).
 pub fn show_about_dialog(locale: &LanguageIdentifier, egui_ctx: &egui::Context) -> bool {
     let mut keep_open = true;
 
-    egui::Window::new(text(locale, "about-ruffle"))
+    egui::Window::new("About GrimForge")
         .collapsible(false)
         .resizable(false)
         .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
@@ -17,12 +17,40 @@ pub fn show_about_dialog(locale: &LanguageIdentifier, egui_ctx: &egui::Context) 
         .show(egui_ctx, |ui| {
             ui.vertical_centered(|ui| {
                 ui.add(
-                    Image::new(egui::include_image!("../../../assets/about_logo.png"))
-                        .max_width(350.0),
+                    Image::new(egui::include_image!(
+                        "../../../../assets/brand/grimforge-emblem-256.png"
+                    ))
+                    .max_width(72.0),
                 );
-                Grid::new("about_ruffle_version_info")
+                ui.add_space(4.0);
+                ui.add(
+                    Image::new(egui::include_image!(
+                        "../../../../assets/brand/grimforge-wordmark-gold.png"
+                    ))
+                    .max_width(240.0),
+                );
+                ui.add_space(6.0);
+                Grid::new("about_grimforge_version_info")
                     .striped(true)
                     .show(ui, |ui| {
+                        ui.label("Author");
+                        ui.label(grimforge_ui::brand::AUTHOR_DISPLAY);
+                        ui.end_row();
+
+                        ui.label("Repository");
+                        ui.hyperlink_to(
+                            grimforge_ui::brand::REPO_DISPLAY,
+                            grimforge_ui::brand::REPO_URL,
+                        );
+                        ui.end_row();
+
+                        ui.label("Upstream Base");
+                        ui.hyperlink_to(
+                            grimforge_ui::brand::UPSTREAM_DISPLAY,
+                            grimforge_ui::brand::UPSTREAM_URL,
+                        );
+                        ui.end_row();
+
                         ui.label(text(locale, "about-ruffle-version"));
                         ui.label(env!("CARGO_PKG_VERSION"));
                         ui.end_row();
@@ -45,10 +73,7 @@ pub fn show_about_dialog(locale: &LanguageIdentifier, egui_ctx: &egui::Context) 
                         let sha = env!("VERGEN_GIT_SHA");
                         if sha != VERGEN_UNKNOWN {
                             ui.label(text(locale, "about-ruffle-commit-ref"));
-                            ui.hyperlink_to(
-                                sha,
-                                format!("https://github.com/ruffle-rs/ruffle/commit/{sha}"),
-                            );
+                            ui.label(sha);
                             ui.end_row();
                         }
 
@@ -70,23 +95,11 @@ pub fn show_about_dialog(locale: &LanguageIdentifier, egui_ctx: &egui::Context) 
                         ui.end_row();
                     });
 
+                ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    ui.hyperlink_to(
-                        text(locale, "about-ruffle-visit-website"),
-                        "https://ruffle.rs",
-                    );
-                    ui.hyperlink_to(
-                        text(locale, "about-ruffle-visit-github"),
-                        "https://github.com/ruffle-rs/ruffle/",
-                    );
-                    ui.hyperlink_to(
-                        text(locale, "about-ruffle-visit-discord"),
-                        "https://discord.gg/ruffle",
-                    );
-                    ui.hyperlink_to(
-                        text(locale, "about-ruffle-visit-sponsor"),
-                        "https://opencollective.com/ruffle/",
-                    );
+                    ui.hyperlink_to("GrimForge GitHub", grimforge_ui::brand::REPO_URL);
+                    ui.hyperlink_to("Grimlite Ri Upstream", grimforge_ui::brand::UPSTREAM_URL);
+                    ui.hyperlink_to("Ruffle", grimforge_ui::brand::RUFFLE_URL);
                     ui.shrink_width_to_current();
                 });
             })

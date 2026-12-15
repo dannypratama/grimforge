@@ -16,6 +16,13 @@ $ErrorActionPreference = "Stop"
 $RootDir = Split-Path -Parent $PSScriptRoot
 Set-Location $RootDir
 
+if ([string]::IsNullOrWhiteSpace($env:LIBCLANG_PATH)) {
+    $DefaultLlvmBin = "C:\Program Files\LLVM\bin"
+    if (Test-Path (Join-Path $DefaultLlvmBin "libclang.dll")) {
+        $env:LIBCLANG_PATH = $DefaultLlvmBin
+    }
+}
+
 $VersionMatch = Select-String -Path (Join-Path $RootDir "Cargo.toml") -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
 if (-not $VersionMatch) {
     throw "Failed to read workspace version from Cargo.toml"
@@ -27,7 +34,7 @@ $BuildHeadless = $Target -in @("all", "headless")
 
 if (-not $NoBuild) {
     if ($BuildApp) {
-        Write-Host "==> Building grimlite-ri.exe ($Profile)..."
+        Write-Host "==> Building GrimForge ($Profile)..."
         $CargoArgs = @(
             "build", "-p", "grimlite-ri",
             "--manifest-path", (Join-Path $RootDir "Cargo.toml"),
@@ -71,7 +78,8 @@ if ($BuildApp) {
     if (-not (Test-Path $AppExe)) {
         throw "Binary not found at $AppExe"
     }
-    Copy-Item -Path $AppExe -Destination $StageDir -Force
+    $StagedAppExe = Join-Path $StageDir "GrimForge.exe"
+    Copy-Item -Path $AppExe -Destination $StagedAppExe -Force
 
     $BotsSrc = Join-Path $RootDir "bots"
     if (Test-Path $BotsSrc) {
@@ -79,6 +87,12 @@ if ($BuildApp) {
         Copy-Item -Path $BotsSrc -Destination $BotsDst -Recurse -Force
         Get-ChildItem -Path $BotsDst -Filter ".DS_Store" -Recurse -Force | Remove-Item -Force -ErrorAction SilentlyContinue
     }
+
+    $LicenseSrc = Join-Path $RootDir "LICENSE"
+    if (-not (Test-Path $LicenseSrc)) {
+        throw "Required GPL-3.0 LICENSE file not found at $LicenseSrc"
+    }
+    Copy-Item -Path $LicenseSrc -Destination $StageDir -Force
 }
 
 if ($BuildHeadless) {
@@ -96,18 +110,22 @@ if ($Zip) {
     New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
 
     if ($BuildApp) {
-        $AppZip = Join-Path $DistDir "grimlite-ri-$Version-windows-x64.zip"
-        $AppItems = @((Join-Path $StageDir "grimlite-ri.exe"))
+        $AppZip = Join-Path $DistDir "grimforge-$Version-windows-x64.zip"
+        $AppItems = @((Join-Path $StageDir "GrimForge.exe"))
         $StagedBots = Join-Path $StageDir "bots"
         if (Test-Path $StagedBots) {
             $AppItems += $StagedBots
+        }
+        $StagedLicense = Join-Path $StageDir "LICENSE"
+        if (Test-Path $StagedLicense) {
+            $AppItems += $StagedLicense
         }
         Compress-Archive -Path $AppItems -DestinationPath $AppZip -Force
         Write-Host "==> Created archive: $AppZip"
     }
 
     if ($BuildHeadless) {
-        $HeadlessZip = Join-Path $DistDir "grimlite-headless-$Version-windows-x64.zip"
+        $HeadlessZip = Join-Path $DistDir "grimforge-headless-$Version-windows-x64.zip"
         Compress-Archive -Path (Join-Path $StageDir "grimlite-headless.exe") -DestinationPath $HeadlessZip -Force
         Write-Host "==> Created archive: $HeadlessZip"
     }
@@ -117,7 +135,7 @@ if ($Run) {
     $ExeToRun = if ($Target -eq "headless") {
         Join-Path $StageDir "grimlite-headless.exe"
     } else {
-        Join-Path $StageDir "grimlite-ri.exe"
+        Join-Path $StageDir "GrimForge.exe"
     }
     Write-Host "==> Launching $ExeToRun..."
     Start-Process -FilePath $ExeToRun -WorkingDirectory $StageDir

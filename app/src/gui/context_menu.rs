@@ -161,7 +161,7 @@ impl ContextMenu {
                         ui.painter().text(
                             pos2(rect.left() + 13.0 * z, rect.center().y),
                             Align2::LEFT_CENTER,
-                            "Grimlite Ri",
+                            "GrimForge",
                             FontId::proportional(15.0 * z),
                             TEXT,
                         );
@@ -217,16 +217,16 @@ impl ContextMenu {
     }
 }
 
-// --- Grimlite Ri engine panel (aligned with `egui_ui::theme::Palette`) -----------------------
+// --- GrimForge engine panel (aligned with AQW neutral obsidian & gold palette) ---------------
 
 pub(crate) const WIDTH: f32 = 264.0;
-pub(crate) const PANEL: Color32 = Color32::from_rgba_premultiplied(18, 21, 27, 245);
-pub(crate) const EDGE: Color32 = Color32::from_rgb(60, 70, 90);
-pub(crate) const ROW_HOVER: Color32 = Color32::from_rgb(42, 49, 63);
-pub(crate) const TRACK: Color32 = Color32::from_rgb(40, 46, 58);
-pub(crate) const ACCENT: Color32 = Color32::from_rgb(230, 57, 70);
-pub(crate) const TEXT: Color32 = Color32::from_rgb(230, 234, 242);
-pub(crate) const MUTED: Color32 = Color32::from_rgb(142, 153, 173);
+pub(crate) const PANEL: Color32 = Color32::from_rgba_premultiplied(21, 21, 21, 245);
+pub(crate) const EDGE: Color32 = Color32::from_rgb(200, 150, 46);
+pub(crate) const ROW_HOVER: Color32 = Color32::from_rgb(51, 51, 51);
+pub(crate) const TRACK: Color32 = Color32::from_rgb(38, 38, 38);
+pub(crate) const ACCENT: Color32 = Color32::from_rgb(184, 26, 20);
+pub(crate) const TEXT: Color32 = Color32::from_rgb(245, 245, 245);
+pub(crate) const MUTED: Color32 = Color32::from_rgb(165, 158, 145);
 
 /// The graphics API choices on this system, and the values they stand for.
 pub(crate) fn graphics_options() -> (&'static [&'static str], &'static [Option<Graphics>]) {
@@ -295,7 +295,7 @@ pub(crate) fn settings_rows(
         if let Some(choice) = rows.choice(
             ui,
             "Graphics API",
-            "Changing it restarts Grimlite Ri",
+            "Changing it restarts GrimForge",
             options,
             current,
         ) {
@@ -351,7 +351,7 @@ pub(crate) fn settings_rows(
         3072 => "3 GB".to_owned(),
         mb => format!("{mb} MB"),
     };
-    if rows.value(ui, "Memory limit", "Grimlite Ri tries to stay under it", &value)
+    if rows.value(ui, "Memory limit", "GrimForge tries to stay under it", &value)
         && let Some((mb, settled)) =
             memory_limit_rows(ui, z, &format!("memory_{id}"), settings.memory_limit_mb)
     {

@@ -1,0 +1,1046 @@
+//! Audit panel: structured 4-tab AQW progression inspector
+//! (`Overview` | `Book of Lore` | `Gaps` | `Bot Builder`) with GrimForge Toolkit,
+//! Progress Diff, IoDA Advisor, and strict text wrapping with zero overflow.
+
+use crate::actions;
+use crate::bridge::{AccountAnalysis, FlashBridge};
+use crate::i18n::Strings;
+use crate::panels::{AuditTab, PanelState};
+use crate::rail::RailPanel;
+use crate::theme::{
+    AqwPalette, aqw_card, aqw_inset_box, aqw_metric_tile, aqw_primary_button, aqw_secondary_button,
+    kv_row, section_header,
+};
+use crate::{GbotDialogRequest, ShellOutput};
+use egui::{Color32, Context, CornerRadius, Label, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
+use grimforge_core::{
+    BotAdaptContext, CombatRole, EnhanceableSlot, GameCatalog, Priority, SnapshotDiff, YearsSource,
+    compile_mission_spec,
+};
+use grimlite_bot::Bot;
+use std::collections::HashSet;
+use std::sync::Arc;
+
+fn slot_label(slot: EnhanceableSlot) -> &'static str {
+    match slot {
+        EnhanceableSlot::Class => "Class",
+        EnhanceableSlot::Weapon => "Weapon",
+        EnhanceableSlot::Helm => "Helm",
+        EnhanceableSlot::Cape => "Cape",
+    }
+}
+
+fn priority_style(priority: Priority, s: &Strings) -> (&'static str, Color32) {
+    match priority {
+        Priority::Critical => (s.prio_critical, AqwPalette::DANGER_RED),
+        Priority::High => (s.prio_high, AqwPalette::LATENCY_YELLOW),
+        Priority::Medium => (s.prio_medium, AqwPalette::CLASS_CYAN),
+        Priority::Low => (s.prio_low, AqwPalette::TEXT_SECONDARY),
+    }
+}
+
+fn category_label(raw: &str) -> &'static str {
+    match raw {
+        "book_of_lore" => "Book of Lore",
+        "freebies" => "Account Check",
+        "ac_saving" => "AC Saving",
+        "boost_gear" => "Boost Gear",
+        "combat_meta" => "Combat Meta",
+        "daily_shortcut" => "Daily Shortcut",
+        _ => "Progression",
+    }
+}
+
+fn role_label(role: CombatRole) -> &'static str {
+    match role {
+        CombatRole::Farm => "Farm",
+        CombatRole::Solo => "Solo",
+        CombatRole::Support => "Support",
+        CombatRole::Ultra => "Ultra",
+    }
+}
+
+fn years_source_text(src: YearsSource, s: &Strings) -> &'static str {
+    match src {
+        YearsSource::DCreated => s.src_dcreated,
+        YearsSource::YearsPlayedBadge => s.src_charpage_badge,
+        YearsSource::UpholderBadge => s.src_upholder,
+        YearsSource::MilestoneItem => s.src_item_hint,
+        YearsSource::Unknown => s.src_unknown,
+    }
+}
+
+fn pill(ui: &mut Ui, text: &str, color: Color32) {
+    let bg = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 30);
+    egui::Frame::new()
+        .fill(bg)
+        .stroke(Stroke::new(1.0, color))
+        .corner_radius(CornerRadius::same(3))
+        .inner_margin(Margin::symmetric(6, 1))
+        .show(ui, |ui| {
+            ui.label(RichText::new(text).size(10.0).strong().color(color));
+        });
+}
+
+fn wrap_label(ui: &mut Ui, text: RichText) {
+    ui.add(Label::new(text).wrap());
+}
+
+fn diff_has_changes(diff: &SnapshotDiff) -> bool {
+    diff.level_delta.is_some_and(|d| d != 0)
+        || diff.gold_delta.is_some_and(|d| d != 0)
+        || diff.acs_delta.is_some_and(|d| d != 0)
+        || !diff.new_classes.is_empty()
+        || !diff.ranked_up_classes.is_empty()
+        || !diff.new_boost_items.is_empty()
+        || !diff.rep_rank_ups.is_empty()
+        || !diff.enh_level_upgrades.is_empty()
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn show(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    analysis: Option<&Arc<AccountAnalysis>>,
+    state: &mut PanelState,
+    s: &Strings,
+    output: &mut ShellOutput,
+) {
+    let snap = bot.player_snapshot();
+
+    if !snap.logged_in && analysis.is_none() {
+        aqw_card(ui, |ui| {
+            ui.label(
+                RichText::new(s.status_offline)
+                    .strong()
+                    .color(AqwPalette::TEXT_MUTED),
+            );
+            wrap_label(
+                ui,
+                RichText::new(s.empty_login_audit)
+                    .size(12.0)
+                    .color(AqwPalette::TEXT_SECONDARY),
+            );
+        });
+        return;
+    }
+
+    let Some(data) = analysis else {
+        aqw_card(ui, |ui| {
+            kv_row(ui, s.lbl_account, &snap.username, AqwPalette::GOLD_SOFT);
+            kv_row(ui, s.lbl_level, &snap.level.to_string(), Color32::WHITE);
+            let loc = if snap.map.is_empty() {
+                "-".to_string()
+            } else {
+                format!("{} / {} ({})", snap.map, snap.cell, snap.pad)
+            };
+            kv_row(ui, s.lbl_map_cell, &loc, AqwPalette::CLASS_CYAN);
+            ui.add_space(4.0);
+            let msg = if bridge.is_busy() {
+                s.lbl_auto_sync
+            } else {
+                s.empty_sync_audit
+            };
+            wrap_label(
+                ui,
+                RichText::new(msg)
+                    .size(12.0)
+                    .color(AqwPalette::TEXT_SECONDARY),
+            );
+        });
+        return;
+    };
+
+    let report = &data.audit;
+    let unclaimed_count = report.unclaimed_milestones.len();
+    let gaps_count = report.missing_core_classes.len() + report.applicable_secrets.len();
+
+    let bol_tab_label = if unclaimed_count > 0 {
+        format!("{} ({unclaimed_count})", s.tab_audit_bol)
+    } else {
+        s.tab_audit_bol.to_string()
+    };
+    let gaps_tab_label = if gaps_count > 0 {
+        format!("{} ({gaps_count})", s.tab_audit_gaps)
+    } else {
+        s.tab_audit_gaps.to_string()
+    };
+
+    ui.columns(4, |cols| {
+        for (idx, (tab, label)) in [
+            (AuditTab::Overview, s.tab_audit_overview.to_string()),
+            (AuditTab::BookOfLore, bol_tab_label),
+            (AuditTab::Gaps, gaps_tab_label),
+            (AuditTab::Builder, s.tab_audit_builder.to_string()),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let w = cols[idx].available_width().max(64.0);
+            if aqw_secondary_button(
+                &mut cols[idx],
+                &label,
+                state.audit_tab == tab,
+                vec2(w, 25.0),
+            )
+            .clicked()
+            {
+                state.audit_tab = tab;
+            }
+        }
+    });
+
+    ui.add_space(4.0);
+
+    match state.audit_tab {
+        AuditTab::Overview => {
+            show_overview_tab(ctx, ui, bot, catalog, bridge, data, state, s, output);
+        }
+        AuditTab::BookOfLore => show_book_of_lore_tab(ui, catalog.map(Arc::as_ref), data, s),
+        AuditTab::Gaps => show_gaps_tab(ui, catalog.map(Arc::as_ref), bridge, data, state, s),
+        AuditTab::Builder => {
+            show_builder_tab(
+                ui,
+                bot,
+                catalog.map(Arc::as_ref),
+                bridge,
+                data,
+                state,
+                s,
+                output,
+            );
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_overview_tab(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    data: &Arc<AccountAnalysis>,
+    state: &mut PanelState,
+    s: &Strings,
+    output: &mut ShellOutput,
+) {
+    let report = &data.audit;
+    let enh_gap_count = actions::enhancement_gaps(data);
+
+    ui.columns(3, |cols| {
+        let years_val = report
+            .estimated_years_played
+            .map(|y| format!("{y}+"))
+            .unwrap_or_else(|| "?".to_string());
+        let years_col = if report.estimated_years_played.is_some() {
+            AqwPalette::GOLD_SOFT
+        } else {
+            AqwPalette::LATENCY_YELLOW
+        };
+        aqw_metric_tile(&mut cols[0], s.metric_years, &years_val, years_col);
+
+        let gaps_color = if enh_gap_count > 0 {
+            AqwPalette::LATENCY_YELLOW
+        } else {
+            AqwPalette::ONLINE_GREEN
+        };
+        aqw_metric_tile(
+            &mut cols[1],
+            s.metric_gaps,
+            &enh_gap_count.to_string(),
+            gaps_color,
+        );
+
+        let forge_val = report
+            .blacksmithing_rank
+            .map(|r| format!("R{r}/10"))
+            .unwrap_or_else(|| "-".to_string());
+        aqw_metric_tile(
+            &mut cols[2],
+            s.metric_forge,
+            &forge_val,
+            AqwPalette::XP_PURPLE,
+        );
+    });
+
+    // Flagship GrimForge 1-click Toolkit
+    section_header(ui, s.sec_toolkit);
+    aqw_card(ui, |ui| {
+        let busy = bridge.is_busy();
+        ui.spacing_mut().item_spacing.y = 5.0;
+
+        ui.columns(2, |cols| {
+            let w0 = cols[0].available_width().max(110.0);
+            let enh_label = if enh_gap_count > 0 {
+                format!("{} ({enh_gap_count})", s.act_enhance)
+            } else {
+                s.act_enhance_none.to_string()
+            };
+            let enh_resp = if enh_gap_count > 0 {
+                aqw_primary_button(&mut cols[0], &enh_label, vec2(w0, 26.0))
+            } else {
+                aqw_secondary_button(&mut cols[0], &enh_label, false, vec2(w0, 26.0))
+            };
+            if enh_resp.on_hover_text(s.qa_enhance_tip).clicked() && !busy {
+                if enh_gap_count > 0 {
+                    actions::auto_enhance(ctx, bot, catalog, bridge, state, data);
+                } else {
+                    output.switch_panel = Some(RailPanel::Loadout);
+                }
+            }
+
+            let w1 = cols[1].available_width().max(110.0);
+            if aqw_primary_button(&mut cols[1], s.btn_equip_loadout, vec2(w1, 26.0))
+                .on_hover_text(s.tip_loadout)
+                .clicked()
+                && !busy
+            {
+                actions::equip_loadout(ctx, bot, bridge, state, data);
+            }
+        });
+
+        ui.columns(2, |cols| {
+            let w0 = cols[0].available_width().max(110.0);
+            if aqw_secondary_button(&mut cols[0], s.btn_match_race_now, false, vec2(w0, 25.0))
+                .on_hover_text(s.tip_race)
+                .clicked()
+                && !busy
+            {
+                actions::match_race(ctx, bot, bridge, state, data);
+            }
+
+            let w1 = cols[1].available_width().max(110.0);
+            if aqw_secondary_button(&mut cols[1], s.act_build_bot, false, vec2(w1, 25.0))
+                .on_hover_text(s.tip_build_bot)
+                .clicked()
+            {
+                state.audit_tab = AuditTab::Builder;
+                if state.compiled_gbot.is_none() {
+                    rebuild_selected_mission(catalog.map(Arc::as_ref), data, state, bridge);
+                }
+            }
+        });
+
+        ui.columns(2, |cols| {
+            let w0 = cols[0].available_width().max(110.0);
+            if aqw_secondary_button(&mut cols[0], s.act_party, false, vec2(w0, 25.0))
+                .on_hover_text(s.tip_party)
+                .clicked()
+            {
+                output.switch_panel = Some(RailPanel::Party);
+            }
+
+            let w1 = cols[1].available_width().max(110.0);
+            if aqw_secondary_button(&mut cols[1], s.act_export, false, vec2(w1, 25.0))
+                .on_hover_text(s.tip_export)
+                .clicked()
+            {
+                actions::export_report(ctx, data, bridge, s);
+            }
+        });
+    });
+
+    if let Some(diff) = &report.diff
+        && diff_has_changes(diff)
+    {
+        section_header(ui, s.sec_progress);
+        aqw_card(ui, |ui| {
+            if let Some(dl) = diff.level_delta
+                && dl != 0
+            {
+                kv_row(
+                    ui,
+                    s.lbl_level,
+                    &format!("{dl:+}"),
+                    AqwPalette::ONLINE_GREEN,
+                );
+            }
+            if let Some(dg) = diff.gold_delta
+                && dg != 0
+            {
+                kv_row(
+                    ui,
+                    s.lbl_gold,
+                    &format_signed(dg),
+                    if dg > 0 {
+                        AqwPalette::GOLD_BRIGHT
+                    } else {
+                        AqwPalette::DANGER_RED
+                    },
+                );
+            }
+            if let Some(da) = diff.acs_delta
+                && da != 0
+            {
+                kv_row(
+                    ui,
+                    s.lbl_acs,
+                    &format_signed(da),
+                    if da > 0 {
+                        AqwPalette::CLASS_CYAN
+                    } else {
+                        AqwPalette::DANGER_RED
+                    },
+                );
+            }
+            if !diff.new_classes.is_empty() {
+                kv_row(
+                    ui,
+                    s.lbl_new_classes,
+                    &diff.new_classes.join(", "),
+                    AqwPalette::CLASS_CYAN,
+                );
+            }
+            if !diff.new_boost_items.is_empty() {
+                kv_row(
+                    ui,
+                    s.lbl_new_boosts,
+                    &diff.new_boost_items.join(", "),
+                    AqwPalette::GOLD_SOFT,
+                );
+            }
+            if !diff.enh_level_upgrades.is_empty() {
+                let items: Vec<String> = diff
+                    .enh_level_upgrades
+                    .iter()
+                    .map(|u| format!("{} (Lv {} -> {})", u.name, u.from_level, u.to_level))
+                    .collect();
+                kv_row(
+                    ui,
+                    s.lbl_enh_upgrades,
+                    &items.join(", "),
+                    AqwPalette::ONLINE_GREEN,
+                );
+            }
+            if !diff.ranked_up_classes.is_empty() {
+                let items: Vec<String> = diff
+                    .ranked_up_classes
+                    .iter()
+                    .map(|r| format!("{} R{}->R{}", r.name, r.from_rank, r.to_rank))
+                    .collect();
+                kv_row(
+                    ui,
+                    s.lbl_class_rank_ups,
+                    &items.join(", "),
+                    AqwPalette::CLASS_CYAN,
+                );
+            }
+            if !diff.rep_rank_ups.is_empty() {
+                let items: Vec<String> = diff
+                    .rep_rank_ups
+                    .iter()
+                    .map(|r| format!("{} R{}->R{}", r.name, r.from_rank, r.to_rank))
+                    .collect();
+                kv_row(ui, s.lbl_rank_ups, &items.join(", "), AqwPalette::XP_PURPLE);
+            }
+        });
+    }
+
+    ui.add_space(4.0);
+    aqw_card(ui, |ui| {
+        kv_row(
+            ui,
+            s.lbl_account,
+            &format!("{} (Lv {})", report.username, report.reference_level),
+            AqwPalette::GOLD_SOFT,
+        );
+        if let Some(gold) = report.gold {
+            kv_row(
+                ui,
+                s.lbl_gold,
+                &format_number(gold),
+                AqwPalette::GOLD_BRIGHT,
+            );
+        }
+        if let Some(acs) = report.acs {
+            kv_row(ui, s.lbl_acs, &format_number(acs), AqwPalette::CLASS_CYAN);
+        }
+        kv_row(
+            ui,
+            s.metric_years,
+            &format!(
+                "{} ({})",
+                report
+                    .estimated_years_played
+                    .map(|y| format!("{y}+ yrs"))
+                    .unwrap_or_else(|| "?".to_string()),
+                years_source_text(report.years_source, s)
+            ),
+            AqwPalette::TEXT_PRIMARY,
+        );
+    });
+
+    section_header(ui, s.sec_enh_audit);
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        for step in &report.enhancements.steps {
+            let needs = step.needs_level_upgrade || step.needs_pattern_change;
+            let status_col = if step.needs_level_upgrade {
+                AqwPalette::DANGER_RED
+            } else if needs || step.current_level < step.target_level {
+                AqwPalette::LATENCY_YELLOW
+            } else {
+                AqwPalette::ONLINE_GREEN
+            };
+            aqw_inset_box(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.horizontal_wrapped(|ui| {
+                    pill(ui, slot_label(step.slot), AqwPalette::GOLD_TEXT);
+                    ui.label(
+                        RichText::new(&step.item_name)
+                            .size(12.0)
+                            .strong()
+                            .color(Color32::WHITE),
+                    );
+                });
+                let cur_name = step
+                    .current_special
+                    .as_deref()
+                    .unwrap_or(&step.current_pattern);
+                wrap_label(
+                    ui,
+                    RichText::new(format!(
+                        "{cur_name} Lv {}  ->  {} Lv {}",
+                        step.current_level, step.target_enhancement, step.target_level
+                    ))
+                    .size(11.5)
+                    .color(status_col),
+                );
+            });
+        }
+    });
+
+    if !report.owned_meta_classes.is_empty() {
+        section_header(ui, s.sec_owned_classes);
+        aqw_card(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(5.0, 5.0);
+                for cls in &report.owned_meta_classes {
+                    pill(
+                        ui,
+                        &format!("{} R{}", cls.name, cls.rank),
+                        AqwPalette::CLASS_CYAN,
+                    );
+                }
+            });
+        });
+    }
+}
+
+fn show_book_of_lore_tab(
+    ui: &mut Ui,
+    catalog: Option<&GameCatalog>,
+    data: &AccountAnalysis,
+    s: &Strings,
+) {
+    let report = &data.audit;
+    let owned_lower: HashSet<String> = data
+        .snapshot
+        .items
+        .iter()
+        .map(|i| i.name.to_ascii_lowercase())
+        .collect();
+
+    section_header(ui, s.sec_tier0);
+
+    aqw_card(ui, |ui| {
+        if let Some(years) = report.estimated_years_played {
+            ui.horizontal_wrapped(|ui| {
+                pill(ui, &format!("{years}+ Years"), AqwPalette::GOLD_SOFT);
+                ui.label(
+                    RichText::new(years_source_text(report.years_source, s))
+                        .size(11.5)
+                        .color(AqwPalette::TEXT_SECONDARY),
+                );
+            });
+            ui.add_space(3.0);
+            if report.unclaimed_milestones.is_empty() {
+                wrap_label(
+                    ui,
+                    RichText::new(s.all_milestones_claimed)
+                        .size(12.0)
+                        .color(AqwPalette::ONLINE_GREEN),
+                );
+            } else {
+                wrap_label(
+                    ui,
+                    RichText::new(s.bol_where_to_claim)
+                        .size(11.5)
+                        .color(AqwPalette::GOLD_TEXT),
+                );
+            }
+        } else {
+            wrap_label(
+                ui,
+                RichText::new(s.bol_age_unknown)
+                    .size(12.0)
+                    .color(AqwPalette::LATENCY_YELLOW),
+            );
+        }
+    });
+
+    if let Some(cat) = catalog {
+        let mut entries: Vec<_> = cat
+            .milestones
+            .years_played
+            .iter()
+            .map(|m| {
+                let claimed = m
+                    .check_any_item
+                    .iter()
+                    .any(|item| owned_lower.contains(&item.to_ascii_lowercase()));
+                let state_rank = if claimed {
+                    1
+                } else if report
+                    .estimated_years_played
+                    .is_some_and(|years| m.years <= years)
+                {
+                    0
+                } else {
+                    2
+                };
+                (m, state_rank)
+            })
+            .collect();
+        entries.sort_by_key(|(m, rank)| (*rank, std::cmp::Reverse(m.years)));
+
+        ui.add_space(4.0);
+        aqw_card(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            for (m, state_rank) in entries {
+                let (badge_txt, badge_col) = match state_rank {
+                    0 => (s.bol_unclaimed, priority_style(m.priority, s).1),
+                    1 => (s.bol_claimed, AqwPalette::ONLINE_GREEN),
+                    _ => (s.bol_locked, AqwPalette::TEXT_MUTED),
+                };
+
+                let border_col = if state_rank == 0 {
+                    badge_col
+                } else {
+                    AqwPalette::BORDER_CTRL
+                };
+                let frame = egui::Frame::new()
+                    .fill(AqwPalette::BG_INPUT)
+                    .stroke(Stroke::new(1.0, border_col))
+                    .corner_radius(CornerRadius::same(3))
+                    .inner_margin(Margin::same(8));
+                let target_w = (ui.available_width() - frame.total_margin().sum().x)
+                    .floor()
+                    .max(60.0);
+                frame.show(ui, |ui| {
+                    ui.set_width(target_w);
+                    ui.set_max_width(target_w);
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    ui.horizontal_wrapped(|ui| {
+                        pill(ui, badge_txt, badge_col);
+                        ui.label(RichText::new(&m.badge_name).size(12.0).strong().color(
+                            if state_rank == 2 {
+                                AqwPalette::TEXT_MUTED
+                            } else {
+                                Color32::WHITE
+                            },
+                        ));
+                    });
+                    wrap_label(
+                        ui,
+                        RichText::new(&m.highlight)
+                            .size(11.5)
+                            .color(if state_rank == 2 {
+                                AqwPalette::TEXT_MUTED
+                            } else {
+                                AqwPalette::TEXT_SECONDARY
+                            }),
+                    );
+                    if state_rank == 0 && !m.rewards.is_empty() {
+                        wrap_label(
+                            ui,
+                            RichText::new(m.rewards.join(" + "))
+                                .size(11.0)
+                                .color(AqwPalette::GOLD_SOFT),
+                        );
+                    }
+                });
+            }
+        });
+    }
+
+    // IoDA Anti-Regret Advisor & Filtered Picks
+    section_header(ui, s.sec_ioda);
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        if !report.ioda_advice.anti_regret_rules.is_empty() {
+            ui.label(
+                RichText::new(s.sec_ioda_rules)
+                    .size(10.5)
+                    .strong()
+                    .color(AqwPalette::LATENCY_YELLOW),
+            );
+            aqw_inset_box(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                for rule in &report.ioda_advice.anti_regret_rules {
+                    wrap_label(
+                        ui,
+                        RichText::new(format!("• {rule}"))
+                            .size(11.5)
+                            .color(AqwPalette::TEXT_SECONDARY),
+                    );
+                }
+            });
+        }
+
+        ui.label(
+            RichText::new(s.sec_ioda_picks)
+                .size(10.5)
+                .strong()
+                .color(AqwPalette::GOLD_SOFT),
+        );
+        if report.ioda_advice.filtered_picks.is_empty() {
+            wrap_label(
+                ui,
+                RichText::new(s.ioda_none)
+                    .size(12.0)
+                    .color(AqwPalette::ONLINE_GREEN),
+            );
+        } else {
+            for pick in &report.ioda_advice.filtered_picks {
+                aqw_inset_box(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(&pick.name)
+                                .size(12.0)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+                        pill(ui, &pick.category, AqwPalette::GOLD_TEXT);
+                    });
+                    wrap_label(
+                        ui,
+                        RichText::new(&pick.why)
+                            .size(11.5)
+                            .color(AqwPalette::TEXT_SECONDARY),
+                    );
+                });
+            }
+        }
+    });
+}
+
+fn show_gaps_tab(
+    ui: &mut Ui,
+    catalog: Option<&GameCatalog>,
+    bridge: &FlashBridge,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    s: &Strings,
+) {
+    let report = &data.audit;
+
+    section_header(ui, s.sec_missing_classes);
+    aqw_card(ui, |ui| {
+        if report.missing_core_classes.is_empty() {
+            wrap_label(
+                ui,
+                RichText::new(s.all_core_classes_owned)
+                    .size(12.0)
+                    .color(AqwPalette::ONLINE_GREEN),
+            );
+        } else {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            for cls in &report.missing_core_classes {
+                aqw_inset_box(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(&cls.name)
+                                .size(12.0)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+                        for &role in &cls.roles {
+                            pill(ui, role_label(role), AqwPalette::GOLD_TEXT);
+                        }
+                    });
+                    if !cls.prerequisites.is_empty() {
+                        wrap_label(
+                            ui,
+                            RichText::new(cls.prerequisites.join(" · "))
+                                .size(11.0)
+                                .color(AqwPalette::TEXT_SECONDARY),
+                        );
+                    }
+                });
+            }
+        }
+    });
+
+    section_header(ui, s.sec_account_tips);
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        for secret in &report.applicable_secrets {
+            let (prio_txt, prio_col) = priority_style(secret.priority, s);
+            aqw_inset_box(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.horizontal_wrapped(|ui| {
+                    pill(ui, prio_txt, prio_col);
+                    pill(ui, category_label(&secret.category), AqwPalette::TEXT_MUTED);
+                });
+                wrap_label(
+                    ui,
+                    RichText::new(&secret.title)
+                        .size(12.0)
+                        .strong()
+                        .color(Color32::WHITE),
+                );
+                wrap_label(
+                    ui,
+                    RichText::new(&secret.advice)
+                        .size(11.5)
+                        .color(AqwPalette::TEXT_SECONDARY),
+                );
+                if secret.id == "bboa-30-dmgall" {
+                    ui.add_space(2.0);
+                    if aqw_secondary_button(ui, s.btn_build_gbot, false, vec2(108.0, 22.0))
+                        .clicked()
+                    {
+                        state.selected_mission_id = "bboa-aranx".to_string();
+                        state.audit_tab = AuditTab::Builder;
+                        rebuild_selected_mission(catalog, data, state, bridge);
+                    }
+                }
+            });
+        }
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_builder_tab(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&GameCatalog>,
+    bridge: &FlashBridge,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    s: &Strings,
+    output: &mut ShellOutput,
+) {
+    section_header(ui, s.sec_gbot_gen);
+    let Some(cat) = catalog else {
+        aqw_card(ui, |ui| {
+            wrap_label(
+                ui,
+                RichText::new(s.catalog_error).color(AqwPalette::DANGER_RED),
+            );
+        });
+        return;
+    };
+
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        for mission in &cat.missions {
+            let active = state.selected_mission_id == mission.id;
+            let full_w = ui.available_width().max(180.0);
+            if aqw_secondary_button(ui, &mission.name, active, vec2(full_w, 25.0)).clicked() {
+                state.selected_mission_id = mission.id.clone();
+                rebuild_selected_mission(Some(cat), data, state, bridge);
+            }
+        }
+
+        ui.add_space(2.0);
+        if aqw_primary_button(ui, s.btn_build_gbot, vec2(124.0, 26.0)).clicked() {
+            rebuild_selected_mission(Some(cat), data, state, bridge);
+        }
+
+        if let Some(compiled) = &state.compiled_gbot {
+            ui.add_space(4.0);
+            kv_row(
+                ui,
+                s.lbl_selected_class,
+                compiled.summary.chosen_class.as_deref().unwrap_or("-"),
+                AqwPalette::CLASS_CYAN,
+            );
+            let preflight_desc = if compiled.summary.preflight_items.is_empty() {
+                "-".to_string()
+            } else {
+                compiled.summary.preflight_items.join(", ")
+            };
+            kv_row(
+                ui,
+                s.lbl_preflight_gear,
+                &preflight_desc,
+                AqwPalette::GOLD_SOFT,
+            );
+            kv_row(
+                ui,
+                s.lbl_target_server,
+                &compiled.summary.server,
+                Color32::WHITE,
+            );
+
+            if !data.loadouts.needs_enhancement_first.is_empty() {
+                wrap_label(
+                    ui,
+                    RichText::new(format!(
+                        "{} ({})",
+                        s.enh_blocked_note, data.loadouts.needs_enhancement_first[0].name
+                    ))
+                    .size(11.5)
+                    .color(AqwPalette::LATENCY_YELLOW),
+                );
+            }
+
+            ui.horizontal(|ui| {
+                if aqw_secondary_button(ui, s.tab_steps, !state.gbot_preview_json, vec2(74.0, 22.0))
+                    .clicked()
+                {
+                    state.gbot_preview_json = false;
+                }
+                if aqw_secondary_button(ui, s.tab_json, state.gbot_preview_json, vec2(84.0, 22.0))
+                    .clicked()
+                {
+                    state.gbot_preview_json = true;
+                }
+            });
+
+            aqw_inset_box(ui, |ui| {
+                ScrollArea::vertical()
+                    .id_salt("grimforge_gbot_preview_scroll")
+                    .max_height(180.0)
+                    .show(ui, |ui| {
+                        if state.gbot_preview_json {
+                            let pretty = state.compiled_gbot_pretty.as_deref().unwrap_or("{}");
+                            wrap_label(
+                                ui,
+                                RichText::new(pretty)
+                                    .monospace()
+                                    .size(11.0)
+                                    .color(AqwPalette::TEXT_SECONDARY),
+                            );
+                        } else if let Some(cmds) = compiled.gbot["Commands"]["$values"].as_array() {
+                            for (idx, cmd) in cmds.iter().enumerate() {
+                                let raw_type = cmd["$type"].as_str().unwrap_or("Command");
+                                let short_type = raw_type
+                                    .split(',')
+                                    .next()
+                                    .unwrap_or(raw_type)
+                                    .rsplit('.')
+                                    .next()
+                                    .unwrap_or(raw_type);
+                                let detail = cmd["ItemName"]
+                                    .as_str()
+                                    .or_else(|| cmd["Map"].as_str())
+                                    .or_else(|| cmd["Monster"].as_str())
+                                    .or_else(|| cmd["Name"].as_str())
+                                    .or_else(|| cmd["Cell"].as_str())
+                                    .unwrap_or("");
+                                wrap_label(
+                                    ui,
+                                    RichText::new(format!("{:>2}. {short_type} {detail}", idx + 1))
+                                        .monospace()
+                                        .size(11.5)
+                                        .color(AqwPalette::TEXT_PRIMARY),
+                                );
+                            }
+                        }
+                    });
+            });
+
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if aqw_primary_button(ui, s.btn_load_into_bot, vec2(126.0, 26.0)).clicked() {
+                    let raw_json = state.compiled_gbot_pretty.clone().unwrap_or_else(|| {
+                        serde_json::to_string_pretty(&compiled.gbot)
+                            .unwrap_or_else(|_| "{}".to_string())
+                    });
+                    let bot_name = format!("{}.gbot", state.selected_mission_id);
+                    match bot.load_gbot_str(&bot_name, &raw_json) {
+                        Ok(()) => bridge
+                            .set_ready_message(format!("Loaded `{bot_name}` into Bot Manager.")),
+                        Err(err) => bridge.set_error_message(err),
+                    }
+                }
+
+                if aqw_secondary_button(ui, s.btn_save_gbot, false, vec2(104.0, 26.0)).clicked() {
+                    let contents = state.compiled_gbot_pretty.clone().unwrap_or_else(|| {
+                        serde_json::to_string_pretty(&compiled.gbot)
+                            .unwrap_or_else(|_| "{}".to_string())
+                    });
+                    output.gbot_dialog_request = Some(GbotDialogRequest::SaveCompiled {
+                        suggested_name: format!("{}.gbot", state.selected_mission_id),
+                        contents,
+                    });
+                }
+            });
+        }
+    });
+}
+
+fn format_number(value: i64) -> String {
+    let neg = value < 0;
+    let digits = value.unsigned_abs().to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3 + usize::from(neg));
+    if neg {
+        out.push('-');
+    }
+    for (idx, ch) in digits.chars().enumerate() {
+        let rem = digits.len() - idx;
+        if idx > 0 && rem.is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+fn format_signed(value: i64) -> String {
+    if value > 0 {
+        format!("+{}", format_number(value))
+    } else {
+        format_number(value)
+    }
+}
+
+fn rebuild_selected_mission(
+    catalog: Option<&GameCatalog>,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    bridge: &FlashBridge,
+) {
+    let Some(cat) = catalog else {
+        return;
+    };
+    let Some(spec) = cat
+        .missions
+        .iter()
+        .find(|m| m.id == state.selected_mission_id)
+        .or_else(|| cat.missions.first())
+    else {
+        return;
+    };
+    state.selected_mission_id = spec.id.clone();
+
+    let ctx = BotAdaptContext {
+        catalog: cat,
+        snapshot: &data.snapshot,
+        preferences: &state.preferences,
+        loadouts: &data.loadouts,
+        role: None,
+        preset_key: None,
+        class_override: None,
+    };
+    match compile_mission_spec(spec, &ctx) {
+        Ok(res) => {
+            state.compiled_gbot_pretty = serde_json::to_string_pretty(&res.gbot).ok();
+            state.compiled_gbot = Some(res);
+            bridge.set_ready_message(format!(
+                "Compiled `{}` for {}.",
+                spec.name, data.snapshot.username
+            ));
+        }
+        Err(err) => bridge.set_error_message(err.to_string()),
+    }
+}

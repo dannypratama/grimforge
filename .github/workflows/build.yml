@@ -1,4 +1,4 @@
-name: Build (macOS, Windows, Linux & Android)
+name: Build GrimForge (macOS, Windows, Linux & Android)
 
 on:
   workflow_dispatch:
@@ -53,10 +53,10 @@ jobs:
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Run grimlite_bot tests
-        run: cargo test -p grimlite_bot
+      - name: Run GrimForge & bot tests
+        run: cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot
 
-      - name: Build grimlite-ri (release)
+      - name: Build GrimForge (release)
         run: |
           cargo build --release -p grimlite-ri \
             --no-default-features \
@@ -89,11 +89,11 @@ jobs:
           fi
           ditto -c -k --sequesterRsrc \
             "dist/macos_stage" \
-            "dist/grimlite-ri-${VERSION}-macos-arm64.zip"
+            "dist/grimforge-${VERSION}-macos-arm64.zip"
           cp -R "target/release/bundle/Grimlite Ri Headless.app" "dist/macos_headless_stage/"
           ditto -c -k --sequesterRsrc \
             "dist/macos_headless_stage" \
-            "dist/grimlite-headless-${VERSION}-macos-arm64.zip"
+            "dist/grimforge-headless-${VERSION}-macos-arm64.zip"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
@@ -115,14 +115,17 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
+          components: clippy
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Run grimlite_bot tests
-        run: cargo test -p grimlite_bot
+      - name: Run GrimForge lints & tests
+        run: |
+          cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings
+          cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot -p grimlite_egui
 
-      - name: Build grimlite-ri (release)
+      - name: Build GrimForge (release)
         run: |
           cargo build --release -p grimlite-ri `
             --no-default-features `
@@ -140,13 +143,17 @@ jobs:
             $version = "v$($match.Matches.Groups[1].Value)"
           }
           New-Item -ItemType Directory -Force -Path dist/win_stage | Out-Null
-          Copy-Item "target/release/grimlite-ri.exe" "dist/win_stage/"
+          Copy-Item "target/release/grimlite-ri.exe" "dist/win_stage/GrimForge.exe"
           if (Test-Path "bots") {
             Copy-Item "bots" "dist/win_stage/bots" -Recurse
             Get-ChildItem "dist/win_stage/bots" -Filter ".DS_Store" -Recurse -Force | Remove-Item -Force -ErrorAction SilentlyContinue
           }
-          Compress-Archive -Path "dist/win_stage/*" -DestinationPath "dist/grimlite-ri-$version-windows-x64.zip" -Force
-          Compress-Archive -Path "target/release/grimlite-headless.exe" -DestinationPath "dist/grimlite-headless-$version-windows-x64.zip" -Force
+          if (-not (Test-Path "LICENSE")) {
+            throw "Required GPL-3.0 LICENSE file not found at repository root."
+          }
+          Copy-Item "LICENSE" "dist/win_stage/"
+          Compress-Archive -Path "dist/win_stage/*" -DestinationPath "dist/grimforge-$version-windows-x64.zip" -Force
+          Compress-Archive -Path "target/release/grimlite-headless.exe" -DestinationPath "dist/grimforge-headless-$version-windows-x64.zip" -Force
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -168,6 +175,7 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
+          components: clippy
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
@@ -179,10 +187,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y $(cat .github/linux-dependencies.txt)
 
-      - name: Run grimlite_bot tests
-        run: cargo test -p grimlite_bot
+      - name: Run GrimForge lints & tests
+        run: |
+          cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings
+          cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot
 
-      - name: Build grimlite-ri (release)
+      - name: Build GrimForge (release)
         run: |
           cargo build --release -p grimlite-ri \
             --no-default-features \
@@ -257,8 +267,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y pkg-config libasound2-dev libssl-dev
 
-      - name: Run grimlite_bot tests
-        run: cargo test -p grimlite_bot
+      - name: Run GrimForge & bot tests
+        run: cargo test -p grimforge_core -p grimlite_bot
 
       - name: Decode Android signing keystore
         env:
@@ -289,7 +299,7 @@ jobs:
           fi
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk \
-            "dist/grimlite-ri-${VERSION}-android-arm64-v8a.apk"
+            "dist/grimforge-${VERSION}-android-arm64-v8a.apk"
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4

@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": true,
+    "source": "live-dump",
+    "verifiedAt": "2026-12-15"
+  },
+  "patterns": {
+    "1": "Adventurer",
+    "2": "Fighter",
+    "3": "Thief",
+    "5": "Hybrid",
+    "6": "Wizard",
+    "7": "Healer",
+    "8": "SpellBreaker",
+    "9": "Lucky"
+  },
+  "tiers": {
+    "standard": {
+      "Lucky": { "patternId": 9, "shopId": 763, "verified": true, "unlock": "always" },
+      "Wizard": { "patternId": 6, "shopId": 765, "verified": true, "unlock": "always" },
+      "Fighter": { "patternId": 2, "shopId": 768, "verified": false, "unlock": "always" },
+      "Thief": { "patternId": 3, "shopId": 767, "verified": false, "unlock": "always" },
+      "Healer": { "patternId": 7, "shopId": 762, "verified": false, "unlock": "always" },
+      "Hybrid": { "patternId": 5, "shopId": 766, "verified": false, "unlock": "always" }
+    },
+    "awe": {
+      "Spiral Carve": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "High crit chance & crit damage proc" },
+      "Health Vamp": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "Sustained HP drain on attack (great for fast farming/survival)" },
+      "Mana Vamp": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "Restores mana on hit for mana-hungry casters" },
+      "Awe Blast": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "Reduces enemy defense & crit chance for party/Ultra support" }
+    },
+    "forge": {
+      "Vim": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_vim", "summary": "High Dex/Wis, haste & mana cost reduction (physical/dodge DPS)" },
+      "Pneuma": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_pneuma", "summary": "High Int magic DPS boost (casters)" },
+      "Anima": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_anima", "summary": "High Str/Dex physical DPS boost" },
+      "Examen": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_examen", "summary": "Wis/Int mana sustainability & crit for casters" },
+      "Vainglory": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_vainglory", "summary": "+15% outgoing damage (general farming & solo)" },
+      "Lament": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_lament", "summary": "+20% crit chance (low-crit DPS classes)" },
+      "Penitence": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_penitence", "summary": "+25% damage resistance (Ultra Boss survival)" },
+      "Absolution": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_absolution", "summary": "+50% healing output (supports/healers)" },
+      "Lacerate": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_lacerate", "summary": "Early Forge weapon debuff & guaranteed hit proc" },
+      "Smite": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_smite", "summary": "Early Forge burst nuke on skill 5" },
+      "Valiance": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_valiance", "summary": "Universal BiS +30% core stats & +15% Luck proc" },
+      "Elysium": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_elysium", "summary": "Endgame magic burst + mana regen (ArchMage / casters)" },
+      "Dauntless": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_dauntless", "summary": "Extreme physical DPS + lifesteal (requires Ultra Speaker)" },
+      "Ravenous": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_ravenous", "summary": "Scaling execute endgame Forge weapon" }
+    }
+  },
+  "recipes": {
+    "farm_lucky_hv": {
+      "label": "Fast Physical / Hybrid Farmer (Lucky + Health Vamp -> Forge)",
+      "ar": { "standard": "Lucky" },
+      "Weapon": { "standard": "Lucky", "awe": "Health Vamp", "forge": ["Valiance", "Ravenous", "Smite"] },
+      "he": { "standard": "Lucky", "forge": ["Vim", "Anima"] },
+      "ba": { "standard": "Lucky", "forge": ["Vainglory", "Lament"] }
+    },
+    "physical_lucky": {
+      "label": "Physical / Endgame Solo DPS (Lucky + Spiral Carve -> Forge)",
+      "ar": { "standard": "Lucky" },
+      "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Dauntless", "Valiance", "Ravenous", "Smite"] },
+      "he": { "standard": "Lucky", "forge": ["Vim", "Anima"] },
+      "ba": { "standard": "Lucky", "forge": ["Vainglory", "Lament"] }
+    },
+    "caster_wizard": {
+      "label": "Magic Caster DPS / Farmer (Wizard + Spiral Carve/Mana Vamp -> Forge)",
+      "ar": { "standard": "Wizard" },
+      "Weapon": { "standard": "Wizard", "awe": "Spiral Carve", "forge": ["Valiance", "Elysium", "Lacerate"] },
+      "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen"] },
+      "ba": { "standard": "Wizard", "forge": ["Vainglory", "Penitence"] }
+    },
+    "support_lucky": {
+      "label": "Ultra / Party Support — Lucky Base (Lucky + Awe Blast -> Forge)",
+      "ar": { "standard": "Lucky" },
+      "Weapon": { "standard": "Lucky", "awe": "Awe Blast", "forge": ["Valiance", "Lacerate"] },
+      "he": { "standard": "Lucky", "forge": ["Anima", "Vim"] },
+      "ba": { "standard": "Lucky", "forge": ["Penitence", "Absolution"] }
+    },
+    "support_wizard": {
+      "label": "Ultra / Party Support — Wizard Base (Wizard + Awe Blast -> Forge)",
+      "ar": { "standard": "Wizard" },
+      "Weapon": { "standard": "Wizard", "awe": "Awe Blast", "forge": ["Valiance", "Lacerate"] },
+      "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen"] },
+      "ba": { "standard": "Wizard", "forge": ["Absolution", "Penitence"] }
+    },
+    "dodge_thief": {
+      "label": "High-Dodge Soloist (Thief / Lucky + Health Vamp -> Vim)",
+      "ar": { "standard": "Thief" },
+      "Weapon": { "standard": "Lucky", "awe": "Health Vamp", "forge": ["Valiance", "Lacerate"] },
+      "he": { "standard": "Thief", "forge": ["Vim"] },
+      "ba": { "standard": "Lucky", "forge": ["Vainglory", "Lament"] }
+    }
+  }
+}

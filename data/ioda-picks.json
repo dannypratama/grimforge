@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": true,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "antiRegretRules": [
+    "Items redeemed via IoDA receive an '(IoDA)' tag and CANNOT unlock follow-up quests, badges, or merge shops (e.g., IoDA NSoD cannot unlock the 5+ additional +51% weapon variants or badge).",
+    "Your first 6 IoDA redemptions each grant +1 Bonus IoDA (so the 15 Years Played Milestone IoDA effectively gives 2 IoDAs!).",
+    "Never spend an IoDA on seasonal items that return yearly (e.g., Polly Roger in Sept, Shogun Paragon Pet in March, Vampire Lord in Oct, Frostval Barbarian in Dec) or permanently farmable classes."
+  ],
+  "recommendedPicks": [
+    {
+      "name": "10k AC Rare Collection Chests",
+      "category": "collection_chest",
+      "ownedItemCheck": [],
+      "why": "Highest raw AC-per-IoDA value: unlocks dozens of rare armors, weapons, helms, capes, and sometimes classes in one redemption."
+    },
+    {
+      "name": "Bright Paragon Pet",
+      "category": "rare_farming_pet",
+      "ownedItemCheck": ["Bright Paragon Pet"],
+      "why": "Top rare Legion Token farming pet (~15k+ LT/hour during boosts)."
+    },
+    {
+      "name": "Oblivion Blade of Nulgath (Pet)",
+      "category": "rare_farming_pet",
+      "ownedItemCheck": ["Oblivion Blade of Nulgath (Pet)", "Oblivion Blade of Nulgath"],
+      "why": "Rare Nulgath farming pet (note: quests require active Membership to use)."
+    },
+    {
+      "name": "Hardcore Paragon Pet",
+      "category": "rare_farming_pet",
+      "ownedItemCheck": ["Hardcore Paragon Pet"],
+      "why": "Rare Legion pet unlocking exclusive Legion cosmetics & Empowered quests."
+    },
+    {
+      "name": "Darkon's Debris / Classic Rare Cosmetics",
+      "category": "rare_cosmetic",
+      "ownedItemCheck": [],
+      "why": "Permanently unobtainable prestige cosmetics that can never be farmed."
+    }
+  ]
+}

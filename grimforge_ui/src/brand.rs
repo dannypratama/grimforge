@@ -1,0 +1,289 @@
+//! Embedded GrimForge brand assets (emblem + metallic gold wordmark) and AQW About modal.
+
+use crate::i18n::Strings;
+use crate::theme::{
+    AqwPalette, aqw_card, aqw_primary_button, display_font, paint_vertical_gradient,
+};
+use egui::{
+    Align2, Color32, ColorImage, Context, CornerRadius, Grid, Margin, Order, RichText, Stroke,
+    TextureHandle, TextureOptions, vec2,
+};
+
+/// 256x256 transparent GrimForge open-book gold emblem PNG.
+pub const EMBLEM_256_PNG: &[u8] = include_bytes!("../../assets/brand/grimforge-emblem-256.png");
+
+/// 64x64 raw unmultiplied RGBA GrimForge emblem (for window icons and compact chrome).
+pub const EMBLEM_64_RGBA: &[u8] = include_bytes!("../../assets/brand/grimforge-emblem-64.rgba");
+
+/// Metallic gold GrimForge wordmark PNG (`#FFF2A6` -> `#FCDB5D` -> `#DBA730` -> `#9F6915`, `#261404` outline).
+pub const WORDMARK_GOLD_PNG: &[u8] =
+    include_bytes!("../../assets/brand/grimforge-wordmark-gold.png");
+
+pub const APP_NAME: &str = "GrimForge";
+pub const AUTHOR_DISPLAY: &str = "Danny Pratama (@dannypratama / dansverine)";
+pub const REPO_DISPLAY: &str = "github.com/dannypratama/grimforge-client";
+pub const REPO_URL: &str = "https://github.com/dannypratama/grimforge-client";
+pub const UPSTREAM_DISPLAY: &str = "Froztt13/Grimlite-Ri (GPL-3.0-or-later)";
+pub const UPSTREAM_URL: &str = "https://github.com/Froztt13/Grimlite-Ri";
+pub const RUFFLE_DISPLAY: &str = "Ruffle (AQW)";
+pub const RUFFLE_URL: &str = "https://ruffle.rs";
+pub const LICENSE_DISPLAY: &str = "GNU GPL-3.0-or-later";
+
+/// Decodes an embedded PNG byte slice into an unmultiplied `egui::ColorImage`.
+pub fn decode_png(bytes: &[u8]) -> Result<ColorImage, image::ImageError> {
+    let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)?;
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    Ok(ColorImage::from_rgba_unmultiplied(
+        [w as usize, h as usize],
+        rgba.as_raw(),
+    ))
+}
+
+/// Decodes the embedded GrimForge emblem into a `ColorImage` for external navbar branding.
+pub fn emblem_color_image() -> ColorImage {
+    decode_png(EMBLEM_256_PNG)
+        .unwrap_or_else(|_| ColorImage::from_rgba_unmultiplied([64, 64], EMBLEM_64_RGBA))
+}
+
+/// Decodes the embedded metallic gold GrimForge wordmark into a `ColorImage`.
+pub fn wordmark_color_image() -> ColorImage {
+    decode_png(WORDMARK_GOLD_PNG)
+        .unwrap_or_else(|_| ColorImage::filled([1, 1], Color32::TRANSPARENT))
+}
+
+/// Lazily uploaded GPU textures for the GrimForge emblem and metallic gold wordmark.
+#[derive(Default)]
+pub struct BrandTextures {
+    emblem: Option<TextureHandle>,
+    wordmark: Option<TextureHandle>,
+    wordmark_aspect: f32,
+}
+
+impl BrandTextures {
+    pub fn emblem(&mut self, ctx: &Context) -> &TextureHandle {
+        self.emblem.get_or_insert_with(|| {
+            ctx.load_texture(
+                "grimforge_brand_emblem",
+                emblem_color_image(),
+                TextureOptions::LINEAR,
+            )
+        })
+    }
+
+    pub fn wordmark(&mut self, ctx: &Context) -> (&TextureHandle, f32) {
+        if self.wordmark.is_none() {
+            let image = wordmark_color_image();
+            let [w, h] = image.size;
+            self.wordmark_aspect = if h > 0 { w as f32 / h as f32 } else { 4.18 };
+            self.wordmark = Some(ctx.load_texture(
+                "grimforge_brand_wordmark_gold",
+                image,
+                TextureOptions::LINEAR,
+            ));
+        }
+        let tex = self
+            .wordmark
+            .as_ref()
+            .expect("wordmark texture initialized");
+        (tex, self.wordmark_aspect)
+    }
+}
+
+/// Renders the AQW-styled GrimForge About modal with emblem, metallic gold wordmark,
+/// author credits, and upstream GPL-3.0-or-later attribution.
+pub fn show_about_modal(ctx: &Context, open: &mut bool, textures: &mut BrandTextures, s: &Strings) {
+    if !*open {
+        return;
+    }
+
+    let emblem_id = textures.emblem(ctx).id();
+    let (wordmark_tex, wordmark_aspect) = textures.wordmark(ctx);
+    let wordmark_id = wordmark_tex.id();
+    let wordmark_w = 228.0_f32;
+    let wordmark_h = (wordmark_w / wordmark_aspect.max(1.0)).clamp(36.0, 72.0);
+
+    let mut close_clicked = false;
+    egui::Window::new(s.about_title)
+        .id(egui::Id::new("grimforge_about_modal"))
+        .order(Order::Foreground)
+        .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+        .title_bar(false)
+        .collapsible(false)
+        .resizable(false)
+        .fixed_size([430.0, 0.0])
+        .frame(
+            egui::Frame::new()
+                .fill(AqwPalette::BG_CHROME)
+                .stroke(Stroke::new(1.5, AqwPalette::GOLD_TRIM))
+                .corner_radius(CornerRadius::same(4))
+                .inner_margin(Margin::ZERO),
+        )
+        .show(ctx, |ui| {
+            // Header bar with AQW dark charcoal gradient and metallic gold underline
+            let header_h = 38.0;
+            let (header_rect, _) = ui.allocate_exact_size(
+                vec2(ui.available_width().max(1.0), header_h),
+                egui::Sense::hover(),
+            );
+            paint_vertical_gradient(ui, header_rect, AqwPalette::BG_PANEL, AqwPalette::BG_CARD);
+            ui.painter().line_segment(
+                [
+                    egui::pos2(header_rect.left(), header_rect.bottom()),
+                    egui::pos2(header_rect.right(), header_rect.bottom()),
+                ],
+                Stroke::new(1.5, AqwPalette::GOLD_TRIM),
+            );
+            let inner_header = header_rect.shrink2(vec2(14.0, 6.0));
+            let mut h_ui = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(inner_header)
+                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            );
+            h_ui.label(
+                RichText::new(s.about_title)
+                    .font(display_font(ctx, 18.0))
+                    .color(AqwPalette::GOLD_SOFT),
+            );
+            h_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
+                        .size(11.5)
+                        .color(AqwPalette::TEXT_MUTED),
+                );
+            });
+
+            egui::Frame::NONE
+                .inner_margin(Margin::symmetric(16, 14))
+                .show(ui, |ui| {
+                    ui.vertical_centered(|ui| {
+                        ui.image((emblem_id, vec2(68.0, 68.0)));
+                        ui.add_space(6.0);
+                        ui.image((wordmark_id, vec2(wordmark_w, wordmark_h)));
+                        ui.add_space(8.0);
+                        ui.label(
+                            RichText::new(s.about_tagline)
+                                .size(12.0)
+                                .color(AqwPalette::TEXT_SECONDARY),
+                        );
+                    });
+
+                    ui.add_space(10.0);
+
+                    aqw_card(ui, |ui| {
+                        Grid::new("grimforge_about_credits_grid")
+                            .num_columns(2)
+                            .spacing([14.0, 6.0])
+                            .show(ui, |ui| {
+                                ui.label(
+                                    RichText::new(s.about_author)
+                                        .size(11.5)
+                                        .color(AqwPalette::GOLD_TEXT),
+                                );
+                                ui.label(
+                                    RichText::new(AUTHOR_DISPLAY)
+                                        .size(12.0)
+                                        .color(Color32::WHITE),
+                                );
+                                ui.end_row();
+
+                                ui.label(
+                                    RichText::new(s.about_repo)
+                                        .size(11.5)
+                                        .color(AqwPalette::GOLD_TEXT),
+                                );
+                                ui.hyperlink_to(
+                                    RichText::new(REPO_DISPLAY)
+                                        .size(12.0)
+                                        .color(AqwPalette::GOLD_SOFT),
+                                    REPO_URL,
+                                );
+                                ui.end_row();
+
+                                ui.label(
+                                    RichText::new(s.about_upstream)
+                                        .size(11.5)
+                                        .color(AqwPalette::GOLD_TEXT),
+                                );
+                                ui.hyperlink_to(
+                                    RichText::new(UPSTREAM_DISPLAY)
+                                        .size(12.0)
+                                        .color(AqwPalette::TEXT_PRIMARY),
+                                    UPSTREAM_URL,
+                                );
+                                ui.end_row();
+
+                                ui.label(
+                                    RichText::new(s.about_engine)
+                                        .size(11.5)
+                                        .color(AqwPalette::GOLD_TEXT),
+                                );
+                                ui.hyperlink_to(
+                                    RichText::new(RUFFLE_DISPLAY)
+                                        .size(12.0)
+                                        .color(AqwPalette::TEXT_PRIMARY),
+                                    RUFFLE_URL,
+                                );
+                                ui.end_row();
+
+                                ui.label(
+                                    RichText::new(s.about_license)
+                                        .size(11.5)
+                                        .color(AqwPalette::GOLD_TEXT),
+                                );
+                                ui.label(
+                                    RichText::new(LICENSE_DISPLAY)
+                                        .size(12.0)
+                                        .color(AqwPalette::TEXT_SECONDARY),
+                                );
+                                ui.end_row();
+                            });
+                    });
+
+                    ui.add_space(12.0);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if aqw_primary_button(ui, s.btn_close, vec2(96.0, 26.0)).clicked() {
+                            close_clicked = true;
+                        }
+                    });
+                });
+        });
+
+    if close_clicked || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        *open = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_brand_assets_decode_with_alpha_and_metallic_gold() {
+        assert_eq!(EMBLEM_64_RGBA.len(), 64 * 64 * 4);
+
+        let emblem = decode_png(EMBLEM_256_PNG).expect("emblem 256 PNG decodes");
+        assert_eq!(emblem.size, [256, 256]);
+        assert!(
+            emblem.pixels.iter().any(|p| p.a() == 0),
+            "emblem must preserve transparent corners"
+        );
+
+        let wordmark = decode_png(WORDMARK_GOLD_PNG).expect("gold wordmark PNG decodes");
+        assert!(wordmark.size[0] >= 500 && wordmark.size[1] >= 100);
+        assert_eq!(
+            wordmark.pixels[0].a(),
+            0,
+            "wordmark top-left corner must be transparent"
+        );
+        // Verify metallic gold pixels exist (warm yellow-gold where R > G > B and R > 180)
+        let has_gold = wordmark
+            .pixels
+            .iter()
+            .any(|p| p.a() > 200 && p.r() > 200 && p.g() > 140 && p.r() > p.b() + 80);
+        assert!(
+            has_gold,
+            "wordmark must be rendered in metallic gold, not plain white"
+        );
+    }
+}

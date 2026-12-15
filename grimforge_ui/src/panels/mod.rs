@@ -1,0 +1,466 @@
+//! Left-docked AQW slide-over panel container (`455px` default, `760px` wide on client panels)
+//! with click-outside auto-close, optional pin toggle, and native inline tool hosting.
+
+mod audit;
+mod bot_panel;
+mod loadout;
+mod maid;
+mod options;
+mod packets;
+pub(crate) mod party;
+mod tools;
+
+use crate::ShellOutput;
+use crate::actions;
+use crate::bridge::{BridgeStatus, FlashBridge};
+use crate::i18n::Strings;
+use crate::rail::RailPanel;
+use crate::theme::{
+    AqwPalette, aqw_primary_button, aqw_secondary_button, display_font, paint_vertical_gradient,
+};
+use egui::{
+    Area, Color32, Context, CornerRadius, Id, Margin, Order, Rect, RichText, ScrollArea, Shadow,
+    Stroke, Ui, pos2, vec2,
+};
+use grimforge_core::{
+    AccountPreferences, CompiledBotResult, GameCatalog, NormalizedSnapshot, PresetKey, RoleKey,
+    SynergyPlan,
+};
+use grimlite_bot::Bot;
+use std::sync::Arc;
+
+/// Default left dock width (`455px`).
+pub const DOCK_WIDTH_COMPACT: f32 = 455.0;
+
+/// Expanded left dock width for dense Bot, Packet, Tools, Maid, and Options views (`760px`).
+pub const DOCK_WIDTH_WIDE: f32 = 760.0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum AuditTab {
+    #[default]
+    Overview,
+    BookOfLore,
+    Gaps,
+    Builder,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum PacketSubTab {
+    #[default]
+    Sniffer,
+    Spammer,
+    Tamperer,
+}
+
+impl PacketSubTab {
+    pub const ALL: [Self; 3] = [Self::Sniffer, Self::Spammer, Self::Tamperer];
+
+    pub const fn tool_key(self) -> &'static str {
+        match self {
+            Self::Sniffer => "packet_logger",
+            Self::Spammer => "packet_spammer",
+            Self::Tamperer => "packet_tamperer",
+        }
+    }
+
+    pub const fn label(self, s: &Strings) -> &'static str {
+        match self {
+            Self::Sniffer => s.tab_pkt_sniffer,
+            Self::Spammer => s.tab_pkt_spammer,
+            Self::Tamperer => s.tab_pkt_tamperer,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ToolsSubTab {
+    #[default]
+    Loaders,
+    Travel,
+    Plugins,
+    Hotkeys,
+    FloatingKeys,
+    Cosmetics,
+    SmartCombat,
+    Logs,
+    Accounts,
+}
+
+impl ToolsSubTab {
+    pub const ALL: [Self; 9] = [
+        Self::Loaders,
+        Self::Travel,
+        Self::Plugins,
+        Self::Hotkeys,
+        Self::FloatingKeys,
+        Self::Cosmetics,
+        Self::SmartCombat,
+        Self::Logs,
+        Self::Accounts,
+    ];
+
+    pub const fn tool_key(self) -> &'static str {
+        match self {
+            Self::Loaders => "loaders",
+            Self::Travel => "fast_travel",
+            Self::Plugins => "plugins",
+            Self::Hotkeys => "hotkeys",
+            Self::FloatingKeys => "floating_keys",
+            Self::Cosmetics => "cosmetics",
+            Self::SmartCombat => "smart_combat",
+            Self::Logs => "logs",
+            Self::Accounts => "accounts",
+        }
+    }
+
+    pub const fn label(self, s: &Strings) -> &'static str {
+        match self {
+            Self::Loaders => s.tab_tool_loaders,
+            Self::Travel => s.tab_tool_travel,
+            Self::Plugins => s.tab_tool_plugins,
+            Self::Hotkeys => s.tab_tool_hotkeys,
+            Self::FloatingKeys => s.tab_tool_floating,
+            Self::Cosmetics => s.tab_tool_cosmetics,
+            Self::SmartCombat => s.tab_tool_smart,
+            Self::Logs => s.tab_tool_logs,
+            Self::Accounts => s.tab_tool_accounts,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum OptionsSubTab {
+    #[default]
+    Quick,
+    All,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum LogTab {
+    #[default]
+    Debug,
+    Script,
+    Chat,
+}
+
+/// Interactive panel state preserved per account tab across frames.
+pub struct PanelState {
+    pub audit_tab: AuditTab,
+    pub preferences: AccountPreferences,
+    pub selected_mission_id: String,
+    pub compiled_gbot: Option<CompiledBotResult>,
+    /// Cached pretty-printed JSON for `compiled_gbot` so we never serialize per frame.
+    pub compiled_gbot_pretty: Option<String>,
+    pub gbot_preview_json: bool,
+    /// Cached multi-account synergy plan keyed by `(username, captured_at)` of synced tabs.
+    pub cached_synergy: Option<(Vec<(String, String)>, SynergyPlan)>,
+    pub selected_preset: PresetKey,
+    pub selected_role: Option<RoleKey>,
+    pub patch_role: RoleKey,
+    pub patch_preset: PresetKey,
+    pub packet_sub_tab: PacketSubTab,
+    pub tools_sub_tab: ToolsSubTab,
+    pub options_sub_tab: OptionsSubTab,
+    pub options_search: String,
+    pub log_tab: LogTab,
+}
+
+impl Default for PanelState {
+    fn default() -> Self {
+        Self {
+            audit_tab: AuditTab::Overview,
+            preferences: AccountPreferences::for_username("unknown"),
+            selected_mission_id: "bboa-aranx".to_string(),
+            compiled_gbot: None,
+            compiled_gbot_pretty: None,
+            gbot_preview_json: false,
+            cached_synergy: None,
+            selected_preset: PresetKey::All,
+            selected_role: None,
+            patch_role: RoleKey::Farm,
+            patch_preset: PresetKey::All,
+            packet_sub_tab: PacketSubTab::Sniffer,
+            tools_sub_tab: ToolsSubTab::Loaders,
+            options_sub_tab: OptionsSubTab::Quick,
+            options_search: String::new(),
+            log_tab: LogTab::Debug,
+        }
+    }
+}
+
+/// Allocates the remaining dock height for an inline hosted native tool and registers it on `output`.
+pub(crate) fn host_inline_tool(ui: &mut Ui, tool_key: &'static str, output: &mut ShellOutput) {
+    let avail = ui.available_rect_before_wrap();
+    let size = vec2(avail.width().max(120.0), avail.height().max(120.0));
+    let (slot_rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    output.hosted_tool = Some((tool_key, slot_rect));
+}
+
+/// Renders the collapsible left overlay dock immediately right of the `64px` left rail.
+/// Returns the occupied dock rectangle so the shell can auto-close when clicking outside.
+#[allow(clippy::too_many_arguments)]
+pub fn show_dock_panel(
+    ctx: &Context,
+    rail_rect: Rect,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    all_tab_snapshots: &[Arc<NormalizedSnapshot>],
+    state: &mut PanelState,
+    active_panel: RailPanel,
+    wide_mode: &mut bool,
+    dock_pinned: &mut bool,
+    dock_open: &mut bool,
+    s: &Strings,
+    output: &mut ShellOutput,
+) -> Option<Rect> {
+    if !*dock_open {
+        return None;
+    }
+
+    let content_rect = ctx.content_rect();
+    let max_dock_w = (content_rect.width() - rail_rect.width() - 16.0).max(280.0);
+    let desired_w = if *wide_mode && active_panel.supports_wide_dock() {
+        DOCK_WIDTH_WIDE
+    } else {
+        DOCK_WIDTH_COMPACT
+    };
+    let width = desired_w.min(max_dock_w);
+    let height = rail_rect.height().max(240.0);
+    let origin = pos2(rail_rect.right(), rail_rect.top());
+
+    let analysis = bridge.analysis();
+    let status = bridge.status();
+
+    let uses_inline_host = matches!(
+        active_panel,
+        RailPanel::Bot | RailPanel::Packets | RailPanel::Tools | RailPanel::Maid
+    ) || (active_panel == RailPanel::Options
+        && state.options_sub_tab == OptionsSubTab::All);
+
+    let area_resp = Area::new(Id::new("grimforge_left_dock_overlay"))
+        .order(Order::Middle)
+        .fixed_pos(origin)
+        .interactable(true)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(AqwPalette::BG_CHROME)
+                .inner_margin(Margin::ZERO)
+                .stroke(Stroke::new(1.5, AqwPalette::GOLD_TRIM))
+                .corner_radius(CornerRadius {
+                    nw: 0,
+                    ne: 4,
+                    sw: 0,
+                    se: 4,
+                })
+                .shadow(Shadow {
+                    offset: [6, 0],
+                    blur: 18,
+                    spread: 0,
+                    color: Color32::from_black_alpha(150),
+                })
+                .show(ui, |ui| {
+                    ui.set_min_size(vec2(width, height));
+                    ui.set_max_size(vec2(width, height));
+                    ui.spacing_mut().item_spacing.y = 0.0;
+
+                    show_dock_header(
+                        ctx,
+                        ui,
+                        bot,
+                        catalog,
+                        bridge,
+                        state,
+                        active_panel,
+                        wide_mode,
+                        dock_pinned,
+                        dock_open,
+                        s,
+                    );
+
+                    show_status_banner(ui, &status);
+
+                    if uses_inline_host {
+                        egui::Frame::NONE
+                            .inner_margin(Margin::symmetric(8, 6))
+                            .show(ui, |ui| {
+                                ui.set_min_size(vec2(
+                                    (width - 16.0).max(200.0),
+                                    (ui.available_height() - 4.0).max(120.0),
+                                ));
+                                ui.spacing_mut().item_spacing.y = 6.0;
+                                match active_panel {
+                                    RailPanel::Bot => bot_panel::show(ui, bot, s, output),
+                                    RailPanel::Packets => packets::show(ui, state, s, output),
+                                    RailPanel::Tools => tools::show(ui, state, s, output),
+                                    RailPanel::Maid => maid::show(ui, bot, s, output),
+                                    RailPanel::Options => {
+                                        options::show(ui, bot, state, s, output);
+                                    }
+                                    _ => {}
+                                }
+                            });
+                    } else {
+                        let remaining_h = (ui.available_height() - 12.0).max(120.0);
+                        egui::Frame::NONE
+                            .inner_margin(Margin::symmetric(12, 8))
+                            .show(ui, |ui| {
+                                ScrollArea::vertical()
+                                    .id_salt(("grimforge_dock_scroll", active_panel))
+                                    .max_height(remaining_h)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| {
+                                        ui.set_max_width((width - 28.0).max(200.0));
+                                        ui.spacing_mut().item_spacing.y = 6.0;
+                                        match active_panel {
+                                            RailPanel::Audit => audit::show(
+                                                ctx,
+                                                ui,
+                                                bot,
+                                                catalog,
+                                                bridge,
+                                                analysis.as_ref(),
+                                                state,
+                                                s,
+                                                output,
+                                            ),
+                                            RailPanel::Loadout => loadout::show(
+                                                ctx,
+                                                ui,
+                                                bot,
+                                                catalog,
+                                                bridge,
+                                                analysis.as_ref(),
+                                                state,
+                                                s,
+                                            ),
+                                            RailPanel::Party => party::show(
+                                                ui,
+                                                bot,
+                                                catalog.map(Arc::as_ref),
+                                                bridge,
+                                                analysis.as_deref(),
+                                                all_tab_snapshots,
+                                                state,
+                                                s,
+                                                output,
+                                            ),
+                                            RailPanel::Options => {
+                                                options::show(ui, bot, state, s, output);
+                                            }
+                                            _ => {}
+                                        }
+                                    });
+                            });
+                    }
+                });
+        });
+
+    Some(area_resp.response.rect)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_dock_header(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    state: &PanelState,
+    active_panel: RailPanel,
+    wide_mode: &mut bool,
+    dock_pinned: &mut bool,
+    dock_open: &mut bool,
+    s: &Strings,
+) {
+    let header_h = 40.0;
+    let (header_rect, _) = ui.allocate_exact_size(
+        vec2(ui.available_width().max(1.0), header_h),
+        egui::Sense::hover(),
+    );
+    paint_vertical_gradient(ui, header_rect, AqwPalette::BG_PANEL, AqwPalette::BG_CARD);
+    ui.painter().line_segment(
+        [
+            pos2(header_rect.left(), header_rect.bottom()),
+            pos2(header_rect.right(), header_rect.bottom()),
+        ],
+        Stroke::new(1.5, AqwPalette::GOLD_TRIM),
+    );
+
+    let inner = header_rect.shrink2(vec2(12.0, 6.0));
+    let mut header_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(inner)
+            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+    );
+    header_ui.spacing_mut().item_spacing.x = 5.0;
+
+    if aqw_secondary_button(&mut header_ui, "X", false, vec2(26.0, 24.0))
+        .on_hover_text(s.hide_panel)
+        .clicked()
+    {
+        *dock_open = false;
+    }
+    let pin_label = if *dock_pinned {
+        s.pinned_panel
+    } else {
+        s.pin_panel
+    };
+    if aqw_secondary_button(&mut header_ui, pin_label, *dock_pinned, vec2(62.0, 24.0))
+        .on_hover_text(s.pin_panel_tip)
+        .clicked()
+    {
+        *dock_pinned = !*dock_pinned;
+    }
+    if active_panel.supports_wide_dock() {
+        let wide_label = if *wide_mode { s.compact } else { s.wider };
+        if aqw_secondary_button(&mut header_ui, wide_label, *wide_mode, vec2(66.0, 24.0)).clicked()
+        {
+            *wide_mode = !*wide_mode;
+        }
+    }
+    if matches!(
+        active_panel,
+        RailPanel::Audit | RailPanel::Loadout | RailPanel::Party
+    ) && catalog.is_some()
+    {
+        let busy = bridge.is_busy();
+        let sync_label = if busy { s.syncing } else { s.sync_account };
+        if aqw_primary_button(&mut header_ui, sync_label, vec2(102.0, 24.0)).clicked() && !busy {
+            actions::sync(ctx, bot, catalog, bridge, state);
+        }
+    }
+
+    header_ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.add(
+            egui::Label::new(
+                RichText::new(active_panel.panel_title(s))
+                    .font(display_font(ctx, 17.5))
+                    .color(AqwPalette::GOLD_SOFT),
+            )
+            .truncate(),
+        );
+    });
+}
+
+fn show_status_banner(ui: &mut Ui, status: &BridgeStatus) {
+    let (accent, text) = match status {
+        BridgeStatus::Idle => return,
+        BridgeStatus::Busy(msg) => (AqwPalette::LATENCY_YELLOW, msg.as_str()),
+        BridgeStatus::Ready(msg) => (AqwPalette::ONLINE_GREEN, msg.as_str()),
+        BridgeStatus::Error(msg) => (AqwPalette::DANGER_RED, msg.as_str()),
+    };
+
+    let frame = egui::Frame::new()
+        .fill(AqwPalette::BG_INPUT)
+        .stroke(Stroke::new(1.0, accent))
+        .inner_margin(Margin::symmetric(10, 5));
+    let target_w = (ui.available_width() - frame.total_margin().sum().x)
+        .floor()
+        .max(60.0);
+    frame.show(ui, |ui| {
+        ui.set_width(target_w);
+        ui.set_max_width(target_w);
+        ui.add(egui::Label::new(RichText::new(text).size(11.5).color(accent)).wrap());
+    });
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": true,
+    "source": "live-dump",
+    "verifiedAt": "2026-12-15",
+    "notes": "Shop #763 (Lvl 50+ Lucky Enh), #765 (Lvl 50+ Wizard Enh), #633 (Hybrid Awe Enh), #636 (Wizard Awe Enh), #639 (Lucky Awe Enh), and #147 (legacy <=Lv50 Lucky) verified live in Grimlite Ri v0.5.2."
+  },
+  "shops": [
+    { "id": 147, "name": "Lucky Enhancement Shop (Legacy <= Lv 50)", "category": "enhancement_standard_low", "verified": true },
+    { "id": 762, "name": "Lvl 50+ Healer Enh", "category": "enhancement_standard_50plus", "verified": false },
+    { "id": 763, "name": "Lvl 50+ Lucky Enh", "category": "enhancement_standard_50plus", "verified": true },
+    { "id": 764, "name": "Lvl 50+ SpellBreaker Enh", "category": "enhancement_standard_50plus", "verified": false },
+    { "id": 765, "name": "Lvl 50+ Wizard Enh", "category": "enhancement_standard_50plus", "verified": true },
+    { "id": 766, "name": "Lvl 50+ Hybrid Enh", "category": "enhancement_standard_50plus", "verified": false },
+    { "id": 767, "name": "Lvl 50+ Thief Enh", "category": "enhancement_standard_50plus", "verified": false },
+    { "id": 768, "name": "Lvl 50+ Fighter Enh", "category": "enhancement_standard_50plus", "verified": false },
+    { "id": 633, "name": "Hybrid Awe Enh", "category": "enhancement_awe", "verified": true },
+    { "id": 635, "name": "Fighter Awe Enh", "category": "enhancement_awe", "verified": false },
+    { "id": 636, "name": "Wizard Awe Enh", "category": "enhancement_awe", "verified": true },
+    { "id": 637, "name": "Thief Awe Enh", "category": "enhancement_awe", "verified": false },
+    { "id": 638, "name": "Healer Awe Enh", "category": "enhancement_awe", "verified": false },
+    { "id": 639, "name": "Lucky Awe Enh", "category": "enhancement_awe", "verified": true }
+  ]
+}

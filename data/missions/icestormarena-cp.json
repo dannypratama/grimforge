@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "icestormarena-cp",
+  "name": "IcestormArena Class Points & EXP (Lv 75+)",
+  "description": "AFK Class Points and EXP grinding in /join icestormarena cell r3c (Lv 75+ room with 6 fast-respawning Frost Spirits).",
+  "provenance": {
+    "verified": true,
+    "source": "wiki",
+    "verifiedAt": "2026-12-15"
+  },
+  "role": "farm",
+  "recommendedPreset": "exp_cp",
+  "map": "icestormarena",
+  "cell": "r3c",
+  "pad": "Top",
+  "quests": [],
+  "drops": [],
+  "steps": [
+    { "type": "ensureMap", "map": "icestormarena", "cell": "r3c", "pad": "Top" },
+    { "type": "ensureCell", "cell": "r3c", "pad": "Top" },
+    { "type": "kill", "monster": "*" }
+  ]
+}

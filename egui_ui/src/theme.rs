@@ -15,33 +15,39 @@ use std::ops::RangeInclusive;
 pub struct Palette;
 
 impl Palette {
-    pub const BG_BASE: Color32 = Color32::from_rgb(18, 21, 27);
-    pub const BG_SURFACE: Color32 = Color32::from_rgb(24, 28, 36);
-    pub const BG_INPUT: Color32 = Color32::from_rgb(13, 15, 20);
-    pub const BG_DROPDOWN: Color32 = Color32::from_rgb(38, 44, 58);
-    pub const BG_BUTTON: Color32 = Color32::from_rgb(36, 41, 54);
-    pub const BG_BUTTON_HOVER: Color32 = Color32::from_rgb(46, 53, 69);
-    pub const BG_BUTTON_ACTIVE: Color32 = Color32::from_rgb(29, 34, 44);
+    // AQW neutral obsidian / charcoal chrome (zero blue-slate tint)
+    pub const BG_BASE: Color32 = Color32::from_rgb(38, 38, 38);
+    pub const BG_SURFACE: Color32 = Color32::from_rgb(28, 28, 28);
+    pub const BG_HEADER: Color32 = Color32::from_rgb(51, 51, 51);
+    pub const BG_INPUT: Color32 = Color32::from_rgb(13, 13, 13);
+    pub const BG_DROPDOWN: Color32 = Color32::from_rgb(34, 34, 34);
+    pub const BG_BUTTON: Color32 = Color32::from_rgb(39, 39, 39);
+    pub const BG_BUTTON_HOVER: Color32 = Color32::from_rgb(59, 45, 27);
+    pub const BG_BUTTON_ACTIVE: Color32 = Color32::from_rgb(52, 32, 14);
 
-    pub const BORDER_SUBTLE: Color32 = Color32::from_rgb(38, 44, 56);
-    pub const BORDER_CONTROL: Color32 = Color32::from_rgb(54, 62, 78);
-    pub const BORDER_HOVER: Color32 = Color32::from_rgb(76, 86, 108);
-    pub const BORDER_FOCUS: Color32 = Color32::from_rgb(230, 57, 70);
+    pub const BORDER_SUBTLE: Color32 = Color32::from_rgb(46, 46, 46);
+    pub const BORDER_CONTROL: Color32 = Color32::from_rgb(70, 70, 70);
+    pub const BORDER_HOVER: Color32 = Color32::from_rgb(200, 150, 46);
+    pub const BORDER_FOCUS: Color32 = Color32::from_rgb(244, 226, 125);
 
-    pub const ACCENT_BRAND: Color32 = Color32::from_rgb(230, 57, 70);
-    pub const ACCENT_PRIMARY: Color32 = Color32::from_rgb(162, 38, 49);
-    pub const ACCENT_PRIMARY_HOVER: Color32 = Color32::from_rgb(192, 48, 60);
-    pub const ACCENT_SELECT: Color32 = Color32::from_rgb(112, 30, 40);
+    // Metallic AQW gold accents and glossy ruby primary actions
+    pub const GOLD: Color32 = Color32::from_rgb(200, 150, 46);
+    pub const GOLD_BRIGHT: Color32 = Color32::from_rgb(233, 204, 79);
+    pub const GOLD_SOFT: Color32 = Color32::from_rgb(242, 216, 107);
+    pub const ACCENT_BRAND: Color32 = Color32::from_rgb(200, 150, 46);
+    pub const ACCENT_PRIMARY: Color32 = Color32::from_rgb(150, 14, 14);
+    pub const ACCENT_PRIMARY_HOVER: Color32 = Color32::from_rgb(184, 26, 20);
+    pub const ACCENT_SELECT: Color32 = Color32::from_rgb(88, 56, 28);
 
-    pub const SUCCESS: Color32 = Color32::from_rgb(74, 222, 128);
-    pub const SUCCESS_BG: Color32 = Color32::from_rgb(20, 62, 42);
-    pub const WARNING: Color32 = Color32::from_rgb(251, 191, 36);
-    pub const DANGER: Color32 = Color32::from_rgb(248, 113, 113);
-    pub const DANGER_BG: Color32 = Color32::from_rgb(72, 26, 33);
+    pub const SUCCESS: Color32 = Color32::from_rgb(46, 184, 75);
+    pub const SUCCESS_BG: Color32 = Color32::from_rgb(20, 56, 30);
+    pub const WARNING: Color32 = Color32::from_rgb(242, 223, 42);
+    pub const DANGER: Color32 = Color32::from_rgb(240, 82, 82);
+    pub const DANGER_BG: Color32 = Color32::from_rgb(72, 20, 20);
 
-    pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(230, 234, 242);
-    pub const TEXT_MUTED: Color32 = Color32::from_rgb(142, 153, 173);
-    pub const TEXT_TITLE: Color32 = Color32::from_rgb(184, 194, 212);
+    pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(255, 255, 255);
+    pub const TEXT_MUTED: Color32 = Color32::from_rgb(160, 160, 160);
+    pub const TEXT_TITLE: Color32 = Color32::from_rgb(223, 178, 0);
 }
 
 /// Applies the Grimlite Ri flat dark crimson theme globally to an `egui::Context`.
@@ -56,8 +62,8 @@ pub fn apply(ctx: &Context) {
     visuals.hyperlink_color = Palette::ACCENT_BRAND;
     visuals.slider_trailing_fill = true;
 
-    visuals.window_corner_radius = CornerRadius::same(8);
-    visuals.window_stroke = Stroke::new(1.0, Palette::BORDER_CONTROL);
+    visuals.window_corner_radius = CornerRadius::same(3);
+    visuals.window_stroke = Stroke::new(1.5, Palette::GOLD);
     visuals.window_shadow = egui::Shadow {
         offset: [0, 8],
         blur: 20,
@@ -70,40 +76,40 @@ pub fn apply(ctx: &Context) {
         spread: 0,
         color: Color32::from_black_alpha(160),
     };
-    visuals.menu_corner_radius = CornerRadius::same(7);
+    visuals.menu_corner_radius = CornerRadius::same(3);
 
     visuals.selection.bg_fill = Palette::ACCENT_SELECT;
-    visuals.selection.stroke = Stroke::new(1.0, Color32::WHITE);
+    visuals.selection.stroke = Stroke::new(1.0, Palette::GOLD_BRIGHT);
 
     // Non-interactive surfaces (labels, separators, frames)
     visuals.widgets.noninteractive.bg_fill = Palette::BG_SURFACE;
     visuals.widgets.noninteractive.weak_bg_fill = Palette::BG_SURFACE;
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, Palette::BORDER_SUBTLE);
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, Palette::TEXT_PRIMARY);
-    visuals.widgets.noninteractive.corner_radius = CornerRadius::same(5);
+    visuals.widgets.noninteractive.corner_radius = CornerRadius::same(3);
 
     // Inactive buttons / controls (flat borderless fill)
     visuals.widgets.inactive.bg_fill = Palette::BG_BUTTON;
     visuals.widgets.inactive.weak_bg_fill = Palette::BG_BUTTON;
-    visuals.widgets.inactive.bg_stroke = Stroke::NONE;
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, Palette::BORDER_CONTROL);
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, Palette::TEXT_PRIMARY);
-    visuals.widgets.inactive.corner_radius = CornerRadius::same(5);
+    visuals.widgets.inactive.corner_radius = CornerRadius::same(3);
     visuals.widgets.inactive.expansion = 0.0;
 
     // Hovered buttons / controls (flat highlight, no border pop)
     visuals.widgets.hovered.bg_fill = Palette::BG_BUTTON_HOVER;
     visuals.widgets.hovered.weak_bg_fill = Palette::BG_BUTTON_HOVER;
-    visuals.widgets.hovered.bg_stroke = Stroke::NONE;
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, Palette::GOLD);
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, Color32::WHITE);
-    visuals.widgets.hovered.corner_radius = CornerRadius::same(5);
+    visuals.widgets.hovered.corner_radius = CornerRadius::same(3);
     visuals.widgets.hovered.expansion = 0.0;
 
     // Active / pressed (crimson accent edge)
     visuals.widgets.active.bg_fill = Palette::BG_BUTTON_ACTIVE;
     visuals.widgets.active.weak_bg_fill = Palette::BG_BUTTON_ACTIVE;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, Palette::ACCENT_BRAND);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.5, Palette::GOLD_BRIGHT);
     visuals.widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
-    visuals.widgets.active.corner_radius = CornerRadius::same(5);
+    visuals.widgets.active.corner_radius = CornerRadius::same(3);
     visuals.widgets.active.expansion = 0.0;
 
     // Open dropdown / popup trigger (crimson accent edge)
@@ -111,7 +117,7 @@ pub fn apply(ctx: &Context) {
     visuals.widgets.open.weak_bg_fill = Palette::BG_DROPDOWN;
     visuals.widgets.open.bg_stroke = Stroke::new(1.0, Palette::ACCENT_BRAND);
     visuals.widgets.open.fg_stroke = Stroke::new(1.0, Color32::WHITE);
-    visuals.widgets.open.corner_radius = CornerRadius::same(5);
+    visuals.widgets.open.corner_radius = CornerRadius::same(3);
     visuals.widgets.open.expansion = 0.0;
 
     ctx.set_theme(egui::Theme::Dark);
@@ -193,12 +199,12 @@ pub fn window_header_with_extra(
     let accent = accent.unwrap_or(Palette::ACCENT_BRAND);
     let is_collapsed = collapsed.as_deref().copied().unwrap_or(false);
     let resp = egui::Frame::new()
-        .fill(Palette::BG_SURFACE)
+        .fill(Palette::BG_HEADER)
         .corner_radius(CornerRadius {
-            nw: 7,
-            ne: 7,
-            sw: if is_collapsed { 7 } else { 0 },
-            se: if is_collapsed { 7 } else { 0 },
+            nw: 3,
+            ne: 3,
+            sw: if is_collapsed { 3 } else { 0 },
+            se: if is_collapsed { 3 } else { 0 },
         })
         .inner_margin(Margin::symmetric(10, 6))
         .show(ui, |ui| {
@@ -213,9 +219,9 @@ pub fn window_header_with_extra(
                 ui.add(
                     egui::Label::new(
                         RichText::new(title)
-                            .size(12.0)
+                            .size(12.5)
                             .strong()
-                            .color(Color32::WHITE),
+                            .color(Palette::GOLD_SOFT),
                     )
                     .selectable(false)
                     .truncate(),
@@ -230,7 +236,7 @@ pub fn window_header_with_extra(
                         if hovered {
                             ui.painter().rect_filled(
                                 btn_rect,
-                                CornerRadius::same(4),
+                                CornerRadius::same(3),
                                 Palette::ACCENT_PRIMARY_HOVER,
                             );
                         }
@@ -263,7 +269,7 @@ pub fn window_header_with_extra(
                         if hovered {
                             ui.painter().rect_filled(
                                 btn_rect,
-                                CornerRadius::same(4),
+                                CornerRadius::same(3),
                                 Palette::BG_BUTTON_HOVER,
                             );
                         }
@@ -322,7 +328,7 @@ pub fn card(ui: &mut Ui, title: &str, add_contents: impl FnOnce(&mut Ui)) {
     let frame = egui::Frame::new()
         .fill(Palette::BG_SURFACE)
         .stroke(Stroke::new(1.0, Palette::BORDER_SUBTLE))
-        .corner_radius(CornerRadius::same(6))
+        .corner_radius(CornerRadius::same(3))
         .inner_margin(Margin::symmetric(9, 7));
     // Subtract full frame margin (inner_margin + 2 * stroke.width) so the outer rect
     // never exceeds available_width() and triggers an infinite resize loop inside Panels.
@@ -427,8 +433,8 @@ pub fn dropdown_with_height<R>(
         w.inactive.weak_bg_fill = Palette::BG_DROPDOWN;
         w.inactive.bg_fill = Palette::BG_DROPDOWN;
         w.inactive.bg_stroke = Stroke::new(1.0, Palette::BORDER_CONTROL);
-        w.hovered.weak_bg_fill = Color32::from_rgb(48, 56, 74);
-        w.hovered.bg_fill = Color32::from_rgb(48, 56, 74);
+        w.hovered.weak_bg_fill = Color32::from_rgb(59, 45, 27);
+        w.hovered.bg_fill = Color32::from_rgb(59, 45, 27);
         w.hovered.bg_stroke = Stroke::new(1.0, Palette::BORDER_HOVER);
         w.open.weak_bg_fill = Palette::BG_DROPDOWN;
         w.open.bg_fill = Palette::BG_DROPDOWN;
@@ -522,7 +528,7 @@ pub fn pause_button(
         let p = ui.painter();
         p.rect(
             rect,
-            CornerRadius::same(5),
+            CornerRadius::same(3),
             bg,
             border,
             egui::StrokeKind::Inside,
@@ -574,13 +580,13 @@ pub fn primary_button_enabled(
             let w = &mut ui.style_mut().visuals.widgets;
             w.inactive.weak_bg_fill = Palette::ACCENT_PRIMARY;
             w.inactive.bg_fill = Palette::ACCENT_PRIMARY;
-            w.inactive.bg_stroke = Stroke::NONE;
+            w.inactive.bg_stroke = Stroke::new(1.25, Palette::GOLD);
             w.hovered.weak_bg_fill = Palette::ACCENT_PRIMARY_HOVER;
             w.hovered.bg_fill = Palette::ACCENT_PRIMARY_HOVER;
-            w.hovered.bg_stroke = Stroke::NONE;
-            w.active.weak_bg_fill = Color32::from_rgb(134, 30, 40);
-            w.active.bg_fill = Color32::from_rgb(134, 30, 40);
-            w.active.bg_stroke = Stroke::NONE;
+            w.hovered.bg_stroke = Stroke::new(1.25, Palette::GOLD_BRIGHT);
+            w.active.weak_bg_fill = Color32::from_rgb(110, 6, 6);
+            w.active.bg_fill = Color32::from_rgb(110, 6, 6);
+            w.active.bg_stroke = Stroke::new(1.25, Palette::GOLD_BRIGHT);
         }
         let text = if enabled {
             RichText::new(label).strong().color(Color32::WHITE)
@@ -598,13 +604,13 @@ pub fn primary_btn(ui: &mut Ui, label: &str) -> Response {
         let w = &mut ui.style_mut().visuals.widgets;
         w.inactive.weak_bg_fill = Palette::ACCENT_PRIMARY;
         w.inactive.bg_fill = Palette::ACCENT_PRIMARY;
-        w.inactive.bg_stroke = Stroke::NONE;
+        w.inactive.bg_stroke = Stroke::new(1.25, Palette::GOLD);
         w.hovered.weak_bg_fill = Palette::ACCENT_PRIMARY_HOVER;
         w.hovered.bg_fill = Palette::ACCENT_PRIMARY_HOVER;
-        w.hovered.bg_stroke = Stroke::NONE;
-        w.active.weak_bg_fill = Color32::from_rgb(134, 30, 40);
-        w.active.bg_fill = Color32::from_rgb(134, 30, 40);
-        w.active.bg_stroke = Stroke::NONE;
+        w.hovered.bg_stroke = Stroke::new(1.25, Palette::GOLD_BRIGHT);
+        w.active.weak_bg_fill = Color32::from_rgb(110, 6, 6);
+        w.active.bg_fill = Color32::from_rgb(110, 6, 6);
+        w.active.bg_stroke = Stroke::new(1.25, Palette::GOLD_BRIGHT);
 
         ui.button(RichText::new(label).strong().color(Color32::WHITE))
     })
@@ -618,13 +624,13 @@ pub fn danger_button(ui: &mut Ui, label: &str, enabled: bool, size: [f32; 2]) ->
             let w = &mut ui.style_mut().visuals.widgets;
             w.inactive.weak_bg_fill = Palette::DANGER_BG;
             w.inactive.bg_fill = Palette::DANGER_BG;
-            w.inactive.bg_stroke = Stroke::NONE;
-            w.hovered.weak_bg_fill = Color32::from_rgb(98, 34, 42);
-            w.hovered.bg_fill = Color32::from_rgb(98, 34, 42);
-            w.hovered.bg_stroke = Stroke::NONE;
-            w.active.weak_bg_fill = Color32::from_rgb(84, 28, 35);
-            w.active.bg_fill = Color32::from_rgb(84, 28, 35);
-            w.active.bg_stroke = Stroke::NONE;
+            w.inactive.bg_stroke = Stroke::new(1.25, Palette::GOLD);
+            w.hovered.weak_bg_fill = Color32::from_rgb(98, 18, 18);
+            w.hovered.bg_fill = Color32::from_rgb(98, 18, 18);
+            w.hovered.bg_stroke = Stroke::new(1.25, Palette::GOLD_BRIGHT);
+            w.active.weak_bg_fill = Color32::from_rgb(84, 14, 14);
+            w.active.bg_fill = Color32::from_rgb(84, 14, 14);
+            w.active.bg_stroke = Stroke::new(1.25, Palette::GOLD_BRIGHT);
         }
         let text = if enabled {
             RichText::new(label).color(Palette::DANGER)
@@ -662,7 +668,7 @@ pub fn segmented_options(
 
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        painter.rect_filled(rect, CornerRadius::same(10), Palette::BORDER_SUBTLE);
+        painter.rect(rect, CornerRadius::same(3), Palette::BG_INPUT, Stroke::new(1.0, Palette::BORDER_CONTROL), egui::StrokeKind::Inside);
 
         let seg_w = rect.width() / count as f32;
         let seg_rect = |i: usize| -> egui::Rect {
@@ -676,12 +682,12 @@ pub fn segmented_options(
         };
 
         let active_rect = seg_rect(*selected).shrink(1.5);
-        painter.rect_filled(active_rect, CornerRadius::same(8), Palette::ACCENT_BRAND);
+        painter.rect(active_rect, CornerRadius::same(2), Palette::ACCENT_SELECT, Stroke::new(1.0, Palette::GOLD), egui::StrokeKind::Inside);
 
         let font = egui::FontId::proportional(11.5);
         for (i, label) in options.iter().enumerate() {
             let color = if i == *selected {
-                Color32::WHITE
+                Palette::GOLD_SOFT
             } else {
                 Palette::TEXT_MUTED
             };
@@ -721,7 +727,7 @@ pub fn list_box(ui: &mut Ui, height: Option<f32>, add_contents: impl FnOnce(&mut
     egui::Frame::new()
         .fill(Palette::BG_SURFACE)
         .stroke(Stroke::new(1.0, Palette::BORDER_SUBTLE))
-        .corner_radius(CornerRadius::same(6))
+        .corner_radius(CornerRadius::same(3))
         .inner_margin(Margin::same(3))
         .show(ui, |ui| {
             if let Some(h) = height {
@@ -868,7 +874,7 @@ pub fn reorderable_list_box(
                     if is_dragged {
                         ui.painter().rect_stroke(
                             row_resp.rect,
-                            CornerRadius::same(4),
+                            CornerRadius::same(3),
                             Stroke::new(1.0, Palette::ACCENT_BRAND),
                             egui::StrokeKind::Inside,
                         );
@@ -939,7 +945,7 @@ pub fn reorderable_list_box(
                     egui::Frame::new()
                         .fill(Palette::BG_SURFACE)
                         .stroke(Stroke::new(1.0, Palette::ACCENT_BRAND))
-                        .corner_radius(CornerRadius::same(4))
+                        .corner_radius(CornerRadius::same(3))
                         .inner_margin(Margin::symmetric(8, 3))
                         .show(ui, |ui| {
                             ui.label(
@@ -984,7 +990,7 @@ pub fn list_row_with_bg(
 ) -> Response {
     egui::Frame::new()
         .fill(bg)
-        .corner_radius(CornerRadius::same(4))
+        .corner_radius(CornerRadius::same(3))
         .inner_margin(Margin {
             left: 8_i8.saturating_add(indent_px),
             right: 8,
@@ -1019,7 +1025,7 @@ pub fn list_row(
     } else if ui.rect_contains_pointer(resp.rect) {
         ui.painter().rect_filled(
             resp.rect,
-            CornerRadius::same(4),
+            CornerRadius::same(3),
             Color32::from_rgba_unmultiplied(255, 255, 255, 9),
         );
     }
@@ -1059,7 +1065,7 @@ pub fn stat_bar(ui: &mut Ui, label: &str, value: &str, fraction: f32, fill: Colo
     }
 
     let painter = ui.painter();
-    let radius = CornerRadius::same(4);
+    let radius = CornerRadius::same(3);
 
     // Flat sunken dark track
     painter.rect_filled(rect, radius, Palette::BG_INPUT);
@@ -1260,11 +1266,11 @@ fn toggle_button_impl(
             Palette::BG_BUTTON
         };
         let on_fill = if pressed {
-            Color32::from_rgb(16, 62, 40)
+            Color32::from_rgb(96, 0, 0)
         } else if hovered {
-            Color32::from_rgb(26, 94, 60)
+            Color32::from_rgb(184, 26, 20)
         } else {
-            Color32::from_rgb(20, 74, 48)
+            Color32::from_rgb(150, 14, 14)
         };
 
         let mut fill = mix(off_fill, on_fill, t);
@@ -1274,9 +1280,9 @@ fn toggle_button_impl(
             Palette::BORDER_CONTROL
         };
         let on_border = if hovered {
-            Palette::SUCCESS
+            Palette::GOLD_BRIGHT
         } else {
-            Color32::from_rgb(52, 184, 108)
+            Palette::GOLD
         };
         let mut border_color = mix(off_border, on_border, t);
 
@@ -1287,7 +1293,7 @@ fn toggle_button_impl(
 
         painter.rect(
             rect,
-            CornerRadius::same(5),
+            CornerRadius::same(3),
             fill,
             Stroke::new(1.0, border_color),
             egui::StrokeKind::Inside,
@@ -1314,7 +1320,7 @@ fn toggle_button_impl(
         } else {
             Palette::TEXT_MUTED
         };
-        let mut dot_color = mix(off_dot, Palette::SUCCESS, t);
+        let mut dot_color = mix(off_dot, Palette::GOLD_SOFT, t);
         if !enabled {
             dot_color = dot_color.gamma_multiply(0.45);
         }
@@ -1340,7 +1346,7 @@ fn toggle_button_impl(
         let text_color = if !enabled {
             Palette::TEXT_MUTED.gamma_multiply(0.65)
         } else if active {
-            Color32::from_rgb(228, 252, 236)
+            Color32::WHITE
         } else if hovered {
             Color32::WHITE
         } else {
@@ -1401,14 +1407,14 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, text: impl Into<WidgetText>) ->
         );
 
         let unchecked_fill = if hovered {
-            Palette::BG_BUTTON_HOVER
+            Color32::from_rgb(120, 0, 0)
         } else {
-            Palette::BG_BUTTON
+            Color32::from_rgb(90, 0, 0)
         };
         let checked_fill = if hovered {
-            Color32::from_rgb(242, 74, 86)
+            Color32::from_rgb(210, 20, 20)
         } else {
-            Palette::ACCENT_BRAND
+            Color32::from_rgb(184, 10, 10)
         };
 
         let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
@@ -1421,20 +1427,14 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, text: impl Into<WidgetText>) ->
             fill = fill.gamma_multiply(0.5);
         }
 
-        let border = if t < 0.5 {
-            let stroke_color = if hovered {
-                Palette::BORDER_HOVER
-            } else {
-                Palette::BORDER_CONTROL
-            };
-            Stroke::new(1.0, stroke_color.gamma_multiply(1.0 - t * 2.0))
-        } else {
-            Stroke::NONE
-        };
+        let border = Stroke::new(
+            1.5,
+            if hovered { Palette::GOLD_BRIGHT } else { Palette::GOLD },
+        );
 
         painter.rect(
             box_rect,
-            CornerRadius::same(4),
+            CornerRadius::same(3),
             fill,
             border,
             egui::StrokeKind::Inside,
@@ -1442,7 +1442,7 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, text: impl Into<WidgetText>) ->
 
         // Crisp white checkmark when checked
         if t > 0.05 {
-            let check_color = Color32::WHITE.gamma_multiply(if enabled { t } else { t * 0.5 });
+            let check_color = Palette::GOLD_SOFT.gamma_multiply(if enabled { t } else { t * 0.5 });
             let p1 = egui::pos2(box_rect.left() + box_size * 0.24, box_rect.top() + box_size * 0.53);
             let p2 = egui::pos2(box_rect.left() + box_size * 0.43, box_rect.top() + box_size * 0.72);
             let p3 = egui::pos2(box_rect.left() + box_size * 0.77, box_rect.top() + box_size * 0.30);

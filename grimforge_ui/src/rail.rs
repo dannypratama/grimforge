@@ -1,0 +1,401 @@
+//! 64px Left Navigation Rail with 8 split 1-click panels and custom vector AQW icons.
+
+use crate::i18n::{Locale, Strings};
+use crate::theme::{AqwPalette, paint_vertical_gradient};
+use egui::{
+    Color32, CornerRadius, Margin, Painter, Panel, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2,
+    vec2,
+};
+
+/// Fixed width of the vertical left navigation rail in logical pixels.
+pub const RAIL_WIDTH: f32 = 64.0;
+
+/// The 8 split 1-click panels matching GrimForge layout.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum RailPanel {
+    #[default]
+    Audit,
+    Loadout,
+    Party,
+    Bot,
+    Packets,
+    Tools,
+    Maid,
+    Options,
+}
+
+impl RailPanel {
+    pub const UPPER_GROUP: [Self; 3] = [Self::Audit, Self::Loadout, Self::Party];
+    pub const LOWER_GROUP: [Self; 5] = [
+        Self::Bot,
+        Self::Packets,
+        Self::Tools,
+        Self::Maid,
+        Self::Options,
+    ];
+
+    pub const fn supports_wide_dock(self) -> bool {
+        matches!(
+            self,
+            Self::Bot | Self::Packets | Self::Tools | Self::Maid | Self::Options
+        )
+    }
+
+    pub const fn rail_label(self, s: &Strings) -> &'static str {
+        match self {
+            Self::Audit => s.rail_audit,
+            Self::Loadout => s.rail_loadout,
+            Self::Party => s.rail_party,
+            Self::Bot => s.rail_bot,
+            Self::Packets => s.rail_packets,
+            Self::Tools => s.rail_tools,
+            Self::Maid => s.rail_maid,
+            Self::Options => s.rail_options,
+        }
+    }
+
+    pub const fn panel_title(self, s: &Strings) -> &'static str {
+        match self {
+            Self::Audit => s.title_audit,
+            Self::Loadout => s.title_loadout,
+            Self::Party => s.title_party,
+            Self::Bot => s.title_bot,
+            Self::Packets => s.title_packets,
+            Self::Tools => s.title_tools,
+            Self::Maid => s.title_maid,
+            Self::Options => s.title_options,
+        }
+    }
+}
+
+/// Actions and geometry emitted by a frame of rendering the left navigation rail.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RailInteraction {
+    pub clicked_panel: Option<RailPanel>,
+    pub toggle_dock: bool,
+    pub switch_locale: Option<Locale>,
+    pub rail_rect: Rect,
+}
+
+impl Default for RailInteraction {
+    fn default() -> Self {
+        Self {
+            clicked_panel: None,
+            toggle_dock: false,
+            switch_locale: None,
+            rail_rect: Rect::NOTHING,
+        }
+    }
+}
+
+/// Renders the `64px` left navigation rail flush to the left window edge.
+pub fn show_left_rail(
+    egui_ui: &mut Ui,
+    active_panel: RailPanel,
+    dock_open: bool,
+    locale: Locale,
+    s: &Strings,
+) -> RailInteraction {
+    let mut interaction = RailInteraction::default();
+
+    let resp = Panel::left("grimforge_left_rail")
+        .exact_size(RAIL_WIDTH)
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(
+            egui::Frame::new()
+                .fill(AqwPalette::BG_LIST)
+                .inner_margin(Margin::symmetric(4, 6))
+                .stroke(Stroke::new(1.0, AqwPalette::GOLD_DARK)),
+        )
+        .show(egui_ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+
+                for panel in RailPanel::UPPER_GROUP {
+                    if rail_button(ui, panel, dock_open && active_panel == panel, s) {
+                        interaction.clicked_panel = Some(panel);
+                    }
+                }
+
+                // Subtle thin metallic gold divider separating GrimForge intelligence from client controls
+                ui.add_space(3.0);
+                let (div_rect, _) = ui.allocate_exact_size(vec2(46.0, 2.0), Sense::hover());
+                let y = div_rect.center().y;
+                ui.painter().line_segment(
+                    [pos2(div_rect.left(), y), pos2(div_rect.right(), y)],
+                    Stroke::new(1.0, AqwPalette::GOLD_TRIM),
+                );
+                ui.add_space(3.0);
+
+                for panel in RailPanel::LOWER_GROUP {
+                    if rail_button(ui, panel, dock_open && active_panel == panel, s) {
+                        interaction.clicked_panel = Some(panel);
+                    }
+                }
+            });
+
+            // Bottom utility controls: live EN/ID switch + dock open/close toggle
+            ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+
+                let dock_tip = if dock_open {
+                    s.hide_panel
+                } else {
+                    s.show_panel
+                };
+                let dock_label = if dock_open { "< Hide" } else { "Open >" };
+                if rail_utility_button(ui, dock_label, dock_open, dock_tip) {
+                    interaction.toggle_dock = true;
+                }
+
+                if rail_utility_button(ui, locale.short_code(), false, s.switch_language_tip) {
+                    interaction.switch_locale = Some(locale.toggled());
+                }
+            });
+        });
+
+    interaction.rail_rect = resp.response.rect;
+    interaction
+}
+
+fn rail_button(ui: &mut Ui, panel: RailPanel, is_active: bool, s: &Strings) -> bool {
+    let size = vec2(54.0, 44.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let resp = resp
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(panel.panel_title(s));
+
+    if ui.is_rect_visible(rect) {
+        let hovered = resp.hovered();
+        if is_active {
+            paint_vertical_gradient(
+                ui,
+                rect.shrink(1.0),
+                AqwPalette::TAB_ACTIVE_TOP,
+                AqwPalette::TAB_ACTIVE_BOT,
+            );
+            // Left gold highlight bar on active left-rail button
+            let accent = Rect::from_min_size(
+                pos2(rect.left() + 1.0, rect.top() + 5.0),
+                vec2(2.5, rect.height() - 10.0),
+            );
+            ui.painter()
+                .rect_filled(accent, CornerRadius::same(1), AqwPalette::GOLD_SPECULAR);
+            ui.painter().rect_stroke(
+                rect,
+                CornerRadius::same(3),
+                Stroke::new(1.5, AqwPalette::GOLD_TRIM),
+                StrokeKind::Inside,
+            );
+        } else {
+            let fill = if hovered {
+                AqwPalette::BG_CARD
+            } else {
+                AqwPalette::BG_INPUT
+            };
+            let border = if hovered {
+                AqwPalette::GOLD_DARK
+            } else {
+                AqwPalette::BORDER_HAIR
+            };
+            ui.painter().rect(
+                rect,
+                CornerRadius::same(3),
+                fill,
+                Stroke::new(1.0, border),
+                StrokeKind::Inside,
+            );
+        }
+
+        let icon_color = if is_active {
+            AqwPalette::GOLD_SPECULAR
+        } else if hovered {
+            AqwPalette::GOLD_SOFT
+        } else {
+            AqwPalette::GOLD_TEXT
+        };
+        let label_color = if is_active || hovered {
+            Color32::WHITE
+        } else {
+            AqwPalette::TEXT_SECONDARY
+        };
+
+        draw_panel_icon(
+            ui.painter(),
+            pos2(rect.center().x, rect.top() + 15.0),
+            panel,
+            icon_color,
+        );
+        ui.painter().text(
+            pos2(rect.center().x, rect.bottom() - 9.5),
+            egui::Align2::CENTER_CENTER,
+            panel.rail_label(s),
+            egui::FontId::proportional(10.0),
+            label_color,
+        );
+    }
+
+    resp.clicked()
+}
+
+/// Draws crisp custom metallic-gold RPG/client geometric icons for each rail panel.
+fn draw_panel_icon(painter: &Painter, c: Pos2, panel: RailPanel, color: Color32) {
+    let st = Stroke::new(1.4, color);
+    let thin = Stroke::new(1.2, color);
+
+    match panel {
+        // Shield with checkmark (Account Audit)
+        RailPanel::Audit => {
+            let shield = vec![
+                pos2(c.x, c.y - 7.0),
+                pos2(c.x + 6.0, c.y - 4.5),
+                pos2(c.x + 5.2, c.y + 2.0),
+                pos2(c.x, c.y + 7.0),
+                pos2(c.x - 5.2, c.y + 2.0),
+                pos2(c.x - 6.0, c.y - 4.5),
+            ];
+            painter.add(egui::Shape::closed_line(shield, st));
+            painter.line_segment([pos2(c.x - 2.6, c.y + 0.2), pos2(c.x - 0.6, c.y + 2.3)], st);
+            painter.line_segment([pos2(c.x - 0.6, c.y + 2.3), pos2(c.x + 3.0, c.y - 2.0)], st);
+        }
+        // Crossed blade / sword (Loadout & Enhancements)
+        RailPanel::Loadout => {
+            // Blade diagonal
+            painter.line_segment([pos2(c.x - 5.5, c.y + 5.5), pos2(c.x + 6.0, c.y - 6.0)], st);
+            // Crossguard
+            painter.line_segment([pos2(c.x - 4.8, c.y + 0.5), pos2(c.x - 0.5, c.y + 4.8)], st);
+            // Spark diamond top-left
+            let spark = vec![
+                pos2(c.x - 4.5, c.y - 6.2),
+                pos2(c.x - 2.8, c.y - 4.5),
+                pos2(c.x - 4.5, c.y - 2.8),
+                pos2(c.x - 6.2, c.y - 4.5),
+            ];
+            painter.add(egui::Shape::convex_polygon(spark, color, Stroke::NONE));
+        }
+        // Party trio silhouettes (Multi-Account Synergy)
+        RailPanel::Party => {
+            painter.circle_stroke(pos2(c.x, c.y - 3.2), 2.6, thin);
+            painter.circle_stroke(pos2(c.x - 5.0, c.y - 1.2), 1.9, thin);
+            painter.circle_stroke(pos2(c.x + 5.0, c.y - 1.2), 1.9, thin);
+            painter.line_segment([pos2(c.x - 3.8, c.y + 5.0), pos2(c.x + 3.8, c.y + 5.0)], st);
+            painter.line_segment(
+                [pos2(c.x - 3.8, c.y + 5.0), pos2(c.x - 2.2, c.y + 1.4)],
+                thin,
+            );
+            painter.line_segment(
+                [pos2(c.x + 3.8, c.y + 5.0), pos2(c.x + 2.2, c.y + 1.4)],
+                thin,
+            );
+            painter.line_segment(
+                [pos2(c.x - 7.0, c.y + 4.5), pos2(c.x - 4.6, c.y + 2.2)],
+                thin,
+            );
+            painter.line_segment(
+                [pos2(c.x + 7.0, c.y + 4.5), pos2(c.x + 4.6, c.y + 2.2)],
+                thin,
+            );
+        }
+        // Mechanical Gear / Cog (Bot Manager)
+        RailPanel::Bot => {
+            painter.circle_stroke(c, 4.4, st);
+            painter.circle_filled(c, 1.8, color);
+            for idx in 0..8 {
+                let angle = (idx as f32) * std::f32::consts::FRAC_PI_4;
+                let (sin, cos) = angle.sin_cos();
+                let p0 = pos2(c.x + cos * 4.8, c.y + sin * 4.8);
+                let p1 = pos2(c.x + cos * 6.8, c.y + sin * 6.8);
+                painter.line_segment([p0, p1], st);
+            }
+        }
+        // Lightning Bolt (Packet Suite)
+        RailPanel::Packets => {
+            let bolt = vec![
+                pos2(c.x + 1.5, c.y - 7.0),
+                pos2(c.x - 4.8, c.y + 0.6),
+                pos2(c.x - 0.3, c.y + 0.6),
+                pos2(c.x - 2.0, c.y + 7.0),
+                pos2(c.x + 4.8, c.y - 1.0),
+                pos2(c.x + 0.3, c.y - 1.0),
+            ];
+            painter.add(egui::Shape::closed_line(bolt, st));
+        }
+        // Compass Rose (Loaders, Travel & Plugins)
+        RailPanel::Tools => {
+            painter.circle_stroke(c, 6.2, thin);
+            let needle = vec![
+                pos2(c.x + 3.2, c.y - 3.2),
+                pos2(c.x + 0.8, c.y + 0.8),
+                pos2(c.x - 3.2, c.y + 3.2),
+                pos2(c.x - 0.8, c.y - 0.8),
+            ];
+            painter.add(egui::Shape::closed_line(needle, st));
+            painter.circle_filled(c, 1.3, color);
+        }
+        // Royal Crown (Maid & Smart Combat)
+        RailPanel::Maid => {
+            let crown = vec![
+                pos2(c.x - 6.0, c.y + 4.5),
+                pos2(c.x - 6.5, c.y - 3.0),
+                pos2(c.x - 2.6, c.y + 0.5),
+                pos2(c.x, c.y - 5.2),
+                pos2(c.x + 2.6, c.y + 0.5),
+                pos2(c.x + 6.5, c.y - 3.0),
+                pos2(c.x + 6.0, c.y + 4.5),
+            ];
+            painter.add(egui::Shape::closed_line(crown, st));
+        }
+        // 3 Horizontal Sliders (Game Options & Logs)
+        RailPanel::Options => {
+            for (dy, knob_x) in [(-4.2_f32, -2.2_f32), (0.0, 2.4), (4.2, -1.0)] {
+                painter.line_segment([pos2(c.x - 6.2, c.y + dy), pos2(c.x + 6.2, c.y + dy)], thin);
+                painter.circle_filled(pos2(c.x + knob_x, c.y + dy), 2.0, color);
+            }
+        }
+    }
+}
+
+fn rail_utility_button(ui: &mut Ui, label: &str, active: bool, tooltip: &str) -> bool {
+    let size = vec2(54.0, 22.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let resp = resp
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tooltip);
+
+    if ui.is_rect_visible(rect) {
+        let hovered = resp.hovered();
+        let fill = if active {
+            AqwPalette::TAB_ACTIVE_BOT
+        } else if hovered {
+            AqwPalette::BG_CARD
+        } else {
+            AqwPalette::BG_INPUT
+        };
+        let border = if active || hovered {
+            AqwPalette::GOLD_TRIM
+        } else {
+            AqwPalette::BORDER_CTRL
+        };
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(3),
+            fill,
+            Stroke::new(1.0, border),
+            StrokeKind::Inside,
+        );
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            label,
+            egui::FontId::proportional(10.0),
+            if active {
+                AqwPalette::GOLD_SOFT
+            } else {
+                AqwPalette::TEXT_SECONDARY
+            },
+        );
+    }
+
+    resp.clicked()
+}

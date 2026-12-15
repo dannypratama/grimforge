@@ -12,20 +12,20 @@ use winit::window::Window;
 /// ([package.metadata.winresource]) and to the GitHub release tag (`v1.1.1`).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-const RELEASES_API: &str = "https://api.github.com/repos/Froztt13/Grimlite-Ri/releases/latest";
-const RELEASES_PAGE: &str = "https://github.com/Froztt13/Grimlite-Ri/releases/latest";
+const RELEASES_API: &str = "https://api.github.com/repos/dannypratama/grimforge-client/releases/latest";
+const RELEASES_PAGE: &str = "https://github.com/dannypratama/grimforge-client/releases/latest";
 
 // --- Window title -------------------------------------------------------------------------
 
 static TITLE_NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// "Mugetsu", plus notes such as "DirectX 12" or "update 1.0.2 available".
+/// "GrimForge", plus notes such as "DirectX 12" or "update 1.0.2 available".
 pub fn window_title() -> String {
     let notes = TITLE_NOTES.lock().unwrap_or_else(|e| e.into_inner());
     if notes.is_empty() {
-        "Grimlite Ri".to_string()
+        "GrimForge".to_string()
     } else {
-        format!("Grimlite Ri – {}", notes.join(" · "))
+        format!("GrimForge - {}", notes.join(" · "))
     }
 }
 
@@ -1572,11 +1572,11 @@ pub fn spawn_update_check(
             // `RUFFLE_TEST_UPDATE_FROM=0.9` pretends to be that version (testing).
             let current = std::env::var("RUFFLE_TEST_UPDATE_FROM").unwrap_or(VERSION.to_string());
             if Some(latest_number) <= parse_version(&current) {
-                tracing::info!("Grimlite Ri {current} is up to date (latest release: {latest})");
+                tracing::info!("GrimForge {current} is up to date (latest release: {latest})");
                 return;
             }
             let latest = latest.trim_start_matches('v').to_string();
-            tracing::info!("Grimlite Ri {latest} is available");
+            tracing::info!("GrimForge {latest} is available");
             add_title_note(format!("update {latest} available"));
             window.set_title(&window_title());
 
@@ -1637,7 +1637,7 @@ pub fn set_update_reminders(on: bool) {
 fn latest_release() -> Result<String, Box<dyn std::error::Error>> {
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(15))
-        .user_agent(format!("GrimliteRi/{VERSION}"))
+        .user_agent(format!("GrimForge/{VERSION}"))
         .build()?;
     let body = client
         .get(RELEASES_API)

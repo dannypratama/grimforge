@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "shadowbattleon-exp",
+  "name": "ShadowBattleon EXP & Class Points",
+  "description": "Fast Level 75-100 EXP and Class Points farming in /join shadowbattleon using repeatable quests 9421, 9422, and 9426.",
+  "provenance": {
+    "verified": true,
+    "source": "live-dump",
+    "verifiedAt": "2026-12-15"
+  },
+  "role": "farm",
+  "recommendedPreset": "exp_cp",
+  "map": "shadowbattleon",
+  "cell": "Enter",
+  "pad": "Spawn",
+  "quests": [9421, 9422, 9426],
+  "drops": ["A Whisper"],
+  "steps": [
+    { "type": "ensureMap", "map": "shadowbattleon", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "kill", "monster": "*" }
+  ]
+}
