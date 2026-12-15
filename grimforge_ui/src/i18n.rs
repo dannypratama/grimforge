@@ -204,6 +204,7 @@ pub struct Strings {
 
     pub opt_allow_auto_bank: &'static str,
     pub opt_auto_match_race: &'static str,
+    pub opt_auto_close_bank: &'static str,
     pub opt_infinite_range: &'static str,
     pub opt_provoke_monsters: &'static str,
     pub opt_enemy_magnet: &'static str,
@@ -471,6 +472,7 @@ const EN_US: Strings = Strings {
 
     opt_allow_auto_bank: "AC-only safe Auto-Bank",
     opt_auto_match_race: "Auto-Match Map Race",
+    opt_auto_close_bank: "Auto-close Bank after Sync",
     opt_infinite_range: "Infinite Range",
     opt_provoke_monsters: "Provoke Monsters",
     opt_enemy_magnet: "Enemy Magnet",
@@ -738,6 +740,7 @@ const ID_ID: Strings = Strings {
 
     opt_allow_auto_bank: "Auto-Bank khusus item AC",
     opt_auto_match_race: "Sesuaikan ras map otomatis",
+    opt_auto_close_bank: "Tutup Bank otomatis setelah Sync",
     opt_infinite_range: "Jarak Serang Tak Terbatas",
     opt_provoke_monsters: "Pancing Monster",
     opt_enemy_magnet: "Magnet Musuh",

@@ -2,6 +2,7 @@
 //! and full native All Options hosted inline inside the GrimForge dock.
 
 use crate::ShellOutput;
+use crate::bridge::FlashBridge;
 use crate::i18n::Strings;
 use crate::panels::{LogTab, OptionsSubTab, PanelState, host_inline_tool};
 use crate::theme::{
@@ -9,12 +10,16 @@ use crate::theme::{
     aqw_text_input, section_header,
 };
 use egui::{RichText, ScrollArea, Slider, Ui, vec2};
+use grimforge_core::GameCatalog;
 use grimlite_bot::Bot;
 use std::sync::Arc;
 
+#[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut Ui,
     bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
     state: &mut PanelState,
     s: &Strings,
     output: &mut ShellOutput,
@@ -88,6 +93,17 @@ pub fn show(
         }
         if matches_query(s.opt_disable_fx) {
             changed |= aqw_checkbox(ui, &mut opts.disable_animations, s.opt_disable_fx).changed();
+        }
+        if matches_query(s.opt_auto_close_bank)
+            && aqw_checkbox(
+                ui,
+                &mut state.preferences.loadout_policy.auto_close_bank_after_sync,
+                s.opt_auto_close_bank,
+            )
+            .changed()
+            && let Some(cat) = catalog
+        {
+            bridge.recompute_with_preferences(cat, &state.preferences);
         }
     });
 

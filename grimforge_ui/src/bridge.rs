@@ -17,8 +17,8 @@ use grimforge_core::{
     AccountPreferences, AuditInput, AuditReport, EnhanceableSlot, EnhancementPlan, EnhancementStep,
     EnhancementTier, GameCatalog, GearSlot, LoadoutBundle, LoadoutPreset, NormalizeOptions,
     NormalizedSnapshot, PlanEnhancementsInput, PresetKey, ProtectionPolicySummary,
-    RawTelemetryBundle, SolveLoadoutsInput, audit_account, normalize_telemetry, plan_enhancements,
-    solve_loadouts,
+    RawTelemetryBundle, SolveLoadoutsInput, audit_account, embedded_catalog, normalize_telemetry,
+    plan_enhancements, solve_loadouts,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::game::state::PlayerSnapshot;
@@ -139,6 +139,7 @@ impl FlashTransport for BotTransport {
 /// Polling timing profile (production defaults vs fast test profile).
 #[derive(Debug, Clone, Copy)]
 pub struct PollConfig {
+    pub bank_silent_timeout: Duration,
     pub bank_open_timeout: Duration,
     pub transfer_timeout: Duration,
     pub equip_timeout: Duration,
@@ -151,6 +152,7 @@ pub struct PollConfig {
 impl Default for PollConfig {
     fn default() -> Self {
         Self {
+            bank_silent_timeout: Duration::from_millis(1500),
             bank_open_timeout: Duration::from_millis(3000),
             transfer_timeout: Duration::from_millis(1500),
             equip_timeout: Duration::from_millis(1500),
@@ -219,6 +221,7 @@ struct BridgeInner {
     last_applied_preset: Option<String>,
     latest_preferences: Option<AccountPreferences>,
     loaded_preferences: Option<AccountPreferences>,
+    bank_loaded_this_session: bool,
 }
 
 struct BridgeShared {
@@ -425,6 +428,7 @@ impl FlashBridge {
         guard.last_applied_preset = None;
         guard.latest_preferences = None;
         guard.loaded_preferences = None;
+        guard.bank_loaded_this_session = false;
     }
 
     /// Takes any persisted preferences loaded asynchronously by the worker on login.
@@ -830,8 +834,32 @@ fn run_worker_loop(
                             guard.latest_preferences = Some(prefs.clone());
                             guard.loaded_preferences = Some(prefs);
                         }
-                        if guard.previous_snapshot.is_none() {
-                            guard.previous_snapshot = loaded_snap;
+                        if let Some(snap) = loaded_snap {
+                            if guard.previous_snapshot.is_none() {
+                                guard.previous_snapshot = Some(Arc::clone(&snap));
+                            }
+                            if guard.analysis.is_none()
+                                && let Ok(catalog) = embedded_catalog()
+                            {
+                                let effective_prefs = guard
+                                    .latest_preferences
+                                    .clone()
+                                    .unwrap_or_else(|| AccountPreferences::for_username(&username));
+                                let cached = Arc::new(build_analysis(
+                                    Arc::clone(&snap),
+                                    None,
+                                    catalog,
+                                    &effective_prefs,
+                                ));
+                                let ref_level = cached.audit.reference_level;
+                                guard.analysis = Some(cached);
+                                if matches!(guard.status, BridgeStatus::Idle) {
+                                    guard.status = BridgeStatus::Ready(format!(
+                                        "Loaded cached snapshot for {} (Lv {ref_level}) — click Sync for live data.",
+                                        snap.username
+                                    ));
+                                }
+                            }
                         }
                     }
                 }
@@ -1038,6 +1066,18 @@ fn is_empty_json(raw: &str) -> bool {
     t.is_empty() || t == "null" || t == "[]" || t == "{}"
 }
 
+/// Returns `true` if `raw` is a JSON array (`"[]"` or `"[...]"`).
+fn is_json_array(raw: &str) -> bool {
+    let t = raw.trim();
+    t.starts_with('[') && t.ends_with(']')
+}
+
+/// Returns `true` if `raw` is a non-empty JSON array (`"[...]"` containing at least one element).
+fn is_non_empty_json_array(raw: &str) -> bool {
+    let t = raw.trim();
+    t.starts_with('[') && t.ends_with(']') && !t[1..t.len().saturating_sub(1)].trim().is_empty()
+}
+
 fn val_as_i64(val: Option<&Value>) -> Option<i64> {
     match val {
         Some(Value::Number(n)) => n
@@ -1100,10 +1140,11 @@ fn parse_object(raw: &str) -> Option<Map<String, Value>> {
 }
 
 fn parse_array_of_objects(raw: &str) -> Option<Vec<Map<String, Value>>> {
-    if is_empty_json(raw) {
+    let t = raw.trim();
+    if t.is_empty() || t == "null" || t == "{}" {
         return None;
     }
-    serde_json::from_str::<Value>(raw).ok().and_then(|v| {
+    serde_json::from_str::<Value>(t).ok().and_then(|v| {
         v.as_array().map(|arr| {
             arr.iter()
                 .filter_map(|item| item.as_object().cloned())
@@ -1216,6 +1257,95 @@ fn fetch_charpage_badges_http(
     Vec::new()
 }
 
+/// Ensures `world.bankinfo.items` is loaded for the current session without unnecessarily
+/// popping open or leaving behind the Bank UI window:
+/// 1. Already populated (`"[...]"` non-empty) or already loaded this session (`"[]"` for 0-item
+///    banks): returns immediately with zero Flash/packet calls.
+/// 2. Silent-first: sends `%xt%zm%loadBank%<roomId>%All%` via `send_to_server`. If it succeeds
+///    and `world.bankinfo.items` is a JSON array (including `"[]"`), marks the session loaded.
+/// 3. Fallback: calls `openBank` (`world.toggleBank()`), waits for bank data, and toggles it
+///    closed again only when GrimForge itself opened it and `auto_close_bank` is enabled.
+fn ensure_bank_synced(
+    transport: &dyn FlashTransport,
+    shared: &BridgeShared,
+    generation: u64,
+    auto_close_bank: bool,
+) -> String {
+    let mut bank_raw = get_game_object_raw(transport, "world.bankinfo.items").unwrap_or_default();
+    let already_loaded = shared.inner.lock().bank_loaded_this_session;
+
+    if is_non_empty_json_array(&bank_raw) {
+        if !shared.is_stale(generation) {
+            shared.inner.lock().bank_loaded_this_session = true;
+        }
+        return bank_raw;
+    }
+    if already_loaded && is_json_array(&bank_raw) {
+        return bank_raw;
+    }
+
+    // Step 1: Silent packet load (`%xt%zm%loadBank%<roomId>%All%`).
+    let mut silent_succeeded = false;
+    if let Ok(room_id) = live_room_id(transport) {
+        let packet = format!("%xt%zm%loadBank%{room_id}%All%");
+        let was_array_before = is_json_array(&bank_raw);
+        if transport.send_to_server(&packet).is_ok() {
+            silent_succeeded = true;
+            wait_until(
+                shared.poll.bank_silent_timeout,
+                shared.poll.interval,
+                shared,
+                generation,
+                || {
+                    bank_raw =
+                        get_game_object_raw(transport, "world.bankinfo.items").unwrap_or_default();
+                    is_non_empty_json_array(&bank_raw)
+                        || (!was_array_before && is_json_array(&bank_raw))
+                },
+            );
+            if shared.is_stale(generation) {
+                return bank_raw;
+            }
+            if is_json_array(&bank_raw) {
+                shared.inner.lock().bank_loaded_this_session = true;
+                return bank_raw;
+            }
+        }
+    }
+
+    if shared.is_stale(generation) {
+        return bank_raw;
+    }
+
+    // Step 2: Fallback toggle via `openBank` (`world.toggleBank()`).
+    let was_array_before = is_json_array(&bank_raw);
+    if !silent_succeeded || !is_json_array(&bank_raw) {
+        let opened_by_grimforge = transport.call_str("openBank", &[]).is_ok();
+        if opened_by_grimforge {
+            wait_until(
+                shared.poll.bank_open_timeout,
+                shared.poll.interval,
+                shared,
+                generation,
+                || {
+                    bank_raw =
+                        get_game_object_raw(transport, "world.bankinfo.items").unwrap_or_default();
+                    is_non_empty_json_array(&bank_raw)
+                        || (!was_array_before && is_json_array(&bank_raw))
+                },
+            );
+            if auto_close_bank && !shared.is_stale(generation) && transport.is_connected() {
+                let _ = transport.call_str("openBank", &[]);
+            }
+        }
+    }
+
+    if !shared.is_stale(generation) && is_json_array(&bank_raw) {
+        shared.inner.lock().bank_loaded_this_session = true;
+    }
+    bank_raw
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_sync_worker(
     transport: &dyn FlashTransport,
@@ -1238,30 +1368,7 @@ fn run_sync_worker(
         return Err("Flash host is not connected.".to_string());
     }
 
-    let mut bank_raw = get_game_object_raw(transport, "world.bankinfo.items").unwrap_or_default();
-    if is_empty_json(&bank_raw) {
-        let _ = transport.call_str("openBank", &[]);
-        wait_until(
-            shared.poll.bank_open_timeout,
-            shared.poll.interval,
-            shared,
-            generation,
-            || {
-                bank_raw =
-                    get_game_object_raw(transport, "world.bankinfo.items").unwrap_or_default();
-                !is_empty_json(&bank_raw)
-            },
-        );
-    }
-    if shared.is_stale(generation) {
-        return Err("Sync cancelled.".to_string());
-    }
-
     let obj_raw = get_game_object_raw(transport, "world.myAvatar.objData").unwrap_or_default();
-    let fac_raw = get_game_object_raw(transport, "world.myAvatar.factions").unwrap_or_default();
-    let inv_raw = get_game_object_raw(transport, "world.myAvatar.items").unwrap_or_default();
-    let house_raw = get_game_object_raw(transport, "world.myAvatar.houseitems").unwrap_or_default();
-
     let obj_data = parse_object(&obj_raw);
     let username = if !snap.username.trim().is_empty() {
         snap.username
@@ -1275,7 +1382,7 @@ fn run_sync_worker(
     preferences.username = username.to_ascii_lowercase();
 
     // Merge with latest UI preferences (or persisted preferences if none edited yet)
-    // so an in-flight sync never overwrites newer user edits.
+    // BEFORE bank sync so `auto_close_bank_after_sync` reflects persisted settings on first login.
     if let Some(latest) = shared.inner.lock().latest_preferences.clone() {
         *preferences = latest;
         preferences.username = username.to_ascii_lowercase();
@@ -1288,6 +1395,20 @@ fn run_sync_worker(
             guard.loaded_preferences = Some(preferences.clone());
         }
     }
+
+    let bank_raw = ensure_bank_synced(
+        transport,
+        shared,
+        generation,
+        preferences.loadout_policy.auto_close_bank_after_sync,
+    );
+    if shared.is_stale(generation) {
+        return Err("Sync cancelled.".to_string());
+    }
+
+    let fac_raw = get_game_object_raw(transport, "world.myAvatar.factions").unwrap_or_default();
+    let inv_raw = get_game_object_raw(transport, "world.myAvatar.items").unwrap_or_default();
+    let house_raw = get_game_object_raw(transport, "world.myAvatar.houseitems").unwrap_or_default();
 
     let existing_badges = shared
         .inner
@@ -2305,6 +2426,7 @@ mod tests {
 
     fn fast_poll() -> PollConfig {
         PollConfig {
+            bank_silent_timeout: Duration::from_millis(40),
             bank_open_timeout: Duration::from_millis(80),
             transfer_timeout: Duration::from_millis(80),
             equip_timeout: Duration::from_millis(80),
@@ -2324,6 +2446,9 @@ mod tests {
         game_objects: HashMap<String, String>,
         bool_calls: HashMap<String, bool>,
         sent_packets: Vec<String>,
+        called_methods: Vec<String>,
+        on_load_bank_items: Option<String>,
+        on_open_bank_items: Option<String>,
         call_delay: Duration,
         panic_on_call: bool,
         charpage_fetches: usize,
@@ -2369,11 +2494,18 @@ mod tests {
             if should_panic {
                 panic!("simulated worker panic");
             }
-            let s = self.state.lock();
+            let mut s = self.state.lock();
             if method == "getGameObject"
                 && let Some(FlashArg::String(path)) = args.first()
             {
                 return Ok(s.game_objects.get(path).cloned().unwrap_or_default());
+            }
+            s.called_methods.push(method.to_string());
+            if method == "openBank"
+                && let Some(items_json) = s.on_open_bank_items.take()
+            {
+                s.game_objects
+                    .insert("world.bankinfo.items".to_string(), items_json);
             }
             Ok(String::new())
         }
@@ -2388,7 +2520,14 @@ mod tests {
         }
 
         fn send_to_server(&self, packet: &str) -> Result<(), String> {
-            self.state.lock().sent_packets.push(packet.to_string());
+            let mut s = self.state.lock();
+            s.sent_packets.push(packet.to_string());
+            if packet.contains("%loadBank%")
+                && let Some(items_json) = s.on_load_bank_items.take()
+            {
+                s.game_objects
+                    .insert("world.bankinfo.items".to_string(), items_json);
+            }
             Ok(())
         }
 
@@ -3106,6 +3245,404 @@ mod tests {
         // Persisted preferences on disk must NOT have been overwritten by "unknown" defaults.
         let still_on_disk = storage.load_preferences("hero_login").unwrap();
         assert_eq!(still_on_disk.preferred_server, "Artix");
+
+        bridge.shutdown();
+    }
+
+    #[test]
+    fn bank_sync_uses_silent_packet_once_per_session_without_opening_bank_ui() {
+        let mut objects = HashMap::new();
+        objects.insert(
+            "world.myAvatar.objData".to_string(),
+            json!({"strUsername": "silenthero", "intLevel": 100}).to_string(),
+        );
+        objects.insert("world.myAvatar.items".to_string(), "[]".to_string());
+        objects.insert("world.bankinfo.items".to_string(), "null".to_string());
+        objects.insert("world.myAvatar.factions".to_string(), "[]".to_string());
+        objects.insert("world.myAvatar.houseitems".to_string(), "[]".to_string());
+        objects.insert("world.areaId".to_string(), "4242".to_string());
+
+        let bank_payload = json!([
+            { "ItemID": 777, "sName": "Blinding Light of Destiny", "sES": "Weapon", "bCoins": 1 }
+        ])
+        .to_string();
+
+        let (transport, state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            room_id: 4242,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "silenthero".to_string(),
+                level: 100,
+                ..Default::default()
+            },
+            game_objects: objects,
+            on_load_bank_items: Some(bank_payload),
+            ..Default::default()
+        });
+
+        let dir = tempfile::tempdir().unwrap();
+        let bridge = FlashBridge::with_transport_and_storage(
+            transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        let catalog = Arc::new(load_embedded_catalog().unwrap());
+
+        // 1st Sync: loads bank silently via `%xt%zm%loadBank%4242%All%` with zero `openBank` calls.
+        bridge.enqueue_sync(
+            Arc::clone(&catalog),
+            AccountPreferences::for_username("silenthero"),
+            false,
+            false,
+            None,
+        );
+        wait_idle(&bridge);
+
+        let analysis = bridge.analysis().expect("analysis ready after silent sync");
+        assert_eq!(analysis.audit.counts.bank, 1);
+        assert!(
+            analysis
+                .snapshot
+                .items
+                .iter()
+                .any(|i| i.location == grimforge_core::ItemLocation::Bank
+                    && i.name == "Blinding Light of Destiny")
+        );
+        {
+            let s = state.lock();
+            assert_eq!(s.sent_packets, vec!["%xt%zm%loadBank%4242%All%"]);
+            assert_eq!(
+                s.called_methods
+                    .iter()
+                    .filter(|m| m.as_str() == "openBank")
+                    .count(),
+                0
+            );
+        }
+
+        // 2nd Sync in the same session: zero additional `loadBank` packets and zero `openBank` calls.
+        bridge.enqueue_sync(
+            catalog,
+            AccountPreferences::for_username("silenthero"),
+            false,
+            false,
+            None,
+        );
+        wait_idle(&bridge);
+
+        let s = state.lock();
+        assert_eq!(s.sent_packets.len(), 1);
+        assert_eq!(
+            s.called_methods
+                .iter()
+                .filter(|m| m.as_str() == "openBank")
+                .count(),
+            0
+        );
+        drop(s);
+        bridge.shutdown();
+    }
+
+    #[test]
+    fn bank_sync_empty_bank_does_not_reopen_and_resets_on_logout() {
+        let mut objects = HashMap::new();
+        objects.insert(
+            "world.myAvatar.objData".to_string(),
+            json!({"strUsername": "emptybank", "intLevel": 35}).to_string(),
+        );
+        objects.insert("world.myAvatar.items".to_string(), "[]".to_string());
+        objects.insert("world.bankinfo.items".to_string(), "[]".to_string());
+        objects.insert("world.myAvatar.factions".to_string(), "[]".to_string());
+        objects.insert("world.myAvatar.houseitems".to_string(), "[]".to_string());
+        objects.insert("world.areaId".to_string(), "1001".to_string());
+
+        let (transport, state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            room_id: 1001,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "emptybank".to_string(),
+                level: 35,
+                ..Default::default()
+            },
+            game_objects: objects,
+            ..Default::default()
+        });
+
+        let dir = tempfile::tempdir().unwrap();
+        let bridge = FlashBridge::with_transport_and_storage(
+            transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        let catalog = Arc::new(load_embedded_catalog().unwrap());
+
+        // 1st Sync: sends silent `loadBank`, trusts `"[]"`, does NOT fall back to `openBank`.
+        bridge.enqueue_sync(
+            Arc::clone(&catalog),
+            AccountPreferences::for_username("emptybank"),
+            false,
+            false,
+            None,
+        );
+        wait_idle(&bridge);
+
+        let analysis = bridge.analysis().expect("analysis ready for empty bank");
+        assert_eq!(analysis.audit.counts.bank, 0);
+        assert!(
+            !analysis
+                .snapshot
+                .missing_sources
+                .contains(&grimforge_core::TelemetrySource::Bank),
+            "empty bank array [] must not be flagged as a missing telemetry source"
+        );
+        assert_eq!(state.lock().sent_packets.len(), 1);
+        assert_eq!(
+            state
+                .lock()
+                .called_methods
+                .iter()
+                .filter(|m| m.as_str() == "openBank")
+                .count(),
+            0
+        );
+
+        // 2nd Sync: `bank_loaded_this_session` is true -> skips `loadBank` completely.
+        bridge.enqueue_sync(
+            Arc::clone(&catalog),
+            AccountPreferences::for_username("emptybank"),
+            false,
+            false,
+            None,
+        );
+        wait_idle(&bridge);
+        assert_eq!(state.lock().sent_packets.len(), 1);
+
+        // Logout / account switch resets `bank_loaded_this_session`.
+        bridge.cancel_and_reset_session();
+        bridge.enqueue_sync(
+            catalog,
+            AccountPreferences::for_username("emptybank"),
+            false,
+            false,
+            None,
+        );
+        wait_idle(&bridge);
+        assert_eq!(state.lock().sent_packets.len(), 2);
+
+        bridge.shutdown();
+    }
+
+    #[test]
+    fn bank_sync_fallback_opens_and_respects_auto_close_setting() {
+        let mut objects = HashMap::new();
+        objects.insert(
+            "world.myAvatar.objData".to_string(),
+            json!({"strUsername": "fallbackhero", "intLevel": 90}).to_string(),
+        );
+        objects.insert("world.myAvatar.items".to_string(), "[]".to_string());
+        objects.insert("world.bankinfo.items".to_string(), "null".to_string());
+        objects.insert("world.myAvatar.factions".to_string(), "[]".to_string());
+        objects.insert("world.myAvatar.houseitems".to_string(), "[]".to_string());
+
+        let bank_payload = json!([
+            { "ItemID": 888, "sName": "Exalted Apotheosis", "sES": "Weapon", "bCoins": 1 }
+        ])
+        .to_string();
+
+        // Room ID = 0 forces silent load to be skipped and triggers fallback `openBank`.
+        let (transport, state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            room_id: 0,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "fallbackhero".to_string(),
+                level: 90,
+                ..Default::default()
+            },
+            game_objects: objects,
+            on_open_bank_items: Some(bank_payload.clone()),
+            ..Default::default()
+        });
+
+        let dir = tempfile::tempdir().unwrap();
+        let bridge = FlashBridge::with_transport_and_storage(
+            transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        let catalog = Arc::new(load_embedded_catalog().unwrap());
+
+        // Auto-close ON (default): `openBank` called twice (open + close).
+        let prefs_on = AccountPreferences::for_username("fallbackhero");
+        assert!(prefs_on.loadout_policy.auto_close_bank_after_sync);
+        bridge.enqueue_sync(Arc::clone(&catalog), prefs_on, false, false, None);
+        wait_idle(&bridge);
+
+        assert_eq!(bridge.analysis().unwrap().audit.counts.bank, 1);
+        assert_eq!(
+            state
+                .lock()
+                .called_methods
+                .iter()
+                .filter(|m| m.as_str() == "openBank")
+                .count(),
+            2
+        );
+
+        // Reset session & bank state, then sync with auto-close OFF: `openBank` called once only.
+        bridge.cancel_and_reset_session();
+        {
+            let mut s = state.lock();
+            s.called_methods.clear();
+            s.game_objects
+                .insert("world.bankinfo.items".to_string(), "null".to_string());
+            s.on_open_bank_items = Some(bank_payload);
+        }
+        let mut prefs_off = AccountPreferences::for_username("fallbackhero");
+        prefs_off.loadout_policy.auto_close_bank_after_sync = false;
+        bridge.enqueue_sync(catalog, prefs_off, false, false, None);
+        wait_idle(&bridge);
+
+        assert_eq!(
+            state
+                .lock()
+                .called_methods
+                .iter()
+                .filter(|m| m.as_str() == "openBank")
+                .count(),
+            1
+        );
+
+        bridge.shutdown();
+    }
+
+    #[test]
+    fn bank_sync_never_toggles_already_populated_bank_closed() {
+        let mut objects = HashMap::new();
+        objects.insert(
+            "world.myAvatar.objData".to_string(),
+            json!({"strUsername": "manualbank", "intLevel": 100}).to_string(),
+        );
+        objects.insert("world.myAvatar.items".to_string(), "[]".to_string());
+        objects.insert(
+            "world.bankinfo.items".to_string(),
+            json!([{ "ItemID": 901, "sName": "Polly Roger", "sES": "pe", "bCoins": 1 }])
+                .to_string(),
+        );
+        objects.insert("world.myAvatar.factions".to_string(), "[]".to_string());
+        objects.insert("world.myAvatar.houseitems".to_string(), "[]".to_string());
+
+        let (transport, state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            room_id: 5050,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "manualbank".to_string(),
+                level: 100,
+                ..Default::default()
+            },
+            game_objects: objects,
+            ..Default::default()
+        });
+
+        let dir = tempfile::tempdir().unwrap();
+        let bridge = FlashBridge::with_transport_and_storage(
+            transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        let catalog = Arc::new(load_embedded_catalog().unwrap());
+
+        bridge.enqueue_sync(
+            catalog,
+            AccountPreferences::for_username("manualbank"),
+            false,
+            false,
+            None,
+        );
+        wait_idle(&bridge);
+
+        let s = state.lock();
+        assert!(s.sent_packets.is_empty());
+        assert_eq!(
+            s.called_methods
+                .iter()
+                .filter(|m| m.as_str() == "openBank")
+                .count(),
+            0
+        );
+        drop(s);
+        bridge.shutdown();
+    }
+
+    #[test]
+    fn load_account_state_restores_cached_snapshot_before_live_sync() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = StorageRoot::from_path(dir.path());
+
+        let mut saved_prefs = AccountPreferences::for_username("cached_hero");
+        saved_prefs.preferred_server = "Artix".to_string();
+        saved_prefs.loadout_policy.auto_close_bank_after_sync = false;
+        storage
+            .save_preferences("cached_hero", &saved_prefs)
+            .unwrap();
+
+        let prev_snap = normalize_telemetry(
+            &RawTelemetryBundle {
+                username: "cached_hero".to_string(),
+                obj_data: Some(
+                    json!({"strUsername": "cached_hero", "intLevel": 85})
+                        .as_object()
+                        .unwrap()
+                        .clone(),
+                ),
+                inventory: Some(Vec::new()),
+                bank: Some(Vec::new()),
+                factions: Some(Vec::new()),
+                house: Some(Vec::new()),
+            },
+            &NormalizeOptions {
+                captured_at: "2026-12-12T00:00:00Z".to_string(),
+                char_page_badges: Vec::new(),
+            },
+        );
+        storage
+            .save_last_snapshot("cached_hero", &prev_snap)
+            .unwrap();
+
+        let (transport, _) = MockTransport::new(MockState::default());
+        let bridge = FlashBridge::with_transport_and_storage(transport, fast_poll(), storage);
+        bridge.enqueue_load_account_state("cached_hero".to_string(), None);
+
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while bridge.analysis().is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+
+        let analysis = bridge
+            .analysis()
+            .expect("cached snapshot restored into UI analysis without live sync");
+        assert_eq!(analysis.audit.reference_level, 85);
+        assert!(matches!(
+            bridge.status(),
+            BridgeStatus::Ready(ref msg) if msg.contains("Loaded cached snapshot")
+        ));
+        let loaded_prefs = bridge
+            .take_loaded_preferences()
+            .expect("saved preferences restored");
+        assert_eq!(loaded_prefs.preferred_server, "Artix");
+        assert!(!loaded_prefs.loadout_policy.auto_close_bank_after_sync);
+
+        // Verify legacy preferences JSON without `autoCloseBankAfterSync` defaults to `true`.
+        let legacy_json = r#"{"username":"legacy","loadoutPolicy":{"maxEnhLevelDelta":5,"allowAutoBank":true,"autoMatchMapRace":false}}"#;
+        let legacy: AccountPreferences = serde_json::from_str(legacy_json).unwrap();
+        assert!(legacy.loadout_policy.auto_close_bank_after_sync);
 
         bridge.shutdown();
     }

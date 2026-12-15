@@ -157,6 +157,12 @@ pub fn show(
             s.opt_allow_auto_bank,
         )
         .changed();
+        prefs_changed |= aqw_checkbox(
+            ui,
+            &mut state.preferences.loadout_policy.auto_close_bank_after_sync,
+            s.opt_auto_close_bank,
+        )
+        .changed();
         ui.horizontal(|ui| {
             prefs_changed |= aqw_checkbox(
                 ui,

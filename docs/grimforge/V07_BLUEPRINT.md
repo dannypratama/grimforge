@@ -11,13 +11,16 @@ Ikuti aturan di `AGENTS.md`. Sebelum memulai setiap Phase, jalankan skill **`gri
 
 **Target:** Menutup gangguan UX harian yang paling terasa sebelum ekspansi fitur pintar.
 
-- [ ] **Auto-Close Bank after Sync (Poin #7):**
-  - Cek read-only `host/` / `bot/` untuk metode silent load bank atau penutupan UI bank (`toggleBank` / `closeBank` / tutup popup).
-  - Perbaiki bug `is_empty_json("[]")` agar akun dengan 0 item di bank tidak memicu buka bank berulang kali.
-  - Simpan flag `bank_loaded_this_session` per tab (reset saat logout/ganti akun) dan tutup bank otomatis hanya jika GrimForge yang membukanya.
-  - Tambahkan toggle _"Auto-close Bank after Sync"_ (default: **ON**) di settings.
-- [ ] **Pastikan Fondasi Persistence & Concurrency Bersih:**
-  - Pastikan `storage.rs` (atomic write via `tempfile` untuk `preferences.json`, `last_snapshot.json.gz`, dan CharPage TTL cache 12 jam) serta single-worker `FlashBridge` berjalan stabil tanpa freeze.
+- [x] **Auto-Close Bank after Sync (Poin #7):**
+  - Cek read-only `host/` / `bot/`: `openBank` memanggil `world.toggleBank()`, sedangkan silent load menggunakan `%xt%zm%loadBank%<roomId>%All%`.
+  - Terapkan strategi **Silent-first + Fallback toggle**: kirim `%xt%zm%loadBank%<roomId>%All%` via `FlashTransport::send_to_server` terlebih dulu (UI Bank tidak pernah muncul); hanya fallback ke `openBank` + auto-close bila silent load gagal atau `world.bankinfo.items` bukan JSON array.
+  - Perbaiki bug `is_empty_json("[]")` / `parse_array_of_objects("[]")` agar akun dengan 0 item di bank (`"[]"`) tidak memicu buka bank berulang kali atau dianggap `missing_sources`.
+  - Simpan flag `bank_loaded_this_session` per tab di `BridgeInner` (reset saat logout/ganti akun via `cancel_and_reset_session`) dan jangan pernah menutup Bank yang sudah terbuka manual oleh user.
+  - Tambahkan `LoadoutPolicy::auto_close_bank_after_sync` (default: **ON**, backward-compatible via `#[serde(default = "default_true")]`) di **Loadout** dan **Options → Quick**.
+- [x] **Pastikan Fondasi Persistence & Concurrency Bersih:**
+  - `LoadAccountState` kini langsung merestore analisis dari `last_snapshot.json.gz` (banner _"Loaded cached snapshot — click Sync for live data"_) agar panel `Audit` & `Loadout` langsung terisi setelah restart sambil mempertahankan diff pada `Sync` berikutnya.
+  - Urutan `run_sync_worker` menggabungkan `preferences.json` sebelum bank sync sehingga setting persisten langsung berlaku pada auto-sync login pertama.
+  - Diverifikasi dengan 5 unit test baru di `grimforge_ui::bridge::tests` (total 142/142 workspace test hijau, `fmt` & `clippy` 0 warning).
 
 **Acceptance Criteria:**
 

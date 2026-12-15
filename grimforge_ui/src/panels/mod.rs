@@ -295,7 +295,7 @@ pub fn show_dock_panel(
                                     RailPanel::Tools => tools::show(ui, state, s, output),
                                     RailPanel::Maid => maid::show(ui, bot, s, output),
                                     RailPanel::Options => {
-                                        options::show(ui, bot, state, s, output);
+                                        options::show(ui, bot, catalog, bridge, state, s, output);
                                     }
                                     _ => {}
                                 }
@@ -346,7 +346,9 @@ pub fn show_dock_panel(
                                                 output,
                                             ),
                                             RailPanel::Options => {
-                                                options::show(ui, bot, state, s, output);
+                                                options::show(
+                                                    ui, bot, catalog, bridge, state, s, output,
+                                                );
                                             }
                                             _ => {}
                                         }

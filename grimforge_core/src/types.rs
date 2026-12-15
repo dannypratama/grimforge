@@ -249,6 +249,8 @@ pub struct LoadoutPolicy {
     pub allow_auto_bank: bool,
     #[serde(default)]
     pub auto_match_map_race: bool,
+    #[serde(default = "default_true")]
+    pub auto_close_bank_after_sync: bool,
 }
 
 impl Default for LoadoutPolicy {
@@ -257,6 +259,7 @@ impl Default for LoadoutPolicy {
             max_enh_level_delta: default_max_enh_level_delta(),
             allow_auto_bank: true,
             auto_match_map_race: false,
+            auto_close_bank_after_sync: true,
         }
     }
 }
