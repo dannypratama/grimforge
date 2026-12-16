@@ -1,0 +1,271 @@
+{
+    "schemaVersion":  1,
+    "provenance":  {
+                       "verified":  true,
+                       "source":  "aqwikitools-mit",
+                       "verifiedAt":  "2026-12-16",
+                       "notes":  "Curated from R41CY/AQWikiTools data/drop_rates.json (MIT License) — AE Design Notes \u0026 Wiki-confirmed rates only; zero guessed percentages."
+                   },
+    "items":  {
+                  "Diamond of Nulgath":  {
+                                             "tier":  "vc",
+                                             "rate":  "~50%",
+                                             "note":  "Dev confirmed 50% from \u0027Supplies to Spin the Wheel of Chance\u0027."
+                                         },
+                  "Tainted Gem":  {
+                                      "tier":  "c",
+                                      "rate":  "~30%",
+                                      "note":  "Dev confirmed 30% from \u0027Supplies to Spin the Wheel of Chance\u0027."
+                                  },
+                  "Dark Crystal Shard":  {
+                                             "tier":  "c",
+                                             "rate":  "~25%",
+                                             "note":  "Dev confirmed ~25% from \u0027Supplies to Spin the Wheel of Chance\u0027. Also from \u0027The Assistant\u0027."
+                                         },
+                  "Gem of Nulgath":  {
+                                         "tier":  "c",
+                                         "rate":  "~20%",
+                                         "note":  "Dev confirmed 20% from \u0027Supplies to Spin the Wheel of Chance\u0027. Can also be merged."
+                                     },
+                  "Unidentified 10":  {
+                                          "tier":  "guaranteed",
+                                          "rate":  "100%",
+                                          "note":  "Guaranteed reward from \u0027Supplies to Spin the Wheel of Chance\u0027 and \u0027The Assistant\u0027."
+                                      },
+                  "Voucher of Nulgath (non-mem)":  {
+                                                       "tier":  "r",
+                                                       "rate":  "~1–3%",
+                                                       "note":  "~3% from \u0027Supplies to Spin the Wheel of Chance\u0027, rarer from other quests."
+                                                   },
+                  "Roentgenium of Nulgath":  {
+                                                 "tier":  "guaranteed",
+                                                 "rate":  "Daily Quest",
+                                                 "note":  "1 per day from \u0027Void Highlord Challenge\u0027 daily quest."
+                                             },
+                  "Void Crystal A":  {
+                                         "tier":  "guaranteed",
+                                         "rate":  "Merge",
+                                         "note":  "Merge: Uni 10 x200, Gem of Nulgath x150, Dark Crystal Shard x200, Tainted Gem x200. VHL Merge Shop /tercessuinotlim."
+                                     },
+                  "Void Crystal B":  {
+                                         "tier":  "guaranteed",
+                                         "rate":  "Merge",
+                                         "note":  "Merge: Diamond of Nulgath x200, Blood Gem x30, Totem x15, Elder\u0027s Blood x2. VHL Merge Shop /tercessuinotlim."
+                                     },
+                  "Blood Gem of the Archfiend":  {
+                                                     "tier":  "guaranteed",
+                                                     "rate":  "100%",
+                                                     "note":  "100% quest reward from \u0027Kiss the Void\u0027, \u0027Bloody Chaos\u0027, \u0027Forge Blood Gems for Nulgath\u0027."
+                                                 },
+                  "Totem of Nulgath":  {
+                                           "tier":  "guaranteed",
+                                           "rate":  "Quest/Merge",
+                                           "note":  "100% from \u0027Voucher Item: Totem of Nulgath\u0027 quest (requires Voucher non-mem + 60 Essences). Also from \u0027The Refreshing Deal\u0027."
+                                       },
+                  "Cubes":  {
+                                "tier":  "guaranteed",
+                                "rate":  "100%",
+                                "note":  "100% drop from Box Guardian, Grizzlespit, Sneevil, Sneeviltron at /boxes."
+                            },
+                  "Defeated Makai":  {
+                                         "tier":  "guaranteed",
+                                         "rate":  "100%",
+                                         "note":  "100% temp drop from Dark Makai when quest is accepted."
+                                     },
+                  "Fiend Token":  {
+                                      "tier":  "guaranteed",
+                                      "rate":  "100%",
+                                      "note":  "Guaranteed quest reward from \u0027Assisting Drudgen\u0027 and \u0027Time is Money\u0027."
+                                  },
+                  "Receipt of Nulgath":  {
+                                             "tier":  "guaranteed",
+                                             "rate":  "100%",
+                                             "note":  "100% from \u0027Receipt of Nulgath\u0027 quest turn-in."
+                                         },
+                  "Dark Potion":  {
+                                      "tier":  "guaranteed",
+                                      "rate":  "100%",
+                                      "note":  "100% from \u0027The Dark Box\u0027 quest. Requires Dark Box + Dark Key from Treasure Chests."
+                                  },
+                  "Blood Cloak":  {
+                                      "tier":  "guaranteed",
+                                      "rate":  "Shop (100k Gold)",
+                                      "note":  "Buy for 100,000 Gold from Yulgar\u0027s Inn, Nulgath Diamond Shop, etc."
+                                  },
+                  "Unidentified 34":  {
+                                          "tier":  "guaranteed",
+                                          "rate":  "100%",
+                                          "note":  "Guaranteed from \u0027Willpower Extraction\u0027 quest."
+                                      },
+                  "Essence of Nulgath":  {
+                                             "tier":  "m",
+                                             "rate":  "~10%",
+                                             "note":  "~10% monster drop from Dark Makai. Primary farming method for Totems."
+                                         },
+                  "Hadean Onyx of Nulgath":  {
+                                                 "tier":  "vr",
+                                                 "rate":  "~1%",
+                                                 "note":  "~1% from Shadow of Nulgath in /tercessuinotlim."
+                                             },
+                  "Barium":  {
+                                 "tier":  "guaranteed",
+                                 "rate":  "Daily Quest",
+                                 "note":  "Choose as reward from \u0027Mine Crafting\u0027 daily quest at /necropolis."
+                             },
+                  "Copper":  {
+                                 "tier":  "guaranteed",
+                                 "rate":  "Daily Quest",
+                                 "note":  "Choose as reward from \u0027Mine Crafting\u0027 daily quest at /necropolis."
+                             },
+                  "Silver":  {
+                                 "tier":  "guaranteed",
+                                 "rate":  "Daily Quest",
+                                 "note":  "Choose as reward from \u0027Mine Crafting\u0027 daily quest at /necropolis."
+                             },
+                  "Gold":  {
+                               "tier":  "guaranteed",
+                               "rate":  "Daily Quest",
+                               "note":  "Choose as reward from \u0027Mine Crafting\u0027 daily quest at /necropolis."
+                           },
+                  "Platinum":  {
+                                   "tier":  "guaranteed",
+                                   "rate":  "Daily Quest",
+                                   "note":  "Choose as reward from \u0027Mine Crafting\u0027 daily quest at /necropolis."
+                               },
+                  "Aluminum":  {
+                                   "tier":  "guaranteed",
+                                   "rate":  "Daily Quest",
+                                   "note":  "Choose as reward from \u0027Mine Crafting\u0027 daily quest at /necropolis."
+                               },
+                  "Spirit Orb":  {
+                                     "tier":  "guaranteed",
+                                     "rate":  "100%",
+                                     "note":  "Guaranteed from \u0027Essential Essences\u0027 / Fragment quests at /battleunderb."
+                                 },
+                  "Loyal Spirit Orb":  {
+                                           "tier":  "guaranteed",
+                                           "rate":  "Merge",
+                                           "note":  "Merge: 100 Spirit Orbs in Light Merge shop."
+                                       },
+                  "Bright Aura":  {
+                                      "tier":  "guaranteed",
+                                      "rate":  "100%",
+                                      "note":  "Guaranteed from \u0027Finding Fragments with the Blinding Bow\u0027. Also merge: 50 Loyal Spirit Orbs."
+                                  },
+                  "Brilliant Aura":  {
+                                         "tier":  "guaranteed",
+                                         "rate":  "100%",
+                                         "note":  "Guaranteed from \u0027Finding Fragments with the Blinding Mace\u0027."
+                                     },
+                  "Blinding Aura":  {
+                                        "tier":  "vr",
+                                        "rate":  "~1%",
+                                        "note":  "~1% rare reward from any \u0027Finding Fragments\u0027 quest."
+                                    },
+                  "Bone Dust":  {
+                                    "tier":  "guaranteed",
+                                    "rate":  "100%",
+                                    "note":  "100% drop from Imperial Noxus at /necroproject (~40 per kill)."
+                                },
+                  "Legion Token":  {
+                                       "tier":  "u",
+                                       "rate":  "~4–5%",
+                                       "note":  "~4-5% from Axeros\u0027 Brooch in \u0027First Class Entertainment\u0027. Also 100% from \u0027Undead Champion Recruitment\u0027 (10 LTs)."
+                                   },
+                  "Conquest Wreath":  {
+                                          "tier":  "guaranteed",
+                                          "rate":  "100%",
+                                          "note":  "100% from Legion Fealty 2 quest turn-in."
+                                      },
+                  "Exalted Crown":  {
+                                        "tier":  "guaranteed",
+                                        "rate":  "100%",
+                                        "note":  "100% from Legion Fealty 3 quest turn-in."
+                                    },
+                  "Revenant\u0027s Spellscroll":  {
+                                                      "tier":  "guaranteed",
+                                                      "rate":  "100%",
+                                                      "note":  "100% from Legion Fealty 1 quest turn-in."
+                                                  },
+                  "Void Aura":  {
+                                    "tier":  "guaranteed",
+                                    "rate":  "Daily Quest",
+                                    "note":  "50/day from \u0027The Encroaching Shadows\u0027 (non-mem). 100/day from \u0027Glimpse into the Dark\u0027 (mem). Need 7,500 total."
+                                },
+                  "Barium of Doom":  {
+                                         "tier":  "guaranteed",
+                                         "rate":  "Merge",
+                                         "note":  "Merge: Barium x1 + Void Aura x50 at NSoD Shop in /shadowfall."
+                                     },
+                  "Runes of Awe":  {
+                                       "tier":  "ur",
+                                       "rate":  "~0.1–0.5%",
+                                       "note":  "0.1–0.5% from Chaos Lords. Up to ~2% from Ultra Tibicenas."
+                                   },
+                  "Adah\u0027s Overcharged Scythe":  {
+                                                         "tier":  "vr",
+                                                         "rate":  "~1%",
+                                                         "note":  "1% from Ada (Monster) at /laken."
+                                                     },
+                  "Light Guardian Spirit Blade":  {
+                                                      "tier":  "vr",
+                                                      "rate":  "0.5%",
+                                                      "note":  "0.5% confirmed from Mysterious Spirit at /lightguard. Members only."
+                                                  },
+                  "Purified Void Blade":  {
+                                              "tier":  "vr",
+                                              "rate":  "~1%",
+                                              "note":  "1% from Jir\u0027abin (Challenge) at /voidbattle."
+                                          },
+                  "Legion Revenant":  {
+                                          "tier":  "guaranteed",
+                                          "rate":  "Quest chain",
+                                          "note":  "Not a drop. Complete all 4 Legion Fealty quests."
+                                      },
+                  "Void Highlord":  {
+                                        "tier":  "guaranteed",
+                                        "rate":  "Quest chain",
+                                        "note":  "Not a drop. Requires 15 Roentgeniums (daily) + Void Crystal A + B."
+                                    },
+                  "Necrotic Sword of Doom":  {
+                                                 "tier":  "guaranteed",
+                                                 "rate":  "Quest chain",
+                                                 "note":  "Not a drop. Requires 7,500 Void Auras + reagents."
+                                             },
+                  "Dragon of Time":  {
+                                         "tier":  "guaranteed",
+                                         "rate":  "Quest chain",
+                                         "note":  "Not a drop. Questline from Cronar at /yulgar."
+                                     },
+                  "Lord of Order":  {
+                                        "tier":  "guaranteed",
+                                        "rate":  "Daily Quest",
+                                        "note":  "Not a drop. 10 daily quests from Mirror Drakath at /battleoff."
+                                    },
+                  "Yami no Ronin":  {
+                                        "tier":  "guaranteed",
+                                        "rate":  "Quest chain",
+                                        "note":  "Not a drop. Questline from Dage at /darkally."
+                                    },
+                  "Archfiend DoomLord":  {
+                                             "tier":  "guaranteed",
+                                             "rate":  "Merge",
+                                             "note":  "Not a drop. Merge requiring extensive Nulgath reagents."
+                                         },
+                  "Blade of Awe":  {
+                                       "tier":  "guaranteed",
+                                       "rate":  "Quest chain",
+                                       "note":  "Not a drop. Valencia\u0027s questline at /museum."
+                                   },
+                  "Radiant Goddess of War":  {
+                                                 "tier":  "guaranteed",
+                                                 "rate":  "Quest chain",
+                                                 "note":  "Not a drop. Requires 7 prerequisite armors + badge quest."
+                                             },
+                  "Archmage":  {
+                                   "tier":  "guaranteed",
+                                   "rate":  "Quest chain",
+                                   "note":  "Not a drop. Book of Archmage questline."
+                               }
+              }
+}

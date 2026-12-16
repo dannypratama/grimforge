@@ -76,14 +76,21 @@ Ikuti aturan di [AGENTS.md](../../AGENTS.md). Sebelum menulis kode di setiap Pha
 
 **Target:** Menghadirkan telemetri sesi farming real-time (Gold/XP/Rep/Drops per jam + estimasi 90% CDF drop berikutnya) serta perlindungan *Near-Cap* agar hasil farming tidak terbuang sia-sia.
 
-- [ ] **Mandatory Read-Only Spike `bot/src/capture` (`OSS-12` Guardrail):**
+> **Keputusan Desain Final Phase 2 (Terkunci via `grill-me` + Spike `bot/src/capture`):**
+> 1. **Live Packet Mode Terbukti Native (0 Perubahan `bot/`):** `Bot::new()` sudah memanggil `capture.start()`, dan `CaptureProxy` mengekspos `add_interceptor` / `remove_interceptor` secara publik (sudah inflate zlib). Callback `SessionPacketInterceptor` melewati `outbound == true`, melakukan fast substring pre-filter (`"addGoldExp"` / `"dropItem"`) sebelum JSON parse, mengirim via non-blocking `try_send`, dan otomatis di-unregister via `remove_interceptor` di `Drop`.
+> 2. **Layout Live Farm Monitor (`Bot` + `Audit`):** Kartu di panel `Bot` default **collapsed** menjadi 1 baris (`Active | Kills/m | Gold/hr | XP/hr`); saat expanded, daftar drop dibatasi `ScrollArea` (`max_height ~140px`). Ringkasan 1 baris juga muncul di `Audit -> Overview` saat ada aktivitas sesi.
+> 3. **Active-Time Clock & Guard CDF:** `active_secs` hanya menambah delta antar event `<= 60s` (jeda AFK > 60s tidak dihitung), warm-up `< 10s` menampilkan total mentah / `"warming up..."`, dan guard `Kills-to-90%`: `drops == 0 -> "-"`, `p >= 1.0 -> 1` (bebas `NaN`/`inf`).
+> 4. **Verified Drop-Rate Badges (`OSS-02`):** `data/drop-rates.json` (52 item terverifikasi AE/Wiki, atribusi MIT `R41CY/AQWikiTools`) tampil di Live Farm Monitor & daftar Target Items `Audit -> Bot Builder` dengan pencocokan case-insensitive + normalisasi.
+> 5. **Near-Cap Anti-False-Positive:** Wajib mengecualikan `EquipmentSlot::Class` / `sType == "Class"` (`iQty` menyimpan Class Points `302,500`). Toast Warning deduplikasi 1× per sesi hanya untuk **Gold >= 90M** & item di **`Inventory`** (`max_stack >= 10`, `>= 95%`); item Bank ditampilkan sekunder di kartu Audit saja. Warna: `95–99%` kuning vs `100% FULL` merah.
+
+- [x] **Mandatory Read-Only Spike `bot/src/capture` (`OSS-12` Guardrail):**
   - Audit read-only `bot/src/capture` untuk memverifikasi eksposur buffer/cursor paket masuk (`addGoldExp`/`dropItem`).
   - Dokumentasikan hasil spike & skema paket/Flash AS3 terverifikasi (`OSS-13`) di [aqw-mechanics.md](research/aqw-mechanics.md).
   - Tentukan mode sumber data `SessionMonitor`: **Live Packet Mode** (bila terekspos aman tanpa mengubah `bot/`) atau **Snapshot-Delta Fallback Mode** (100% deterministik via diff snapshot berkala).
-- [ ] **Live Session Farming Monitor & Verified Drop-Rate Badges (`OSS-12`, `OSS-02`):**
+- [x] **Live Session Farming Monitor & Verified Drop-Rate Badges (`OSS-12`, `OSS-02`):**
   - Modul murni `grimforge_core::session` (`SessionMonitor`) menghitung durasi sesi, **Gold/jam, XP/jam, Rep/jam, Kills/menit**, **Drops/jam**, *empirical drop rate* (`drops/kills`), **estimasi kill ke 90% CDF next drop** ($\lceil \ln(0.1) / \ln(1 - p) \rceil$ dengan guard `p <= 0` / `p >= 1`), serta jendela *inactivity expiry* agar AFK tidak membiasakan laju.
   - Kurasi `data/drop-rates.json` (52 item terverifikasi AE/Wiki dari `R41CY/AQWikiTools`, lisensi MIT + atribusi provenance) untuk badge *verified drop rate* di samping laju empiris.
-- [ ] **Near-Cap Alert (0 API, Data Sudah Ada di Snapshot):**
+- [x] **Near-Cap Alert (0 API, Data Sudah Ada di Snapshot):**
   - Peringatan otomatis di `Audit` + Toast non-blocking saat **Gold >= 90,000,000** (mendekati cap resmi `100M`) atau saat item farming/reagent mendekati `max_stack` (`iQty / iStk >= 95%`, mis. *Void Aura*, *Tainted Gem*, *Diamond of Nulgath*, *Legion Token*).
   - Terintegrasi dengan tombol **Bag Breakdown & Sweep AC** (dari Phase 1) jika slot Inventory hampir penuh.
 

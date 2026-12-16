@@ -25,7 +25,7 @@ use egui::{
 };
 use grimforge_core::{
     AccountPreferences, CombatMode, CompiledBotResult, GameCatalog, NormalizedSnapshot, PresetKey,
-    RoleKey, SynergyPlan,
+    RoleKey, SessionMonitor, SynergyPlan,
 };
 use grimlite_bot::Bot;
 use std::sync::Arc;
@@ -177,6 +177,9 @@ pub struct PanelState {
     pub fast_travel_private: bool,
     pub fast_travel_room: String,
     pub protocol_recorder_expanded: bool,
+    pub session_monitor: SessionMonitor,
+    pub session_now_secs: f64,
+    pub farm_monitor_expanded: bool,
     pub options_sub_tab: OptionsSubTab,
     pub options_search: String,
     pub codex_search: String,
@@ -214,6 +217,9 @@ impl Default for PanelState {
             fast_travel_private: false,
             fast_travel_room: "9999".to_string(),
             protocol_recorder_expanded: false,
+            session_monitor: SessionMonitor::new(),
+            session_now_secs: 0.0,
+            farm_monitor_expanded: false,
             options_sub_tab: OptionsSubTab::Gameplay,
             options_search: String::new(),
             codex_search: String::new(),
@@ -328,7 +334,9 @@ pub fn show_dock_panel(
                                 ));
                                 ui.spacing_mut().item_spacing.y = 6.0;
                                 match active_panel {
-                                    RailPanel::Bot => bot_panel::show(ui, bot, s, output),
+                                    RailPanel::Bot => {
+                                        bot_panel::show(ui, bot, catalog, state, s, output);
+                                    }
                                     RailPanel::Packets => {
                                         packets::show(ui, bridge, state, s, output);
                                     }

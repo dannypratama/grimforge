@@ -24,14 +24,44 @@ use egui::{
     Align2, Area, Color32, Context, CornerRadius, Id, Margin, Order, Rect, RichText, Stroke, Ui,
     vec2,
 };
-use grimforge_core::{GameCatalog, MaidRemakeConfig, NormalizedSnapshot, embedded_catalog};
+use grimforge_core::{
+    GameCatalog, MaidRemakeConfig, NormalizedSnapshot, ServerPacketEvent, embedded_catalog,
+    evaluate_near_cap_alerts, parse_server_packet_events,
+};
 use grimlite_bot::Bot;
-use std::collections::VecDeque;
+use grimlite_bot::capture::{Interceptor, MessageInfo};
+use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 const TOAST_LIFETIME: Duration = Duration::from_millis(3500);
 const MAX_VISIBLE_TOASTS: usize = 3;
+
+/// Hot-path-safe read-only packet interceptor feeding [`grimforge_core::SessionMonitor`].
+///
+/// Immediately returns on outbound packets, performs a cheap substring check before
+/// deserializing JSON, and pushes events via non-blocking `try_send` so the socket thread
+/// can never stall. Unregistered cleanly via `remove_interceptor` in `Drop`.
+struct SessionPacketInterceptor {
+    epoch: Instant,
+    tx: mpsc::SyncSender<(f64, ServerPacketEvent)>,
+}
+
+impl Interceptor for SessionPacketInterceptor {
+    fn intercept(&self, message: &mut MessageInfo, outbound: bool) {
+        if outbound {
+            return;
+        }
+        let raw = message.content.as_str();
+        if !raw.contains("\"addGoldExp\"") && !raw.contains("\"dropItem\"") {
+            return;
+        }
+        let now_secs = self.epoch.elapsed().as_secs_f64();
+        for ev in parse_server_packet_events(raw) {
+            let _ = self.tx.try_send((now_secs, ev));
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 struct ToastEntry {
@@ -111,12 +141,21 @@ pub struct GrimForgeShell {
     last_race_map: String,
     dialog_tx: mpsc::Sender<GbotDialogEvent>,
     dialog_rx: mpsc::Receiver<GbotDialogEvent>,
+    session_interceptor: Arc<dyn Interceptor>,
+    session_rx: mpsc::Receiver<(f64, ServerPacketEvent)>,
+    session_epoch: Instant,
+    notified_gold_near_cap: bool,
+    notified_inv_near_cap: HashSet<String>,
     toasts: VecDeque<ToastEntry>,
     server_boosts_boot_fetched: bool,
 }
 
 impl Drop for GrimForgeShell {
     fn drop(&mut self) {
+        // Unregister our packet interceptor so multi-tab close never leaks hooks.
+        self.bot
+            .capture
+            .remove_interceptor(&self.session_interceptor);
         // Non-blocking shutdown only; never call `.join()` on the UI thread.
         self.bridge.shutdown();
     }
@@ -125,6 +164,14 @@ impl Drop for GrimForgeShell {
 impl GrimForgeShell {
     pub fn new(bot: Arc<Bot>) -> Self {
         let (dialog_tx, dialog_rx) = mpsc::channel();
+        let (session_tx, session_rx) = mpsc::sync_channel(512);
+        let session_epoch = Instant::now();
+        let session_interceptor: Arc<dyn Interceptor> = Arc::new(SessionPacketInterceptor {
+            epoch: session_epoch,
+            tx: session_tx,
+        });
+        bot.capture
+            .add_interceptor(Arc::clone(&session_interceptor));
         let bridge = FlashBridge::for_bot(Arc::clone(&bot));
         Self {
             bot,
@@ -143,6 +190,11 @@ impl GrimForgeShell {
             last_race_map: String::new(),
             dialog_tx,
             dialog_rx,
+            session_interceptor,
+            session_rx,
+            session_epoch,
+            notified_gold_near_cap: false,
+            notified_inv_near_cap: HashSet::new(),
             toasts: VecDeque::new(),
             server_boosts_boot_fetched: false,
         }
@@ -400,11 +452,20 @@ impl GrimForgeShell {
             actions::refresh_server_boosts(ctx, &self.bot, &self.bridge, false);
         }
 
+        // Drain live inbound packet telemetry into pure SessionMonitor.
+        self.state.session_now_secs = self.session_epoch.elapsed().as_secs_f64();
+        while let Ok((ts, ev)) = self.session_rx.try_recv() {
+            self.state.session_monitor.record_event(&ev, ts);
+        }
+
         let snap = self.bot.player_snapshot();
         if !snap.logged_in {
             if self.auto_synced_user.is_some() || self.bridge.analysis().is_some() {
                 self.bridge.cancel_and_reset_session();
                 self.state.cached_synergy = None;
+                self.state.session_monitor.reset();
+                self.notified_gold_near_cap = false;
+                self.notified_inv_near_cap.clear();
             }
             self.auto_synced_user = None;
             self.last_race_map.clear();
@@ -417,6 +478,9 @@ impl GrimForgeShell {
             if self.auto_synced_user.is_some() {
                 self.bridge.cancel_and_reset_session();
                 self.state.cached_synergy = None;
+                self.state.session_monitor.reset();
+                self.notified_gold_near_cap = false;
+                self.notified_inv_near_cap.clear();
                 self.last_race_map.clear();
             }
             if !self.bridge.is_busy() && self.catalog.is_some() {
@@ -433,6 +497,11 @@ impl GrimForgeShell {
                 );
             }
         }
+
+        // Deduplicated Near-Cap Toast notifications (Gold >= 90M & Inventory items >= 95% only;
+        // Bank items and Class items are strictly excluded from Toasts).
+        let live_gold = (snap.gold > 0).then_some(snap.gold);
+        self.evaluate_and_notify_near_cap(live_gold);
 
         // Only auto-match map race when idle/out-of-combat and no automation engine is actively running.
         let automation_active = self.bot.runner.is_running()
@@ -566,6 +635,76 @@ impl GrimForgeShell {
         self.drain_and_show_toasts(ctx);
 
         output
+    }
+
+    fn evaluate_and_notify_near_cap(&mut self, live_gold: Option<i64>) {
+        let Some(data) = self.bridge.analysis() else {
+            return;
+        };
+        let alerts = evaluate_near_cap_alerts(&data.snapshot, live_gold);
+        if let Some(gold) = alerts.gold {
+            if !self.notified_gold_near_cap {
+                self.notified_gold_near_cap = true;
+                let (level, msg) = if alerts.gold_is_full {
+                    (
+                        ToastLevel::Error,
+                        format!(
+                            "Gold Cap 100M FULL ({:.1}M)! Spend Gold to avoid wasting drops.",
+                            gold as f64 / 1_000_000.0
+                        ),
+                    )
+                } else {
+                    (
+                        ToastLevel::Warning,
+                        format!(
+                            "Gold near 100M cap ({:.1}M / 100M).",
+                            gold as f64 / 1_000_000.0
+                        ),
+                    )
+                };
+                self.bridge.push_toast(level, msg);
+            }
+        } else if live_gold.or(data.snapshot.gold).unwrap_or(0) < 85_000_000 {
+            self.notified_gold_near_cap = false;
+        }
+
+        for item in &alerts.inventory_items {
+            let key = item.name.to_ascii_lowercase();
+            if self.notified_inv_near_cap.insert(key) {
+                let (level, msg) = if item.is_full {
+                    (
+                        ToastLevel::Error,
+                        format!(
+                            "{} is 100% FULL ({}/{}) in Inventory!",
+                            item.name, item.quantity, item.max_stack
+                        ),
+                    )
+                } else {
+                    (
+                        ToastLevel::Warning,
+                        format!(
+                            "{} near stack cap ({}/{} - {}%) in Inventory.",
+                            item.name, item.quantity, item.max_stack, item.percent
+                        ),
+                    )
+                };
+                self.bridge.push_toast(level, msg);
+            }
+        }
+
+        // Clear notified keys that dropped safely below 90% in Inventory.
+        let below_90: HashSet<String> = data
+            .snapshot
+            .items
+            .iter()
+            .filter(|i| {
+                i.location == grimforge_core::ItemLocation::Inventory
+                    && i.max_stack >= grimforge_core::NEAR_CAP_MIN_STACK
+                    && (i128::from(i.quantity) * 100) < (i128::from(i.max_stack) * 90)
+            })
+            .map(|i| i.name.to_ascii_lowercase())
+            .collect();
+        self.notified_inv_near_cap.retain(|k| !below_90.contains(k));
     }
 
     fn drain_and_show_toasts(&mut self, ctx: &Context) {
@@ -993,5 +1132,168 @@ mod tests {
                 .all(|m| !m.shop_verified),
             "No guessed verified milestone ShopIDs without live-dump proof"
         );
+    }
+
+    #[test]
+    fn session_interceptor_filters_hot_path_and_unregisters_cleanly_on_drop() {
+        let bot = Bot::new();
+        let mut shell = GrimForgeShell::new(Arc::clone(&bot));
+        let weak_hook = Arc::downgrade(&shell.session_interceptor);
+        assert_eq!(
+            weak_hook.strong_count(),
+            2,
+            "Interceptor must be held by shell + bot.capture"
+        );
+
+        // Outbound packet must be skipped immediately.
+        let mut outbound = MessageInfo {
+            content: r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"addGoldExp","intGold":999,"intExp":999,"typ":"m"}}}"#.to_string(),
+            send: true,
+        };
+        shell.session_interceptor.intercept(&mut outbound, true);
+        assert!(shell.session_rx.try_recv().is_err());
+
+        // Non-matching inbound packet must be skipped before JSON deserialization.
+        let mut unrelated = MessageInfo {
+            content: r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"mv","x":100,"y":200}}}"#.to_string(),
+            send: true,
+        };
+        shell.session_interceptor.intercept(&mut unrelated, false);
+        assert!(shell.session_rx.try_recv().is_err());
+
+        // Matching inbound addGoldExp + dropItem packets must flow into SessionMonitor.
+        let mut kill_msg = MessageInfo {
+            content: r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"addGoldExp","intGold":2500,"intExp":4000,"iRep":300,"typ":"m"}}}"#.to_string(),
+            send: true,
+        };
+        let mut drop_msg = MessageInfo {
+            content: r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"dropItem","items":{"4771":{"ItemID":4771,"sName":"Tainted Gem","iQty":2}}}}}"#.to_string(),
+            send: true,
+        };
+        shell.session_interceptor.intercept(&mut kill_msg, false);
+        shell.session_interceptor.intercept(&mut drop_msg, false);
+
+        while let Ok((ts, ev)) = shell.session_rx.try_recv() {
+            shell.state.session_monitor.record_event(&ev, ts);
+        }
+        let metrics = shell.state.session_monitor.metrics(15.0);
+        assert_eq!(metrics.kills, 1);
+        assert_eq!(metrics.total_gold, 2500);
+        assert_eq!(metrics.total_exp, 4000);
+        assert_eq!(metrics.total_rep, 300);
+        assert_eq!(metrics.drops.len(), 1);
+        assert_eq!(metrics.drops[0].name, "Tainted Gem");
+        assert_eq!(metrics.drops[0].total_quantity, 2);
+
+        // Dropping the tab shell must unregister the interceptor from bot.capture (zero leaks).
+        drop(shell);
+        assert_eq!(
+            weak_hook.strong_count(),
+            0,
+            "GrimForgeShell::drop must call remove_interceptor"
+        );
+        assert!(weak_hook.upgrade().is_none());
+    }
+
+    #[test]
+    fn near_cap_toasts_dedup_and_exclude_bank_and_rank10_classes() {
+        let mut shell = GrimForgeShell::new(Bot::new());
+        let catalog = embedded_catalog().unwrap();
+        let raw_json = serde_json::json!({
+            "username": "cap_tester",
+            "level": 100,
+            "gold": 92_000_000,
+            "inventory": [
+                {
+                    "ItemID": 1,
+                    "sName": "Dark Crystal Shard",
+                    "sES": "None",
+                    "sType": "Resource",
+                    "iQty": 98,
+                    "iStk": 100
+                },
+                {
+                    "ItemID": 2,
+                    "sName": "Tainted Gem",
+                    "sES": "None",
+                    "sType": "Resource",
+                    "iQty": 1000,
+                    "iStk": 1000
+                },
+                {
+                    "ItemID": 3,
+                    "sName": "Void Highlord",
+                    "sES": "ar",
+                    "sType": "Class",
+                    "iQty": 302500,
+                    "iStk": 302500
+                }
+            ],
+            "bank": [
+                {
+                    "ItemID": 4,
+                    "sName": "Diamond of Nulgath",
+                    "sES": "None",
+                    "sType": "Resource",
+                    "iQty": 1000,
+                    "iStk": 1000
+                }
+            ]
+        });
+        let raw: RawTelemetryBundle = serde_json::from_value(raw_json).unwrap();
+        let prefs = AccountPreferences::for_username("cap_tester");
+        shell.bridge().load_raw_bundle(
+            &raw,
+            &NormalizeOptions {
+                captured_at: "2026-04-16T00:00:00Z".to_string(),
+                char_page_badges: vec![],
+            },
+            catalog,
+            &prefs,
+        );
+        // Clear any initial status toasts before testing near-cap logic.
+        let _ = shell.bridge().take_pending_toasts();
+
+        shell.evaluate_and_notify_near_cap(Some(92_000_000));
+        let toasts = shell.bridge().take_pending_toasts();
+        assert_eq!(
+            toasts.len(),
+            3,
+            "Expected Gold + 2 Inventory near-cap toasts only (got {toasts:?})"
+        );
+        assert!(
+            toasts
+                .iter()
+                .any(|(lvl, m)| *lvl == ToastLevel::Warning && m.contains("Gold near 100M cap"))
+        );
+        assert!(
+            toasts
+                .iter()
+                .any(|(lvl, m)| *lvl == ToastLevel::Warning && m.contains("Dark Crystal Shard"))
+        );
+        assert!(
+            toasts
+                .iter()
+                .any(|(lvl, m)| *lvl == ToastLevel::Error && m.contains("Tainted Gem"))
+        );
+        assert!(
+            toasts
+                .iter()
+                .all(|(_, m)| !m.contains("Void Highlord") && !m.contains("Diamond of Nulgath")),
+            "Class Rank 10 and Bank items must never trigger Near-Cap Toasts"
+        );
+
+        // Second evaluation at same state must not spam duplicate toasts.
+        shell.evaluate_and_notify_near_cap(Some(92_000_000));
+        assert!(shell.bridge().take_pending_toasts().is_empty());
+
+        // Dropping below 85M resets the Gold warning latch; hitting 100M fires an Error toast.
+        shell.evaluate_and_notify_near_cap(Some(80_000_000));
+        assert!(shell.bridge().take_pending_toasts().is_empty());
+        shell.evaluate_and_notify_near_cap(Some(100_000_000));
+        let full_toasts = shell.bridge().take_pending_toasts();
+        assert_eq!(full_toasts.len(), 1);
+        assert_eq!(full_toasts[0].0, ToastLevel::Error);
+        assert!(full_toasts[0].1.contains("100M FULL"));
     }
 }

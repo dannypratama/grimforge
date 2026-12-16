@@ -17,6 +17,7 @@ const BOOST_LADDER_JSON: &str = include_str!("../../data/boost-ladder.json");
 const FACTIONS_JSON: &str = include_str!("../../data/factions.json");
 const DAILIES_WEEKLIES_JSON: &str = include_str!("../../data/dailies-weeklies.json");
 const ULTRAS_JSON: &str = include_str!("../../data/ultras.json");
+const DROP_RATES_JSON: &str = include_str!("../../data/drop-rates.json");
 
 const MISSION_ARCHPALADIN_PREP_JSON: &str =
     include_str!("../../data/missions/archpaladin-prep.json");
@@ -59,6 +60,8 @@ pub enum ProvenanceSource {
     AqwHub,
     #[serde(rename = "lorepedia")]
     Lorepedia,
+    #[serde(rename = "aqwikitools-mit")]
+    AqwikitoolsMit,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -523,6 +526,24 @@ pub struct MissionSpec {
     pub steps: Vec<MissionStep>,
 }
 
+/// Single verified drop-rate entry from `data/drop-rates.json` (`OSS-02`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DropRateEntry {
+    pub tier: String,
+    pub rate: String,
+    pub note: String,
+}
+
+/// Curated verified drop-rate catalog (`data/drop-rates.json`, MIT attributed).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DropRatesCatalog {
+    pub schema_version: u32,
+    pub provenance: Provenance,
+    pub items: BTreeMap<String, DropRateEntry>,
+}
+
 /// Complete validated GrimForge knowledge catalog.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameCatalog {
@@ -536,6 +557,7 @@ pub struct GameCatalog {
     pub factions: FactionsCatalog,
     pub dailies_weeklies: DailiesWeekliesCatalog,
     pub ultras: UltrasCatalog,
+    pub drop_rates: DropRatesCatalog,
     pub missions: Vec<MissionSpec>,
 }
 
@@ -552,6 +574,7 @@ pub struct CatalogSummary {
     pub factions: usize,
     pub dailies_weeklies: usize,
     pub ultras: usize,
+    pub drop_rates: usize,
     pub missions: usize,
 }
 
@@ -569,8 +592,26 @@ impl GameCatalog {
             factions: self.factions.factions.len(),
             dailies_weeklies: self.dailies_weeklies.tasks.len(),
             ultras: self.ultras.ultras.len(),
+            drop_rates: self.drop_rates.items.len(),
             missions: self.missions.len(),
         }
+    }
+
+    /// Case-insensitive + Wiki-suffix-normalized lookup for verified drop rates (`OSS-02`).
+    #[must_use]
+    pub fn lookup_drop_rate(&self, item_name: &str) -> Option<&DropRateEntry> {
+        if let Some(exact) = self.drop_rates.items.get(item_name) {
+            return Some(exact);
+        }
+        let target = crate::session::normalize_item_lookup_key(item_name);
+        if target.is_empty() {
+            return None;
+        }
+        self.drop_rates
+            .items
+            .iter()
+            .find(|(k, _)| crate::session::normalize_item_lookup_key(k) == target)
+            .map(|(_, v)| v)
     }
 }
 
@@ -586,6 +627,7 @@ pub struct RawCatalogJson<'a> {
     pub factions: &'a str,
     pub dailies_weeklies: &'a str,
     pub ultras: &'a str,
+    pub drop_rates: &'a str,
     pub missions: &'a [(&'static str, &'a str)],
 }
 
@@ -634,6 +676,9 @@ pub fn parse_game_catalog(raw: &RawCatalogJson<'_>) -> Result<GameCatalog, CoreE
     let ultras: UltrasCatalog = parse_json("ultras.json", raw.ultras)?;
     check_schema_version("ultras.json", ultras.schema_version)?;
 
+    let drop_rates: DropRatesCatalog = parse_json("drop-rates.json", raw.drop_rates)?;
+    check_schema_version("drop-rates.json", drop_rates.schema_version)?;
+
     let mut missions = Vec::with_capacity(raw.missions.len());
     for &(name, json) in raw.missions {
         let spec: MissionSpec = parse_json(name, json)?;
@@ -663,6 +708,7 @@ pub fn parse_game_catalog(raw: &RawCatalogJson<'_>) -> Result<GameCatalog, CoreE
         factions,
         dailies_weeklies,
         ultras,
+        drop_rates,
         missions,
     })
 }
@@ -978,6 +1024,7 @@ pub fn load_embedded_catalog() -> Result<GameCatalog, CoreError> {
         factions: FACTIONS_JSON,
         dailies_weeklies: DAILIES_WEEKLIES_JSON,
         ultras: ULTRAS_JSON,
+        drop_rates: DROP_RATES_JSON,
         missions: EMBEDDED_MISSIONS,
     })
 }
@@ -1005,6 +1052,9 @@ mod tests {
         assert!(summary.factions >= 20);
         assert!(summary.dailies_weeklies >= 10);
         assert!(summary.ultras >= 13);
+        assert!(summary.drop_rates >= 50);
+        assert!(catalog.lookup_drop_rate("diamond of nulgath").is_some());
+        assert!(catalog.lookup_drop_rate("Tainted Gem (Misc)").is_some());
         assert!(
             summary.missions >= 15 && summary.missions <= 20,
             "expected 15-20 curated missions, got {}",
@@ -1082,6 +1132,7 @@ mod tests {
             factions: FACTIONS_JSON,
             dailies_weeklies: DAILIES_WEEKLIES_JSON,
             ultras: ULTRAS_JSON,
+            drop_rates: DROP_RATES_JSON,
             missions: &[],
         })
         .expect_err("schemaVersion 99 must fail validation");
@@ -1109,6 +1160,7 @@ mod tests {
             factions: FACTIONS_JSON,
             dailies_weeklies: DAILIES_WEEKLIES_JSON,
             ultras: &bad_ultras,
+            drop_rates: DROP_RATES_JSON,
             missions: &[
                 ("missions/bboa-aranx.json", MISSION_BBOA_ARANX_JSON),
                 (

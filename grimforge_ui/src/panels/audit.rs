@@ -17,13 +17,14 @@ use egui::{
     Color32, ComboBox, Context, CornerRadius, Label, Margin, Pos2, Response, RichText, ScrollArea,
     Sense, Stroke, StrokeKind, TextEdit, TextStyle, TextWrapMode, Ui, WidgetText, vec2,
 };
-use grimforge_core::catalog::ClassTier;
+use grimforge_core::catalog::{ClassTier, MissionStep};
 use grimforge_core::{
-    AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, EnhanceableSlot, EquipmentSlot,
-    GameCatalog, ItemLocation, MissionReadiness, PresetKey, Priority, SnapshotDiff, TipAction,
-    YearsSource, active_seasonal_reminders, compile_mission_spec, compute_bag_breakdown,
+    AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, DropRateEntry, EnhanceableSlot,
+    EquipmentSlot, GameCatalog, ItemLocation, MissionReadiness, PresetKey, Priority, SnapshotDiff,
+    TipAction, YearsSource, active_seasonal_reminders, compile_mission_spec, compute_bag_breakdown,
     compute_est_resets, evaluate_boost_stack_opportunities, evaluate_mission_readiness,
-    export_ai_context_prompt_with_goal, format_countdown, parse_and_compile_ai_plan,
+    evaluate_near_cap_alerts, export_ai_context_prompt_with_goal, format_active_duration,
+    format_countdown, format_rate_per_hour, parse_and_compile_ai_plan,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -528,6 +529,137 @@ fn show_overview_tab(
             });
         });
     });
+
+    // Near-Cap Alerts Card (Gold >= 90M & stackable items >= 95%, Class excluded; Bank secondary).
+    let live_gold = bot.state.snapshot().gold;
+    let near_cap = evaluate_near_cap_alerts(&data.snapshot, (live_gold > 0).then_some(live_gold));
+    if !near_cap.is_empty() {
+        aqw_card(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 4.0;
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new("NEAR-CAP ALERTS")
+                        .size(10.5)
+                        .strong()
+                        .color(AqwPalette::LATENCY_YELLOW),
+                );
+                ui.label(
+                    RichText::new("Prevent wasted Gold / full-stack drops")
+                        .size(10.5)
+                        .color(AqwPalette::TEXT_MUTED),
+                );
+            });
+
+            if let Some(gold) = near_cap.gold {
+                let (tag, col) = if near_cap.gold_is_full {
+                    ("100% FULL", AqwPalette::DANGER_RED)
+                } else {
+                    ("NEAR CAP", AqwPalette::LATENCY_YELLOW)
+                };
+                ui.horizontal_wrapped(|ui| {
+                    pill(ui, tag, col);
+                    ui.label(
+                        RichText::new(format!("Gold: {:.2}M / 100.00M", gold as f64 / 1_000_000.0))
+                            .size(11.0)
+                            .color(col),
+                    );
+                });
+            }
+
+            for item in &near_cap.inventory_items {
+                let (tag, col) = if item.is_full {
+                    ("100% FULL".to_string(), AqwPalette::DANGER_RED)
+                } else {
+                    (format!("{}%", item.percent), AqwPalette::LATENCY_YELLOW)
+                };
+                ui.horizontal_wrapped(|ui| {
+                    pill(ui, &tag, col);
+                    ui.label(
+                        RichText::new(format!(
+                            "{} ({} / {})",
+                            item.name, item.quantity, item.max_stack
+                        ))
+                        .size(11.0)
+                        .color(AqwPalette::TEXT_PRIMARY),
+                    );
+                });
+            }
+
+            if !near_cap.bank_items.is_empty() {
+                let shown: Vec<String> = near_cap
+                    .bank_items
+                    .iter()
+                    .take(4)
+                    .map(|it| {
+                        let tag = if it.is_full {
+                            "FULL".to_string()
+                        } else {
+                            format!("{}%", it.percent)
+                        };
+                        format!("{} ({}/{}, {tag})", it.name, it.quantity, it.max_stack)
+                    })
+                    .collect();
+                let extra = near_cap.bank_items.len().saturating_sub(4);
+                let line = if extra > 0 {
+                    format!("Bank near-cap: {} (+{extra} more)", shown.join(", "))
+                } else {
+                    format!("Bank near-cap: {}", shown.join(", "))
+                };
+                let full_tip = near_cap
+                    .bank_items
+                    .iter()
+                    .map(|it| format!("{} ({}/{})", it.name, it.quantity, it.max_stack))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                ui.add(
+                    Label::new(RichText::new(line).size(10.5).color(AqwPalette::TEXT_MUTED)).wrap(),
+                )
+                .on_hover_text(full_tip);
+            }
+        });
+    }
+
+    // Compact 1-line Live Farm Monitor summary (shown once session activity starts).
+    if state.session_monitor.has_activity() {
+        let metrics = state.session_monitor.metrics(state.session_now_secs);
+        let dur_str = format_active_duration(metrics.active_secs);
+        let rate_summary = if metrics.rates_ready {
+            let gph = metrics
+                .gold_per_hour
+                .map(format_rate_per_hour)
+                .unwrap_or_else(|| "0/hr".to_string());
+            let kpm = metrics
+                .kills_per_min
+                .map(|v| format!("{v:.1}/m"))
+                .unwrap_or_else(|| "0.0/m".to_string());
+            format!(
+                "Session {dur_str} | {kpm} kills | Gold {gph} | {} drops",
+                metrics.drops.len()
+            )
+        } else {
+            format!(
+                "Session {dur_str} | {} kills | {}g | {} drops (warming up...)",
+                metrics.kills,
+                metrics.total_gold,
+                metrics.drops.len()
+            )
+        };
+        aqw_card(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+                pill(ui, "FARM LIVE", AqwPalette::ONLINE_GREEN);
+                ui.label(
+                    RichText::new(rate_summary)
+                        .size(11.0)
+                        .color(AqwPalette::TEXT_PRIMARY),
+                );
+                if aqw_secondary_button(ui, "Details", false, vec2(60.0, 20.0)).clicked() {
+                    state.farm_monitor_expanded = true;
+                    output.switch_panel = Some(RailPanel::Bot);
+                }
+            });
+        });
+    }
 
     // Flagship GrimForge 1-click Toolkit
     section_header(ui, s.sec_toolkit);
@@ -1377,6 +1509,72 @@ fn show_builder_tab(
                     });
                 }
             });
+
+        // Verified Drop-Rate Badges (`OSS-02`) for selected mission target / farm items.
+        if let Some(selected_mission) = cat
+            .missions
+            .iter()
+            .find(|m| m.id == state.selected_mission_id)
+        {
+            let mut seen = HashSet::new();
+            let mut verified_items: Vec<(String, &DropRateEntry)> = Vec::new();
+            let step_items = selected_mission.steps.iter().filter_map(|step| match step {
+                MissionStep::KillFor { item_name, .. } => Some(item_name.as_str()),
+                _ => None,
+            });
+            for raw_name in selected_mission
+                .target_items
+                .iter()
+                .map(String::as_str)
+                .chain(selected_mission.drops.iter().map(String::as_str))
+                .chain(step_items)
+            {
+                let key = raw_name.trim().to_ascii_lowercase();
+                if key.is_empty() || !seen.insert(key) {
+                    continue;
+                }
+                if let Some(entry) = cat.lookup_drop_rate(raw_name) {
+                    verified_items.push((raw_name.trim().to_string(), entry));
+                }
+            }
+            if !verified_items.is_empty() {
+                ui.add_space(4.0);
+                aqw_inset_box(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    ui.label(
+                        RichText::new("Verified Drop Rates (AE / Wiki)")
+                            .size(11.0)
+                            .strong()
+                            .color(AqwPalette::GOLD_SOFT),
+                    );
+                    for (item_name, entry) in verified_items {
+                        let tier_l = entry.tier.to_ascii_lowercase();
+                        let badge_col = if tier_l.contains("guaranteed") || entry.rate == "100%" {
+                            AqwPalette::ONLINE_GREEN
+                        } else if tier_l.contains("ultra")
+                            || tier_l.contains("very low")
+                            || entry.rate.contains("0.")
+                        {
+                            AqwPalette::DANGER_RED
+                        } else if tier_l.contains("low") || tier_l.contains("rare") {
+                            AqwPalette::LATENCY_YELLOW
+                        } else {
+                            AqwPalette::CLASS_CYAN
+                        };
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
+                            ui.label(
+                                RichText::new(&item_name)
+                                    .size(11.0)
+                                    .color(AqwPalette::TEXT_PRIMARY),
+                            );
+                            pill(ui, &format!("{} · {}", entry.rate, entry.tier), badge_col)
+                                .on_hover_text(&entry.note);
+                        });
+                    }
+                });
+            }
+        }
 
         // Builder Overrides (Class, All 9 Gear Presets, Combat Mode, Auto-Attach Boosts)
         ui.add_space(4.0);

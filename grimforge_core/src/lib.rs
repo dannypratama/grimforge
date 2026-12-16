@@ -10,6 +10,7 @@ pub mod events;
 pub mod gbot;
 pub mod loadout;
 pub mod protocol_recorder;
+pub mod session;
 pub mod synergy;
 pub mod telemetry;
 pub mod types;
@@ -48,9 +49,10 @@ pub use auditor::{
 };
 pub use catalog::{
     BoostLadderCatalog, CatalogSummary, DailiesWeekliesCatalog, DailyWeeklyTask, DmgAllLadderEntry,
-    FactionCatalogEntry, FactionsCatalog, GameCatalog, MissionFactionTarget, MissionSpec,
-    MissionStep, Provenance, ProvenanceSource, RacialLadderEntry, TaskCadence, UltraBossEntry,
-    UltraBossSlot, UltrasCatalog, embedded_catalog, load_embedded_catalog,
+    DropRateEntry, DropRatesCatalog, FactionCatalogEntry, FactionsCatalog, GameCatalog,
+    MissionFactionTarget, MissionSpec, MissionStep, Provenance, ProvenanceSource,
+    RacialLadderEntry, TaskCadence, UltraBossEntry, UltraBossSlot, UltrasCatalog, embedded_catalog,
+    load_embedded_catalog,
 };
 pub use enhancements::{
     EnhancementPlan, EnhancementStep, EnhancementTier, LockedForgeUpgrade, OutdatedClassEntry,
@@ -76,6 +78,12 @@ pub use loadout::{
 pub use protocol_recorder::{
     ProtocolDumpProvenance, ProtocolRecordLog, RecordedItemEnhancement, RecordedQuest,
     RecordedShop, RecordedShopItem,
+};
+pub use session::{
+    ACTIVE_GAP_CAP_SECS, AQW_GOLD_CAP, DropItemStat, NEAR_CAP_GOLD_THRESHOLD, NEAR_CAP_MIN_STACK,
+    NearCapAlerts, NearCapItemAlert, RATE_WARMUP_SECS, ServerPacketEvent, SessionMetrics,
+    SessionMonitor, evaluate_near_cap_alerts, format_active_duration, format_rate_per_hour,
+    kills_for_90_percent_cdf, normalize_item_lookup_key, parse_server_packet_events,
 };
 pub use synergy::{
     FollowerMaidOutput, MaidRemakeConfig, PartyAssignment, PartyRole,

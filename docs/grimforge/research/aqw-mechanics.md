@@ -105,3 +105,25 @@ Populates `world.bankinfo.items` when Bank has not yet been opened in the curren
 ```
 - Load target shop first (`flash.call("loadShop", shopId)` → wait `1500ms`), select highest eligible `ItemID` matching `sES` (+ `sName` for Awe), `iLvl <= playerLevel`, and `bUpg == false` for non-members.
 - Room ID is read directly from `flash.get_object("world.areaId")`.
+
+---
+
+## 7. Inbound SmartFox JSON Packets & `bot/src/capture` Spike (`OSS-12` / `OSS-13`)
+
+### Read-Only Spike Result (`bot/src/network/capture.rs` & `bot/src/lib.rs`)
+- `Bot::new()` unconditionally calls `capture.start()` at startup.
+- `bot.capture` (`Arc<CaptureProxy>`) exposes `add_interceptor(Arc<dyn Interceptor>)` and `remove_interceptor(&Arc<dyn Interceptor>)` publicly.
+- `CaptureProxy::process` automatically zlib-inflates inbound server packets (`outbound == false`) and invokes every registered `Interceptor` even while Sniffer UI logging is OFF.
+- **Architectural consequence:** GrimForge can attach a zero-mutation, wait-free `Interceptor` (skipping `outbound == true` and substring pre-filtering `"addGoldExp"` / `"dropItem"` before JSON deserialization, sending via bounded `try_send`) with **0 modifications** to `bot/`, **0 Npcap**, and clean unregister in `Drop`.
+
+### Inbound JSON Telemetry Envelopes (`Verified: bot/src/game/state.rs` & `Shell1010/aqw-utils` MIT)
+SmartFox JSON packets arrive wrapped as `{"t":"xt","b":{"r":<roomId>,"o":{"cmd":"<cmd>", ...}}}`:
+- **`addGoldExp`**: `{ "cmd": "addGoldExp", "intGold": <i64>, "intExp": <i64>, "iRep": <i64>, "typ": "m" | "q" }`
+  - `typ == "m"` indicates a monster death / kill; `typ == "q"` (or omitted) indicates quest turn-in rewards.
+- **`dropItem`**: `{ "cmd": "dropItem", "items": { "<ItemID>": { "ItemID": <i64>, "sName": "<name>", "iQty": <i64>, "bCoins": 0|1 } } }`
+- **Additional Power-User JSON Commands (reference only):** `sAct` (live class skills/passives), `stu` (stat update), `aura+p` (passive aura), `ct` (combat tick).
+
+### Verified Flash Object Paths for Live Protocol Recording (`OSS-21`, read-only verified in `bot/src/game/grabber.rs` & `GrimliteRev` CC0)
+- `world.shopinfo` — active shop metadata (`ShopID`, `sName`, `Location`, `items[]` with `ItemID`, `ShopItemID`, `EnhID`, `EnhPatternID`, `ProcID`, `bCoins`, `iCost`).
+- `world.questTree` — loaded quest tree keyed by Quest ID (`QuestID`, `sName`, `iSlot`, `iValue`). *(Note: path is `world.questTree`, not `world.quests`.)*
+- `world.myAvatar.items` — inventory items carrying live `EnhID`, `EnhPatternID`, `ProcID`, and `EnhLvl` on equipped/owned Forge & Awe gear.
