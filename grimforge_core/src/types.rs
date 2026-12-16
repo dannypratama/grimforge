@@ -63,6 +63,8 @@ pub enum BoostCategory {
     Chaos,
     Elemental,
     Human,
+    Orc,
+    Drakath,
     #[serde(rename = "exp")]
     Exp,
     #[serde(rename = "cp")]
@@ -314,6 +316,9 @@ pub struct AccountPreferences {
     /// Optional explicit override for Undead Legion membership detection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub legion_member_override: Option<bool>,
+    /// Whether to fetch active AQW server boosts from `artix.com/calendar/` (cached 12h, opt-out).
+    #[serde(default = "default_true")]
+    pub fetch_live_server_boosts: bool,
 }
 
 impl AccountPreferences {
@@ -331,6 +336,7 @@ impl AccountPreferences {
             quickstart_dismissed: false,
             claimed_milestones: Vec::new(),
             legion_member_override: None,
+            fetch_live_server_boosts: true,
         }
     }
 }

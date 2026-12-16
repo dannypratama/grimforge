@@ -11,17 +11,34 @@ pub mod rail;
 pub mod storage;
 pub mod theme;
 
-pub use bridge::{AccountAnalysis, BridgeStatus, FlashBridge, FlashTransport, PollConfig};
+pub use bridge::{
+    AccountAnalysis, BridgeStatus, FlashBridge, FlashTransport, PollConfig, ToastLevel,
+};
 pub use i18n::{Locale, Strings, strings};
 pub use panels::{DOCK_WIDTH_COMPACT, DOCK_WIDTH_WIDE};
 pub use rail::{RAIL_WIDTH, RailPanel};
 pub use storage::{CHARPAGE_CACHE_TTL_HOURS, StorageRoot, account_key};
 
 use crate::theme::{AqwPalette, aqw_primary_button, aqw_secondary_button};
-use egui::{Context, Rect, Ui, vec2};
+use egui::{
+    Align2, Area, Color32, Context, CornerRadius, Id, Margin, Order, Rect, RichText, Stroke, Ui,
+    vec2,
+};
 use grimforge_core::{GameCatalog, MaidRemakeConfig, NormalizedSnapshot, embedded_catalog};
 use grimlite_bot::Bot;
+use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock, mpsc};
+use std::time::{Duration, Instant};
+
+const TOAST_LIFETIME: Duration = Duration::from_millis(3500);
+const MAX_VISIBLE_TOASTS: usize = 3;
+
+#[derive(Clone, Debug)]
+struct ToastEntry {
+    level: ToastLevel,
+    message: String,
+    created_at: Instant,
+}
 
 /// Non-blocking file dialog request emitted by [`GrimForgeShell::show`] for the host app's
 /// Tokio runtime to execute off the UI thread.
@@ -65,6 +82,7 @@ pub struct ShellOutput {
     pub gbot_dialog_request: Option<GbotDialogRequest>,
     pub open_about: bool,
     pub(crate) switch_panel: Option<RailPanel>,
+    pub(crate) open_protocol_recorder: bool,
 }
 
 fn shared_embedded_catalog() -> Option<Arc<GameCatalog>> {
@@ -93,6 +111,8 @@ pub struct GrimForgeShell {
     last_race_map: String,
     dialog_tx: mpsc::Sender<GbotDialogEvent>,
     dialog_rx: mpsc::Receiver<GbotDialogEvent>,
+    toasts: VecDeque<ToastEntry>,
+    server_boosts_boot_fetched: bool,
 }
 
 impl Drop for GrimForgeShell {
@@ -123,6 +143,8 @@ impl GrimForgeShell {
             last_race_map: String::new(),
             dialog_tx,
             dialog_rx,
+            toasts: VecDeque::new(),
+            server_boosts_boot_fetched: false,
         }
     }
 
@@ -373,6 +395,11 @@ impl GrimForgeShell {
             self.state.preferences = loaded_prefs;
         }
 
+        if !self.server_boosts_boot_fetched && self.state.preferences.fetch_live_server_boosts {
+            self.server_boosts_boot_fetched = true;
+            actions::refresh_server_boosts(ctx, &self.bot, &self.bridge, false);
+        }
+
         let snap = self.bot.player_snapshot();
         if !snap.logged_in {
             if self.auto_synced_user.is_some() || self.bridge.analysis().is_some() {
@@ -525,12 +552,89 @@ impl GrimForgeShell {
             output.hosted_tool = None;
         }
 
+        if output.open_protocol_recorder {
+            self.active_panel = RailPanel::Tools;
+            self.state.tools_sub_tab = panels::ToolsSubTab::Loaders;
+            self.state.protocol_recorder_expanded = true;
+            self.dock_open = true;
+        }
+
         if output.open_about {
             self.show_about = true;
         }
         brand::show_about_modal(ctx, &mut self.show_about, &mut self.brand_textures, s);
+        self.drain_and_show_toasts(ctx);
 
         output
+    }
+
+    fn drain_and_show_toasts(&mut self, ctx: &Context) {
+        let now = Instant::now();
+        for (level, message) in self.bridge.take_pending_toasts() {
+            if message.trim().is_empty() {
+                continue;
+            }
+            self.toasts.push_back(ToastEntry {
+                level,
+                message,
+                created_at: now,
+            });
+            while self.toasts.len() > MAX_VISIBLE_TOASTS {
+                self.toasts.pop_front();
+            }
+        }
+
+        self.toasts
+            .retain(|t| now.saturating_duration_since(t.created_at) < TOAST_LIFETIME);
+        if self.toasts.is_empty() {
+            return;
+        }
+
+        // Request timely repaint so expired toasts fade out smoothly.
+        ctx.request_repaint_after(Duration::from_millis(250));
+
+        Area::new(Id::new("grimforge_viewport_toasts"))
+            .order(Order::Foreground)
+            .anchor(Align2::RIGHT_BOTTOM, vec2(-14.0, -14.0))
+            .interactable(false)
+            .show(ctx, |ui| {
+                ui.set_max_width(340.0);
+                ui.spacing_mut().item_spacing.y = 5.0;
+                for toast in &self.toasts {
+                    let accent = match toast.level {
+                        ToastLevel::Info => AqwPalette::CLASS_CYAN,
+                        ToastLevel::Success => AqwPalette::ONLINE_GREEN,
+                        ToastLevel::Warning => AqwPalette::LATENCY_YELLOW,
+                        ToastLevel::Error => AqwPalette::DANGER_RED,
+                    };
+                    let tag = match toast.level {
+                        ToastLevel::Info => "INFO",
+                        ToastLevel::Success => "OK",
+                        ToastLevel::Warning => "WARN",
+                        ToastLevel::Error => "ERR",
+                    };
+                    egui::Frame::new()
+                        .fill(Color32::from_rgba_unmultiplied(16, 13, 12, 238))
+                        .stroke(Stroke::new(1.2, accent))
+                        .corner_radius(CornerRadius::same(4))
+                        .inner_margin(Margin::symmetric(10, 6))
+                        .show(ui, |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(
+                                    RichText::new(format!("[{tag}]"))
+                                        .size(10.5)
+                                        .strong()
+                                        .color(accent),
+                                );
+                                ui.label(
+                                    RichText::new(&toast.message)
+                                        .size(11.0)
+                                        .color(AqwPalette::TEXT_PRIMARY),
+                                );
+                            });
+                        });
+                }
+            });
     }
 }
 

@@ -814,6 +814,186 @@
         { "index": "4", "text": "Energy Flow" },
         { "index": "5", "text": "Clear Mind" }
       ]
+    },
+    {
+      "name": "Hollowborn Vindicator",
+      "tier": "endgame",
+      "roles": ["solo", "ultra", "support"],
+      "rolePriority": { "solo": 92, "ultra": 90, "support": 84 },
+      "enhancementRecipeId": "ultra_dps_physical",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["Hollowborn Rep Rank 10", "Gramiel Storyline"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "Lich",
+      "tier": "endgame",
+      "roles": ["farm", "solo"],
+      "rolePriority": { "farm": 91, "solo": 90 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "farm_caster_elysium", "solo": "caster_wizard", "ultra": "ultra_support_wizard" },
+      "prerequisites": ["Grimskull Trolling Rep Rank 10"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "Debris HighLord",
+      "tier": "endgame",
+      "roles": ["solo", "ultra"],
+      "rolePriority": { "solo": 92, "ultra": 86 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["Darkon / Debris Endgame Questline"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "King's Echo",
+      "tier": "endgame",
+      "roles": ["ultra", "solo"],
+      "rolePriority": { "ultra": 94, "solo": 91 },
+      "enhancementRecipeId": "ultra_dps_physical",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["13 Chaos Lords Story", "Coldthunder Story", "Lynaria Story"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "Scion of Flames",
+      "tier": "endgame",
+      "roles": ["farm", "solo"],
+      "rolePriority": { "farm": 88, "solo": 87 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "farm_caster_elysium", "solo": "caster_wizard", "ultra": "ultra_support_wizard" },
+      "prerequisites": ["Story Rubedo", "Pyromancer", "Embersea Rep Rank 10"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "Phantom Chronomancer",
+      "tier": "chrono",
+      "roles": ["support", "ultra", "solo"],
+      "rolePriority": { "support": 93, "ultra": 95, "solo": 86 },
+      "enhancementRecipeId": "ultra_support_lucky",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "chrono_nuke", "ultra": "ultra_support_lucky" },
+      "prerequisites": ["HeroMart Calendar / 6,000 ACs (/join heromart)"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "Chrono ShadowSlayer",
+      "tier": "chrono",
+      "roles": ["solo", "ultra", "farm"],
+      "rolePriority": { "solo": 98, "ultra": 96, "farm": 84 },
+      "enhancementRecipeId": "chrono_nuke",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "chrono_nuke", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["2024 Calendar / 6,000 ACs (HeroMart variant of Chrono ShadowHunter)"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "Master Martial Artist",
+      "tier": "endgame",
+      "roles": ["solo", "ultra"],
+      "rolePriority": { "solo": 90, "ultra": 84 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["Martial Artist Mastery Questline"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "Glaceran Warlord",
+      "tier": "mid",
+      "roles": ["support", "solo", "ultra"],
+      "rolePriority": { "support": 84, "solo": 80, "ultra": 82 },
+      "enhancementRecipeId": "support_lucky",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky", "ultra": "ultra_support_lucky" },
+      "prerequisites": ["Seasonal Frostval / Upgrade Bonus"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "Dark Glaceran Warlord",
+      "tier": "mid",
+      "roles": ["support", "solo", "ultra"],
+      "rolePriority": { "support": 84, "solo": 80, "ultra": 82 },
+      "enhancementRecipeId": "support_lucky",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky", "ultra": "ultra_support_lucky" },
+      "prerequisites": ["Seasonal Frostval / Dark Variant"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "Kathool Adept",
+      "tier": "endgame",
+      "roles": ["solo", "farm"],
+      "rolePriority": { "solo": 86, "farm": 84 },
+      "enhancementRecipeId": "caster_wizard",
+      "modeRecipes": { "farm": "farm_caster_elysium", "solo": "caster_wizard", "ultra": "ultra_support_wizard" },
+      "prerequisites": ["Age of Ruin: Sea Storyline"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
+    },
+    {
+      "name": "CardClasher",
+      "tier": "mid",
+      "roles": ["solo"],
+      "rolePriority": { "solo": 83 },
+      "enhancementRecipeId": "physical_lucky",
+      "modeRecipes": { "farm": "farm_lucky_hv", "solo": "physical_lucky", "ultra": "ultra_dps_physical" },
+      "prerequisites": ["HeroMart CardClasher"],
+      "skillRotation": [
+        { "index": "2", "text": "Skill 2" },
+        { "index": "3", "text": "Skill 3" },
+        { "index": "4", "text": "Skill 4" },
+        { "index": "5", "text": "Skill 5" }
+      ]
     }
   ],
   "utilityPets": [

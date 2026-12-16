@@ -13,6 +13,7 @@ use crate::theme::{
 use egui::{Color32, Context, Label, RichText, Ui, vec2};
 use grimforge_core::{
     CombatMode, EnhanceableSlot, GameCatalog, GearReadiness, GearSlot, PresetKey, RoleKey,
+    compute_bag_breakdown,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -162,6 +163,28 @@ pub fn show(
             )
             .changed();
             help_tooltip(ui, s.tip_auto_bank);
+            let bag = compute_bag_breakdown(&data.snapshot, &data.loadouts.protection_policy);
+            let sweep_count = bag.ac_bankable_candidates.len();
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_enabled_ui(!busy && sweep_count > 0, |ui| {
+                    let lbl = format!("Sweep {sweep_count} AC");
+                    if aqw_secondary_button(ui, &lbl, false, vec2(106.0, 22.0))
+                        .on_hover_text(
+                            "Move unprotected, unequipped AC items to Bank (non-combat safe + re-syncs inventory).",
+                        )
+                        .clicked()
+                    {
+                        actions::sweep_unprotected_ac(
+                            ctx,
+                            bot,
+                            catalog,
+                            bridge,
+                            state,
+                            bag.ac_bankable_candidates,
+                        );
+                    }
+                });
+            });
         });
         ui.horizontal(|ui| {
             prefs_changed |= aqw_checkbox(

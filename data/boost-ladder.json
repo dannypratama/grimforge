@@ -65,9 +65,20 @@
         "Hollowborn Sword of Doom",
         "Necrotic Sword of the Abyss",
         "Necrotic Blade of the Underworld",
+        "Necrotic Blade of Doom",
         "Sin of the Abyss",
+        "Sin of the Underworld",
+        "Malgor's ShadowFlame Blade",
+        "Empowered Caladbolg",
+        "Empowered Bloodletter",
+        "Empowered Higure",
+        "Empowered Prismatic Manslayer",
+        "Empowered Prismatic Manslayers",
         "Empowered Overfiend Blade of Nulgath",
         "Empowered Ungodly Reavers of Nulgath",
+        "Eclipse Ascension",
+        "Starlight of the Empyrean",
+        "Celestial of Mysteries",
         "Providence"
       ]
     },
@@ -81,6 +92,27 @@
       "route": "Farm Void Auras via daily /join shadowfall quests (or SDKA if Member). Authentic farmed NSoD unlocks 5+ extra +51% weapon variants for different Forge procs.",
       "missionId": "void-aura-daily",
       "checkAnyItem": ["Necrotic Sword of Doom", "Dual Necrotic Swords of Doom"]
+    },
+    {
+      "id": "dmgall-51-empowered-ultras",
+      "itemName": "Empowered Ultra & ShadowFlame +51% Variants",
+      "boostPercent": 51,
+      "slot": "Weapon",
+      "minLevel": 90,
+      "map": "ultranulgath",
+      "route": "Extra +51% dmgAll weapons for dedicated Forge slots via weekly Ultra Insignias & endgame farms (Malgor's ShadowFlame Blade, Sin of the Underworld, Empowered Caladbolg/Bloodletter/Higure/Prismatic Manslayers, Eclipse Ascension, Celestial of Mysteries, Starlight of the Empyrean).",
+      "checkAnyItem": [
+        "Malgor's ShadowFlame Blade",
+        "Sin of the Underworld",
+        "Empowered Caladbolg",
+        "Empowered Bloodletter",
+        "Empowered Higure",
+        "Empowered Prismatic Manslayer",
+        "Empowered Prismatic Manslayers",
+        "Eclipse Ascension",
+        "Celestial of Mysteries",
+        "Starlight of the Empyrean"
+      ]
     }
   ],
   "racialLadder": [
@@ -139,6 +171,28 @@
       "map": "necropolis",
       "route": "Member-only armor (+51% vs Human) that unlocks the fastest Void Aura farm for Necrotic Sword of Doom. Free alternative: Prince Darkon's Poleaxe (+75% Human weapon).",
       "checkAnyItem": ["Sepulchure's DoomKnight Armor", "Prince Darkon's Poleaxe", "ShadowFlame Dragon Blade"]
+    },
+    {
+      "id": "racial-40-hotlb",
+      "itemName": "Head of the Legion Beast",
+      "race": "TaggedAll",
+      "boostPercent": 40,
+      "slot": "he",
+      "minLevel": 80,
+      "map": "sevencircleswar",
+      "route": "Helm-slot +40% Human/Undead (and +30% XP/CP/Gold/Rep) from /join sevencircleswar — stacks with +51% weapons while keeping your armor slot flexible.",
+      "checkAnyItem": ["Head of the Legion Beast"]
+    },
+    {
+      "id": "racial-50-fire-champion",
+      "itemName": "Fire Champion's Armor",
+      "race": "Dragonkin",
+      "boostPercent": 50,
+      "slot": "co",
+      "minLevel": 80,
+      "map": "firewar",
+      "route": "Armor-slot +50% Dragonkin (stacks multiplicatively with +51% dmgAll weapons for +126.5% vs Dragonkin, and required for Forge progression).",
+      "checkAnyItem": ["Fire Champion's Armor", "Fire Champion Armor"]
     },
     {
       "id": "racial-75-rgow",

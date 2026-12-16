@@ -130,6 +130,8 @@ fn parse_boost_category(key: &str) -> Option<BoostCategory> {
         "chaos" => Some(BoostCategory::Chaos),
         "elemental" => Some(BoostCategory::Elemental),
         "human" => Some(BoostCategory::Human),
+        "orc" => Some(BoostCategory::Orc),
+        "drakath" => Some(BoostCategory::Drakath),
         "exp" => Some(BoostCategory::Exp),
         "cp" => Some(BoostCategory::Cp),
         "rep" => Some(BoostCategory::Rep),

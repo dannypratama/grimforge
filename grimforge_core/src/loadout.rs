@@ -268,6 +268,58 @@ pub struct ProtectionPolicySummary {
     pub auto_bank_candidates: Vec<String>,
 }
 
+/// Summary of Inventory slot usage split into free-bankable AC items, protected AC items, and Non-AC items.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BagBreakdown {
+    pub total_inventory: usize,
+    pub ac_bankable_candidates: Vec<String>,
+    pub ac_protected_count: usize,
+    pub non_ac_count: usize,
+    pub equipped_count: usize,
+}
+
+/// Computes a safe bag breakdown and exact list of unprotected, unequipped AC (`bCoins == true`)
+/// inventory items eligible for 1-click bank sweeping.
+#[must_use]
+pub fn compute_bag_breakdown(
+    snapshot: &NormalizedSnapshot,
+    protection: &ProtectionPolicySummary,
+) -> BagBreakdown {
+    let candidate_set: HashSet<&str> = protection
+        .auto_bank_candidates
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let mut breakdown = BagBreakdown::default();
+    let mut seen_candidates: HashSet<String> = HashSet::new();
+
+    for item in snapshot
+        .items
+        .iter()
+        .filter(|i| i.location == ItemLocation::Inventory)
+    {
+        breakdown.total_inventory += 1;
+        if item.is_equipped {
+            breakdown.equipped_count += 1;
+        }
+        if !item.is_ac {
+            breakdown.non_ac_count += 1;
+            continue;
+        }
+        if !item.is_equipped && candidate_set.contains(item.name.as_str()) {
+            if seen_candidates.insert(item.name.clone()) {
+                breakdown.ac_bankable_candidates.push(item.name.clone());
+            }
+        } else {
+            breakdown.ac_protected_count += 1;
+        }
+    }
+
+    breakdown.ac_bankable_candidates.sort();
+    breakdown
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadoutBundle {
@@ -371,6 +423,8 @@ fn boost_category_label(cat: BoostCategory) -> &'static str {
         BoostCategory::Chaos => "Chaos",
         BoostCategory::Elemental => "Elemental",
         BoostCategory::Human => "Human",
+        BoostCategory::Orc => "Orc",
+        BoostCategory::Drakath => "Drakath",
         BoostCategory::Exp => "exp",
         BoostCategory::Cp => "cp",
         BoostCategory::Rep => "rep",

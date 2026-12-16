@@ -1,21 +1,56 @@
 //! Tools panel: 3 visual groups (Navigation, Automation & Controls, Account & Utilities),
-//! GrimForge Quick Jumps, and centralized filterable/copyable Logs viewer.
+//! Precision Fast Travel (`OSS-14`), opt-in Live Protocol Recorder (`OSS-21`), and
+//! centralized filterable/copyable Logs viewer.
 
 use crate::ShellOutput;
+use crate::actions;
+use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{LogTab, PanelState, ToolsSubTab, host_inline_tool};
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_inset_box, aqw_secondary_button, aqw_text_input, section_header,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_secondary_button, aqw_text_input,
+    section_header,
 };
-use egui::{Color32, RichText, ScrollArea, Ui, vec2};
+use chrono::Utc;
+use egui::{Color32, Context, RichText, ScrollArea, Ui, vec2};
 use grimlite_bot::Bot;
-use grimlite_bot::host::FlashArg;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 struct QuickJumpEntry {
     map: &'static str,
+    cell: &'static str,
+    pad: &'static str,
     label: &'static str,
     note: &'static str,
+}
+
+impl QuickJumpEntry {
+    const fn enter(map: &'static str, label: &'static str, note: &'static str) -> Self {
+        Self {
+            map,
+            cell: "Enter",
+            pad: "Spawn",
+            label,
+            note,
+        }
+    }
+
+    const fn cell(
+        map: &'static str,
+        cell: &'static str,
+        pad: &'static str,
+        label: &'static str,
+        note: &'static str,
+    ) -> Self {
+        Self {
+            map,
+            cell,
+            pad,
+            label,
+            note,
+        }
+    }
 }
 
 struct QuickJumpCategory {
@@ -25,285 +60,282 @@ struct QuickJumpCategory {
 
 const QUICK_JUMP_CATEGORIES: &[QuickJumpCategory] = &[
     QuickJumpCategory {
+        name: "Precision",
+        entries: &[
+            QuickJumpEntry::cell(
+                "tercessuinotlim",
+                "m12",
+                "Top",
+                "Nulgath",
+                "Tercessuinotlim Nulgath room (m12 / Top)",
+            ),
+            QuickJumpEntry::cell(
+                "tercessuinotlim",
+                "m4",
+                "Top",
+                "Makais",
+                "Tercessuinotlim Dark Makai farm (m4 / Top)",
+            ),
+            QuickJumpEntry::cell(
+                "tercessuinotlim",
+                "Twins",
+                "Left",
+                "Twins",
+                "Tercessuinotlim Oblivion Twins (Twins / Left)",
+            ),
+            QuickJumpEntry::cell(
+                "tercessuinotlim",
+                "Taro",
+                "Left",
+                "Taro",
+                "Tercessuinotlim Taro Blademaster (Taro / Left)",
+            ),
+            QuickJumpEntry::cell(
+                "tercessuinotlim",
+                "Swindle",
+                "Left",
+                "Swindle",
+                "Tercessuinotlim Swindle Bilk (Swindle / Left)",
+            ),
+            QuickJumpEntry::cell(
+                "tercessuinotlim",
+                "Boss2",
+                "Right",
+                "Terc Boss2",
+                "Tercessuinotlim Boss2 (Boss2 / Right)",
+            ),
+            QuickJumpEntry::cell(
+                "icestormarena",
+                "r3c",
+                "Top",
+                "IceStorm r3c",
+                "Ice Storm Arena Lv 75+ XP/CP room (r3c / Top)",
+            ),
+            QuickJumpEntry::cell(
+                "timeinn",
+                "r3",
+                "Bottom",
+                "TimeInn r3",
+                "Time Inn Ultra Trio portal room (r3 / Bottom)",
+            ),
+            QuickJumpEntry::cell(
+                "escherion",
+                "Boss",
+                "Left",
+                "Escherion Boss",
+                "Escherion Relic of Chaos boss room (Boss / Left)",
+            ),
+            QuickJumpEntry::cell(
+                "underworld",
+                "s1",
+                "Left",
+                "Underworld s1",
+                "Underworld Dage / Legion room (s1 / Left)",
+            ),
+            QuickJumpEntry::cell(
+                "doomvault",
+                "r5",
+                "Left",
+                "DoomVault r5",
+                "DoomVault Grimskull room (r5 / Left)",
+            ),
+            QuickJumpEntry::cell(
+                "doomvaultb",
+                "r26",
+                "Left",
+                "DoomVaultB r26",
+                "DoomVaultB Raxgore boss room (r26 / Left)",
+            ),
+        ],
+    },
+    QuickJumpCategory {
         name: "Hub & AFK",
         entries: &[
-            QuickJumpEntry {
-                map: "yulgar",
-                label: "Yulgar's Inn",
-                note: "Social hangout, AFK hub, hair & suggestion shops",
-            },
-            QuickJumpEntry {
-                map: "battleon",
-                label: "Battleon",
-                note: "Main town square & event portals",
-            },
-            QuickJumpEntry {
-                map: "battleontown",
-                label: "Battleon Town",
-                note: "Armor, weapon, helm & classic shops",
-            },
-            QuickJumpEntry {
-                map: "whitemap",
-                label: "White Map",
-                note: "Clean blank studio for set screenshots",
-            },
-            QuickJumpEntry {
-                map: "afkquest",
-                label: "AFK Quest",
-                note: "Stand AFK quest room",
-            },
-            QuickJumpEntry {
-                map: "buyhouse",
-                label: "House Shop",
-                note: "Houses & furniture (Centaur 21)",
-            },
-            QuickJumpEntry {
-                map: "museum",
-                label: "Museum",
-                note: "Valencia, Blade of Awe & Crossroads",
-            },
+            QuickJumpEntry::enter(
+                "yulgar",
+                "Yulgar's Inn",
+                "Social hangout, AFK hub & hair shops",
+            ),
+            QuickJumpEntry::enter("battleon", "Battleon", "Main town square & event portals"),
+            QuickJumpEntry::enter(
+                "battleontown",
+                "Battleon Town",
+                "Armor, weapon & classic shops",
+            ),
+            QuickJumpEntry::enter(
+                "whitemap",
+                "White Map",
+                "Clean blank studio for screenshots",
+            ),
+            QuickJumpEntry::enter("afkquest", "AFK Quest", "Stand AFK quest room"),
+            QuickJumpEntry::enter("buyhouse", "House Shop", "Houses & furniture (Centaur 21)"),
+            QuickJumpEntry::enter("museum", "Museum", "Valencia, Blade of Awe & Crossroads"),
         ],
     },
     QuickJumpCategory {
         name: "Farming",
         entries: &[
-            QuickJumpEntry {
-                map: "icestormarena",
-                label: "Ice Storm Arena",
-                note: "Top Lv 75+ XP & Class Points farm",
-            },
-            QuickJumpEntry {
-                map: "icestormunder",
-                label: "Ice Storm Under",
-                note: "High-density Frost Spirit XP farm",
-            },
-            QuickJumpEntry {
-                map: "shadowbattleon",
-                label: "Shadow Battleon",
-                note: "Fast XP & medal turn-ins",
-            },
-            QuickJumpEntry {
-                map: "sevencircleswar",
-                label: "Seven Circles War",
-                note: "Top Gold, XP & Wrath medal farm",
-            },
-            QuickJumpEntry {
-                map: "firewar",
-                label: "Fire War",
-                note: "Fast Gold & medal turn-ins",
-            },
-            QuickJumpEntry {
-                map: "battlegrounde",
-                label: "Battleground E",
-                note: "Lv 61-75 Honor Hall Gold & XP",
-            },
-            QuickJumpEntry {
-                map: "shadowblast",
-                label: "Shadowblast",
-                note: "Nulgath reagents & Nation quests",
-            },
-            QuickJumpEntry {
-                map: "timespace",
-                label: "Time Space",
-                note: "Quick Class Points leveling",
-            },
+            QuickJumpEntry::cell(
+                "icestormarena",
+                "r3c",
+                "Top",
+                "Ice Storm Arena",
+                "Top Lv 75+ XP & Class Points farm (r3c / Top)",
+            ),
+            QuickJumpEntry::enter("icestormunder", "Ice Storm Under", "Frost Spirit XP farm"),
+            QuickJumpEntry::enter(
+                "shadowbattleon",
+                "Shadow Battleon",
+                "Fast XP & medal turn-ins",
+            ),
+            QuickJumpEntry::enter(
+                "sevencircleswar",
+                "Seven Circles War",
+                "Gold, XP & Wrath medals",
+            ),
+            QuickJumpEntry::enter("firewar", "Fire War", "Fast Gold & medal turn-ins"),
+            QuickJumpEntry::enter(
+                "battlegrounde",
+                "Battleground E",
+                "Lv 61-75 Honor Hall Gold/XP",
+            ),
+            QuickJumpEntry::enter(
+                "shadowblast",
+                "Shadowblast",
+                "Nulgath reagents & Nation quests",
+            ),
+            QuickJumpEntry::enter("timespace", "Time Space", "Quick Class Points leveling"),
         ],
     },
     QuickJumpCategory {
         name: "Forge & Prep",
         entries: &[
-            QuickJumpEntry {
-                map: "forge",
-                label: "Forge",
-                note: "Weapon, Helm & Cape Forge enhancements",
-            },
-            QuickJumpEntry {
-                map: "museum",
-                label: "Awe (Museum)",
-                note: "Blade of Awe & Awe enhancements",
-            },
-            QuickJumpEntry {
-                map: "spellcraft",
-                label: "Spellcraft",
-                note: "Craft Scroll of Enrage for Ultra taunts",
-            },
-            QuickJumpEntry {
-                map: "alchemyacademy",
-                label: "Alchemy",
-                note: "Craft Fate/Sage Tonics & Battle Elixirs",
-            },
-            QuickJumpEntry {
-                map: "curio",
-                label: "Curio Shop",
-                note: "Badge turn-ins & specialty shops",
-            },
-            QuickJumpEntry {
-                map: "greyguard",
-                label: "Friendships",
-                note: "Daily NPC gifting for free Boosts & reagents",
-            },
+            QuickJumpEntry::enter("forge", "Forge", "Weapon, Helm & Cape Forge enhancements"),
+            QuickJumpEntry::enter("museum", "Awe (Museum)", "Blade of Awe & Awe enhancements"),
+            QuickJumpEntry::enter(
+                "spellcraft",
+                "Spellcraft",
+                "Craft Scroll of Enrage for Ultras",
+            ),
+            QuickJumpEntry::enter(
+                "alchemyacademy",
+                "Alchemy",
+                "Fate/Sage Tonics & Battle Elixirs",
+            ),
+            QuickJumpEntry::enter("curio", "Curio Shop", "Badge turn-ins & specialty shops"),
+            QuickJumpEntry::enter(
+                "greyguard",
+                "Friendships",
+                "Daily NPC gifting for free Boosts",
+            ),
         ],
     },
     QuickJumpCategory {
         name: "Shops & Hair",
         entries: &[
-            QuickJumpEntry {
-                map: "yulgar",
-                label: "Hair Shop (Yulgar)",
-                note: "Classic hairstyles & color styling",
-            },
-            QuickJumpEntry {
-                map: "battleontown",
-                label: "Town Shops",
-                note: "Barber, armor & starter cosmetic shops",
-            },
-            QuickJumpEntry {
-                map: "ariapet",
-                label: "Aria's Pet Shop",
-                note: "Pets & Pet Tamer reputation",
-            },
-            QuickJumpEntry {
-                map: "nostalgiaquest",
-                label: "NostalgiaQuest",
-                note: "8 Years Played Dual Wield weapon shop",
-            },
-            QuickJumpEntry {
-                map: "underworld",
-                label: "Underworld",
-                note: "Dage the Evil & Undead Legion shops",
-            },
-            QuickJumpEntry {
-                map: "tercessuinotlim",
-                label: "Tercessuinotlim",
-                note: "Nulgath & Swindle reagent shops",
-            },
-            QuickJumpEntry {
-                map: "shadowfall",
-                label: "Shadowfall",
-                note: "Gravelyn & Evil faction hub",
-            },
-            QuickJumpEntry {
-                map: "swordhaven",
-                label: "Swordhaven",
-                note: "King Alteon & Good faction hub",
-            },
+            QuickJumpEntry::enter(
+                "yulgar",
+                "Hair Shop (Yulgar)",
+                "Classic hairstyles & styling",
+            ),
+            QuickJumpEntry::enter("battleontown", "Town Shops", "Barber & starter shops"),
+            QuickJumpEntry::enter("ariapet", "Aria's Pet Shop", "Pets & Pet Tamer rep"),
+            QuickJumpEntry::enter(
+                "nostalgiaquest",
+                "NostalgiaQuest",
+                "8 Years Dual Wield shop",
+            ),
+            QuickJumpEntry::cell(
+                "underworld",
+                "s1",
+                "Left",
+                "Underworld",
+                "Dage & Legion shops",
+            ),
+            QuickJumpEntry::enter(
+                "tercessuinotlim",
+                "Tercessuinotlim",
+                "Nulgath & Swindle shops",
+            ),
+            QuickJumpEntry::enter("shadowfall", "Shadowfall", "Gravelyn & Evil faction hub"),
+            QuickJumpEntry::enter("swordhaven", "Swordhaven", "King Alteon & Good faction hub"),
         ],
     },
     QuickJumpCategory {
         name: "Ultra Bosses",
         entries: &[
-            QuickJumpEntry {
-                map: "timeinn",
-                label: "Time Inn",
-                note: "Exalted Apotheosis (+51%) daily hub",
-            },
-            QuickJumpEntry {
-                map: "ultraezrajal",
-                label: "Ultra Ezrajal",
-                note: "Daily Time Inn boss",
-            },
-            QuickJumpEntry {
-                map: "ultrawarden",
-                label: "Ultra Warden",
-                note: "Daily Time Inn boss",
-            },
-            QuickJumpEntry {
-                map: "ultraengineer",
-                label: "Ultra Engineer",
-                note: "Daily Time Inn boss",
-            },
-            QuickJumpEntry {
-                map: "ultratyndarius",
-                label: "Ultra Tyndarius",
-                note: "Daily Avatar Tyndarius insignia",
-            },
-            QuickJumpEntry {
-                map: "championdrakath",
-                label: "Champ Drakath",
-                note: "Weekly Chaos Avenger insignia",
-            },
-            QuickJumpEntry {
-                map: "ultranulgath",
-                label: "Ultra Nulgath",
-                note: "Weekly Nulgath insignia",
-            },
-            QuickJumpEntry {
-                map: "ultradage",
-                label: "Ultra Dage",
-                note: "Weekly Dage insignia & Legion boost",
-            },
-            QuickJumpEntry {
-                map: "ultradarkon",
-                label: "Ultra Darkon",
-                note: "Weekly Arcana's Concerto insignia",
-            },
-            QuickJumpEntry {
-                map: "ultraspeaker",
-                label: "Ultra Speaker",
-                note: "Weekly Malgor Radiant Goddess insignia",
-            },
-            QuickJumpEntry {
-                map: "templedelve",
-                label: "Temple Shrine",
-                note: "Daily Eclipse & Radiant Goddess dungeon",
-            },
+            QuickJumpEntry::cell(
+                "timeinn",
+                "r3",
+                "Bottom",
+                "Time Inn",
+                "Exalted Apotheosis hub",
+            ),
+            QuickJumpEntry::enter("ultraezrajal", "Ultra Ezrajal", "Daily Time Inn boss"),
+            QuickJumpEntry::enter("ultrawarden", "Ultra Warden", "Daily Time Inn boss"),
+            QuickJumpEntry::enter("ultraengineer", "Ultra Engineer", "Daily Time Inn boss"),
+            QuickJumpEntry::enter(
+                "ultratyndarius",
+                "Ultra Tyndarius",
+                "Daily Tyndarius insignia",
+            ),
+            QuickJumpEntry::enter(
+                "championdrakath",
+                "Champ Drakath",
+                "Weekly Drakath insignia",
+            ),
+            QuickJumpEntry::enter("ultranulgath", "Ultra Nulgath", "Weekly Nulgath insignia"),
+            QuickJumpEntry::enter("ultradage", "Ultra Dage", "Weekly Dage insignia"),
+            QuickJumpEntry::enter("ultradarkon", "Ultra Darkon", "Weekly Darkon insignia"),
+            QuickJumpEntry::enter(
+                "ultraspeaker",
+                "Ultra Speaker",
+                "Weekly Malgor RGoW insignia",
+            ),
+            QuickJumpEntry::enter("ultragramiel", "Ultra Gramiel", "Weekly Gramiel insignia"),
+            QuickJumpEntry::enter("grimchallenge", "GrimChallenge", "Weekly endgame challenge"),
+            QuickJumpEntry::enter("templeshrine", "Temple Shrine", "Daily Eclipse Ascension"),
         ],
     },
     QuickJumpCategory {
         name: "Story & Rep",
         entries: &[
-            QuickJumpEntry {
-                map: "arcangrove",
-                label: "Arcangrove",
-                note: "Arcangrove Rep (Shaman / StoneCrusher)",
-            },
-            QuickJumpEntry {
-                map: "doomwood",
-                label: "DoomWood",
-                note: "Good & DoomWood Rep (BLoD / Necro)",
-            },
-            QuickJumpEntry {
-                map: "mythsong",
-                label: "Mythsong",
-                note: "Mythsong Rep (StoneCrusher prereq)",
-            },
-            QuickJumpEntry {
-                map: "brightoak",
-                label: "Brightoak",
-                note: "Brightoak Rep (StoneCrusher prereq)",
-            },
-            QuickJumpEntry {
-                map: "celestialarenad",
-                label: "Celestial Arena",
-                note: "Solo Aranx for Burning Blade of Abezeth (+30%)",
-            },
-            QuickJumpEntry {
-                map: "battleoff",
-                label: "Battleoff",
-                note: "Lord of Order 10 daily quests",
-            },
-            QuickJumpEntry {
-                map: "sandsea",
-                label: "Sandsea",
-                note: "Sandsea Story & Master Ranger Rep",
-            },
-            QuickJumpEntry {
-                map: "yokai",
-                label: "Yokai Isle",
-                note: "Yokai Rep (Yami no Ronin)",
-            },
-            QuickJumpEntry {
-                map: "darkoviaforest",
-                label: "Darkovia",
-                note: "Darkovia Story & Lycan / Vampire Rep",
-            },
+            QuickJumpEntry::enter("arcangrove", "Arcangrove", "Arcangrove Rep (Shaman/SC)"),
+            QuickJumpEntry::enter("doomwood", "DoomWood", "Good & DoomWood Rep (BLoD/Necro)"),
+            QuickJumpEntry::enter("mythsong", "Mythsong", "Mythsong Rep (StoneCrusher prereq)"),
+            QuickJumpEntry::enter(
+                "brightoak",
+                "Brightoak",
+                "Brightoak Rep (StoneCrusher prereq)",
+            ),
+            QuickJumpEntry::enter(
+                "celestialarenad",
+                "Celestial Arena",
+                "Solo Aranx for BBoA +30%",
+            ),
+            QuickJumpEntry::enter("battleoff", "Battleoff", "Lord of Order 10 daily quests"),
+            QuickJumpEntry::enter("sandsea", "Sandsea", "Sandsea Story & Master Ranger Rep"),
+            QuickJumpEntry::enter("yokai", "Yokai Isle", "Yokai Rep (Yami no Ronin)"),
+            QuickJumpEntry::enter("darkoviaforest", "Darkovia", "Lycan / Vampire Rep"),
         ],
     },
 ];
 
+fn generate_random_private_room() -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.subsec_nanos())
+        .unwrap_or(12_345);
+    let room = 10_000 + (nanos % 89_999);
+    room.to_string()
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn show(
+    ctx: &Context,
     ui: &mut Ui,
     bot: &Arc<Bot>,
+    bridge: &FlashBridge,
     state: &mut PanelState,
     s: &Strings,
     output: &mut ShellOutput,
@@ -361,7 +393,7 @@ pub fn show(
             });
         }
 
-        // Compact categorized Quick Jumps
+        // Compact categorized Precision Fast Travel (OSS-14)
         ui.add_space(3.0);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
@@ -398,37 +430,181 @@ pub fn show(
         });
 
         if state.quick_jumps_expanded {
+            // Private Room controls (default OFF, editable room number default 9999, plain-text Rand)
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 5.0;
+                aqw_checkbox(ui, &mut state.fast_travel_private, "Private");
+                ui.add_enabled_ui(state.fast_travel_private, |ui| {
+                    aqw_text_input(ui, &mut state.fast_travel_room, "9999", 56.0);
+                    if aqw_secondary_button(ui, "Rand", false, vec2(42.0, 20.0))
+                        .on_hover_text("Generate a random 5-digit private room number")
+                        .clicked()
+                    {
+                        state.fast_travel_room = generate_random_private_room();
+                    }
+                });
+            });
+
             let active_idx = state
                 .quick_jump_category
                 .min(QUICK_JUMP_CATEGORIES.len().saturating_sub(1));
             let cat = &QUICK_JUMP_CATEGORIES[active_idx];
+            let busy = bridge.is_busy();
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
                 for entry in cat.entries {
-                    let w = ((entry.label.len() as f32) * 5.9 + 14.0).clamp(64.0, 124.0);
-                    if aqw_secondary_button(ui, entry.label, false, vec2(w, 20.0))
-                        .on_hover_text(format!("/join {} - {}", entry.map, entry.note))
-                        .clicked()
-                    {
-                        bot.spawn_flash_action(
-                            "joinMap",
-                            vec![
-                                FlashArg::from(entry.map),
-                                FlashArg::from("Enter"),
-                                FlashArg::from("Spawn"),
-                            ],
-                        );
-                    }
+                    let w = ((entry.label.len() as f32) * 5.9 + 14.0).clamp(64.0, 128.0);
+                    let hover = if entry.cell.eq_ignore_ascii_case("Enter") {
+                        format!("/join {} - {}", entry.map, entry.note)
+                    } else {
+                        format!(
+                            "/join {} -> {} / {} - {}",
+                            entry.map, entry.cell, entry.pad, entry.note
+                        )
+                    };
+                    ui.add_enabled_ui(!busy, |ui| {
+                        if aqw_secondary_button(ui, entry.label, false, vec2(w, 20.0))
+                            .on_hover_text(hover)
+                            .clicked()
+                        {
+                            let room_opt = if state.fast_travel_private {
+                                let trimmed = state.fast_travel_room.trim();
+                                Some(if trimmed.is_empty() { "9999" } else { trimmed })
+                            } else {
+                                None
+                            };
+                            actions::fast_travel(
+                                ctx, bot, bridge, entry.map, room_opt, entry.cell, entry.pad,
+                            );
+                        }
+                    });
                 }
             });
         }
     });
+
+    // Collapsible Live Protocol Recorder card inside Tools -> Loaders (OSS-21)
+    if state.tools_sub_tab == ToolsSubTab::Loaders {
+        show_protocol_recorder_card(ctx, ui, bot, bridge, state);
+    }
 
     if state.tools_sub_tab == ToolsSubTab::Logs {
         show_centralized_logs(ui, bot, state, s);
     } else {
         host_inline_tool(ui, state.tools_sub_tab.tool_key(), output);
     }
+}
+
+fn show_protocol_recorder_card(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    bridge: &FlashBridge,
+    state: &mut PanelState,
+) {
+    let rec_enabled = bridge.is_protocol_recorder_enabled();
+    let log = bridge.protocol_record_snapshot();
+
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+            let header_txt = if state.protocol_recorder_expanded {
+                "v Live Protocol Recorder"
+            } else {
+                "> Live Protocol Recorder"
+            };
+            if aqw_secondary_button(
+                ui,
+                header_txt,
+                state.protocol_recorder_expanded || rec_enabled,
+                vec2(158.0, 21.0),
+            )
+            .clicked()
+            {
+                state.protocol_recorder_expanded = !state.protocol_recorder_expanded;
+            }
+
+            let toggle_label = if rec_enabled {
+                "Stop REC"
+            } else {
+                "Record Live IDs"
+            };
+            if aqw_secondary_button(ui, toggle_label, rec_enabled, vec2(106.0, 21.0))
+                .on_hover_text(
+                    "Silently polls world.shopinfo, world.questTree & world.myAvatar.items every 1.5s without locking UI buttons.",
+                )
+                .clicked()
+            {
+                let next = !rec_enabled;
+                bridge.set_protocol_recorder_enabled(Arc::clone(bot), next, ctx.clone());
+                bridge.push_toast(
+                    ToastLevel::Info,
+                    if next {
+                        "Live Protocol Recorder ON (polling silently every 1.5s)."
+                    } else {
+                        "Live Protocol Recorder OFF."
+                    },
+                );
+            }
+
+            let count_color = if rec_enabled {
+                AqwPalette::ONLINE_GREEN
+            } else {
+                AqwPalette::TEXT_SECONDARY
+            };
+            ui.label(
+                RichText::new(format!(
+                    "{} shops · {} quests · {} enh",
+                    log.shops.len(),
+                    log.quests.len(),
+                    log.item_enhancements.len()
+                ))
+                .size(10.5)
+                .color(count_color),
+            );
+        });
+
+        if state.protocol_recorder_expanded {
+            ui.label(
+                RichText::new(
+                    "Open Forge (/join forge), Awe, or any shop/quest while REC is ON to capture verified ShopID, ItemID, ShopItemID, EnhPatternID, ProcID & QuestID.",
+                )
+                .size(10.5)
+                .color(AqwPalette::TEXT_MUTED),
+            );
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                let has_data = log.total_entries() > 0;
+                ui.add_enabled_ui(has_data, |ui| {
+                    if aqw_secondary_button(ui, "Copy Verified JSON", false, vec2(126.0, 21.0))
+                        .clicked()
+                    {
+                        let json =
+                            log.export_verified_json(&Utc::now().format("%Y-%m-%d").to_string());
+                        ctx.copy_text(json);
+                        bridge.push_toast(
+                            ToastLevel::Success,
+                            format!(
+                                "Copied verified protocol JSON ({} entries).",
+                                log.total_entries()
+                            ),
+                        );
+                    }
+                    if aqw_secondary_button(ui, "Save to File", false, vec2(88.0, 21.0))
+                        .on_hover_text("Save to <AppData>/GrimForge/recorded_protocol.json")
+                        .clicked()
+                    {
+                        bridge.spawn_save_protocol_record(Arc::clone(bot), ctx.clone());
+                    }
+                    if aqw_secondary_button(ui, "Clear", false, vec2(54.0, 21.0)).clicked() {
+                        bridge.clear_protocol_record();
+                        bridge.push_toast(ToastLevel::Info, "Cleared recorded protocol entries.");
+                    }
+                });
+            });
+        }
+    });
 }
 
 fn show_centralized_logs(ui: &mut Ui, bot: &Arc<Bot>, state: &mut PanelState, s: &Strings) {

@@ -106,6 +106,55 @@
       "unlocks": ["Master Ranger (fast early-mid AoE farmer)"],
       "bestMap": "sandsea",
       "bestMethod": "Complete Sandsea storyline quests in /join sandsea / /join pyramid."
+    },
+    {
+      "name": "Grimskull Trolling",
+      "priority": "high",
+      "unlocks": ["Lich class (Rank 10)", "Grimskull endgame dungeon & Forge-adjacent progression"],
+      "bestMap": "grimchallenge",
+      "bestMethod": "Run Grimskull's dungeon challenges (/join grimchallenge / /join gaolcell) with Rep Boost + +25% Rep gear."
+    },
+    {
+      "name": "Hollowborn",
+      "priority": "high",
+      "unlocks": ["Hollowborn Vindicator", "Hollowborn endgame weapons & armors (HSoD / Hollowborn Paladin / DoomKnight)"],
+      "bestMap": "hollowdeep",
+      "bestMethod": "Complete Lae's repeatable quests in /join hollowdeep / /join shadowrealm with Rep Boost."
+    },
+    {
+      "name": "Yew Mountains",
+      "priority": "medium",
+      "unlocks": ["Yew Mountains saga merge shops & modern storyline rewards"],
+      "bestMap": "yewmountains",
+      "bestMethod": "Complete Yew Mountains storyline & repeatable quests in /join yewmountains with Rep Boost."
+    },
+    {
+      "name": "Loremaster",
+      "priority": "medium",
+      "unlocks": ["Awescended & endgame Lorepedia/Museum questlines"],
+      "bestMap": "museum",
+      "bestMethod": "Complete Lorepedia / Maya's repeatable quests in /join museum / /join library with Rep Boost."
+    },
+    {
+      "name": "Chronospan",
+      "priority": "medium",
+      "unlocks": ["Thief of Hours (reflect solo utility)", "Chronospan storyline rewards"],
+      "bestMap": "thespan",
+      "bestMethod": "Stack repeatable quests in /join thespan (or Swag Token A turn-ins if Member)."
+    },
+    {
+      "name": "Somnia",
+      "priority": "medium",
+      "unlocks": ["Somnia merge shops & dream-saga rewards"],
+      "bestMap": "somnia",
+      "bestMethod": "Repeat Nightmare quests in /join somnia with Rep Boost."
+    },
+    {
+      "name": "Monster Hunter",
+      "priority": "medium",
+      "unlocks": ["Monster Hunter themed gear & repeatable questlines"],
+      "bestMap": "pilgrimage",
+      "bestMethod": "Complete Monster Hunter repeatable quests in /join pilgrimage / /join monsterworld with Rep Boost."
     }
   ]
 }

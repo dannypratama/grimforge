@@ -12,6 +12,7 @@ use crate::theme::{
     aqw_secondary_button, aqw_text_input, help_tooltip, kv_row, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
+use chrono::Utc;
 use egui::{
     Color32, ComboBox, Context, CornerRadius, Label, Margin, Pos2, Response, RichText, ScrollArea,
     Sense, Stroke, StrokeKind, TextEdit, TextStyle, TextWrapMode, Ui, WidgetText, vec2,
@@ -20,8 +21,9 @@ use grimforge_core::catalog::ClassTier;
 use grimforge_core::{
     AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, EnhanceableSlot, EquipmentSlot,
     GameCatalog, ItemLocation, MissionReadiness, PresetKey, Priority, SnapshotDiff, TipAction,
-    YearsSource, compile_mission_spec, evaluate_mission_readiness,
-    export_ai_context_prompt_with_goal, parse_and_compile_ai_plan,
+    YearsSource, active_seasonal_reminders, compile_mission_spec, compute_bag_breakdown,
+    compute_est_resets, evaluate_boost_stack_opportunities, evaluate_mission_readiness,
+    export_ai_context_prompt_with_goal, format_countdown, parse_and_compile_ai_plan,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -159,6 +161,9 @@ pub fn show(
         return;
     }
 
+    // Compact "Today in AQW" strip: EST Daily/Weekly Reset, Live Server Boosts + 4x Stacker, & Seasonal Reminders.
+    show_today_in_aqw_strip(ctx, ui, bot, bridge, analysis, state);
+
     let Some(data) = analysis else {
         aqw_card(ui, |ui| {
             kv_row(ui, s.lbl_account, &snap.username, AqwPalette::GOLD_SOFT);
@@ -249,6 +254,128 @@ pub fn show(
             );
         }
     }
+}
+
+fn show_today_in_aqw_strip(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    bridge: &FlashBridge,
+    analysis: Option<&Arc<AccountAnalysis>>,
+    state: &mut PanelState,
+) {
+    let resets = compute_est_resets(Utc::now());
+    let daily_str = format_countdown(resets.daily_remaining_secs);
+    let weekly_str = format_countdown(resets.weekly_remaining_secs);
+    let boosts = bridge.server_boosts();
+
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+            ui.label(
+                RichText::new("TODAY IN AQW")
+                    .size(10.5)
+                    .strong()
+                    .color(AqwPalette::GOLD_SOFT),
+            );
+            pill(ui, &format!("Daily {daily_str}"), AqwPalette::CLASS_CYAN).on_hover_text(format!(
+                "AQW Server Time: {} (Daily reset 00:00 EST)",
+                resets.est_now_display
+            ));
+            pill(ui, &format!("Weekly {weekly_str}"), AqwPalette::GOLD_TEXT)
+                .on_hover_text("Ultra Bosses weekly reset every Friday 00:00 EST");
+
+            if state.preferences.fetch_live_server_boosts
+                && aqw_secondary_button(ui, "Refresh", false, vec2(62.0, 20.0))
+                    .on_hover_text("Refresh active server boosts from artix.com/calendar/")
+                    .clicked()
+            {
+                actions::refresh_server_boosts(ctx, bot, bridge, true);
+            }
+        });
+
+        if let Some(active_boosts) = &boosts {
+            if !active_boosts.active.is_empty() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                    if let Some(data) = analysis {
+                        let opps =
+                            evaluate_boost_stack_opportunities(active_boosts, &data.snapshot);
+                        for opp in opps {
+                            let color = if opp.is_four_x_ready {
+                                AqwPalette::ONLINE_GREEN
+                            } else if opp.kind.is_core() {
+                                AqwPalette::GOLD_SOFT
+                            } else {
+                                AqwPalette::LATENCY_YELLOW
+                            };
+                            let label = if opp.is_four_x_ready {
+                                format!("{} · 4x READY", opp.kind.label())
+                            } else {
+                                opp.kind.label().to_string()
+                            };
+                            pill(ui, &label, color).on_hover_text(&opp.summary);
+                            if let Some(mission_id) = opp.recommended_mission_id
+                                && aqw_secondary_button(ui, "Build", false, vec2(46.0, 19.0))
+                                    .on_hover_text(format!(
+                                        "Open boosted mission '{mission_id}' in Bot Builder"
+                                    ))
+                                    .clicked()
+                            {
+                                state.selected_mission_id = mission_id;
+                                state.audit_tab = AuditTab::Builder;
+                            }
+                        }
+                    } else {
+                        for ev in &active_boosts.active {
+                            pill(ui, ev.kind.label(), AqwPalette::GOLD_SOFT)
+                                .on_hover_text(&ev.name);
+                        }
+                    }
+                });
+            } else if let Some(next_ev) = active_boosts.upcoming.first() {
+                ui.label(
+                    RichText::new(format!(
+                        "No active server boost today · Next: {} in {}d ({})",
+                        next_ev.kind.label(),
+                        next_ev.days_until_start,
+                        next_ev.start_date
+                    ))
+                    .size(10.5)
+                    .color(AqwPalette::TEXT_MUTED),
+                );
+            }
+        }
+
+        if let Some(data) = analysis {
+            let reminders = active_seasonal_reminders(resets.est_month, &data.snapshot);
+            for rem in reminders.into_iter().filter(|r| !r.already_owned) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+                    pill(ui, &rem.month_label, AqwPalette::LATENCY_YELLOW)
+                        .on_hover_text(&rem.reason);
+                    ui.label(
+                        RichText::new(format!("Missing seasonal: {}", rem.item_name))
+                            .size(11.0)
+                            .color(AqwPalette::TEXT_PRIMARY),
+                    );
+                    let join_lbl = format!("/join {}", rem.map);
+                    let w = (join_lbl.len() as f32 * 6.4 + 14.0).clamp(68.0, 130.0);
+                    if aqw_secondary_button(ui, &join_lbl, false, vec2(w, 19.0)).clicked() {
+                        bot.spawn_flash_action(
+                            "joinMap",
+                            vec![
+                                FlashArg::from(rem.map.as_str()),
+                                FlashArg::from("Enter"),
+                                FlashArg::from("Spawn"),
+                            ],
+                        );
+                    }
+                });
+            }
+        }
+    });
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -361,6 +488,45 @@ fn show_overview_tab(
             &forge_val,
             AqwPalette::XP_PURPLE,
         );
+    });
+
+    // Inventory Health: Bag Breakdown + 1-Click "Sweep Unprotected AC to Bank"
+    let bag = compute_bag_breakdown(&data.snapshot, &data.loadouts.protection_policy);
+    let sweep_count = bag.ac_bankable_candidates.len();
+    let busy = bridge.is_busy();
+    aqw_card(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+            ui.label(
+                RichText::new(format!(
+                    "Bag: {}  |  AC Bankable: {}  |  Protected AC: {}  |  Non-AC: {}",
+                    bag.total_inventory,
+                    sweep_count,
+                    bag.ac_protected_count,
+                    bag.non_ac_count
+                ))
+                .size(11.0)
+                .color(AqwPalette::TEXT_SECONDARY),
+            );
+            ui.add_enabled_ui(!busy && sweep_count > 0, |ui| {
+                let lbl = format!("Sweep {sweep_count} AC to Bank");
+                if aqw_secondary_button(ui, &lbl, false, vec2(154.0, 22.0))
+                    .on_hover_text(
+                        "Safely moves unequipped, unprotected AC (0-slot) items to Bank. Checks non-combat before each item and re-syncs bag counts.",
+                    )
+                    .clicked()
+                {
+                    actions::sweep_unprotected_ac(
+                        ctx,
+                        bot,
+                        catalog,
+                        bridge,
+                        state,
+                        bag.ac_bankable_candidates.clone(),
+                    );
+                }
+            });
+        });
     });
 
     // Flagship GrimForge 1-click Toolkit

@@ -9,7 +9,7 @@ use chrono::{DateTime, Duration, Utc};
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
-use grimforge_core::{AccountPreferences, NormalizedSnapshot};
+use grimforge_core::{AccountPreferences, ActiveServerBoosts, NormalizedSnapshot};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
@@ -18,6 +18,7 @@ use tempfile::NamedTempFile;
 
 pub const STORAGE_SCHEMA_VERSION: u32 = 1;
 pub const CHARPAGE_CACHE_TTL_HOURS: i64 = 12;
+pub const SERVER_BOOSTS_CACHE_TTL_HOURS: i64 = 12;
 
 const WINDOWS_RESERVED_NAMES: &[&str] = &[
     "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
@@ -46,6 +47,13 @@ pub struct CharPageCacheEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ccid: Option<i64>,
     pub badges: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PersistedServerBoosts {
+    schema_version: u32,
+    boosts: ActiveServerBoosts,
 }
 
 /// Injectable filesystem root for GrimForge local persistence.
@@ -134,6 +142,14 @@ impl StorageRoot {
 
     pub fn reports_dir(&self) -> PathBuf {
         self.base_dir.join("reports")
+    }
+
+    pub fn server_boosts_cache_path(&self) -> PathBuf {
+        self.base_dir.join("cache").join("server_boosts.json")
+    }
+
+    pub fn recorded_protocol_path(&self) -> PathBuf {
+        self.base_dir.join("recorded_protocol.json")
     }
 
     pub fn load_preferences(&self, username: &str) -> Option<AccountPreferences> {
@@ -327,6 +343,63 @@ impl StorageRoot {
             .reports_dir()
             .join(format!("{}-audit.md", account_key(username)));
         atomic_write_bytes(&path, markdown.as_bytes())?;
+        Ok(path)
+    }
+
+    /// Loads cached Artix calendar server boosts if fresh (< 12 hours old).
+    pub fn load_server_boosts_cache(&self, now: DateTime<Utc>) -> Option<ActiveServerBoosts> {
+        let path = self.server_boosts_cache_path();
+        let raw = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return None,
+            Err(err) => {
+                tracing::warn!(
+                    "Failed reading server boosts cache at {}: {err}",
+                    path.display()
+                );
+                return None;
+            }
+        };
+        let entry: PersistedServerBoosts = match serde_json::from_str(&raw) {
+            Ok(e) => e,
+            Err(err) => {
+                tracing::warn!(
+                    "Corrupt server boosts cache at {} (ignoring): {err}",
+                    path.display()
+                );
+                return None;
+            }
+        };
+        if entry.schema_version != STORAGE_SCHEMA_VERSION {
+            return None;
+        }
+        let fetched_at = DateTime::parse_from_rfc3339(&entry.boosts.fetched_at_utc)
+            .ok()?
+            .with_timezone(&Utc);
+        let age = now.signed_duration_since(fetched_at);
+        if age < Duration::zero() || age >= Duration::hours(SERVER_BOOSTS_CACHE_TTL_HOURS) {
+            return None;
+        }
+        Some(entry.boosts)
+    }
+
+    /// Persists parsed Artix calendar server boosts atomically.
+    pub fn save_server_boosts_cache(&self, boosts: &ActiveServerBoosts) -> Result<PathBuf, String> {
+        let path = self.server_boosts_cache_path();
+        let wrapper = PersistedServerBoosts {
+            schema_version: STORAGE_SCHEMA_VERSION,
+            boosts: boosts.clone(),
+        };
+        let bytes = serde_json::to_vec_pretty(&wrapper)
+            .map_err(|e| format!("Failed to serialize server boosts cache: {e}"))?;
+        atomic_write_bytes(&path, &bytes)?;
+        Ok(path)
+    }
+
+    /// Writes the verified live-dump protocol JSON atomically to `<StorageRoot>/recorded_protocol.json`.
+    pub fn save_protocol_record(&self, json: &str) -> Result<PathBuf, String> {
+        let path = self.recorded_protocol_path();
+        atomic_write_bytes(&path, json.as_bytes())?;
         Ok(path)
     }
 }

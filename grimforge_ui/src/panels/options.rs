@@ -18,11 +18,12 @@ use std::sync::Arc;
 const SERVERS: &[&str] = &["Yorumi", "Artix", "Yokai (SEA)", "Gravelyn", "Sepulchure"];
 const ALL_FORGE_ENHANCEMENTS: &[(&str, &[&str])] = &[
     (
-        "Weapon Forge",
+        "Weapon Forge (9)",
         &[
             "Lacerate",
             "Smite",
             "Praxis",
+            "Acheron",
             "Valiance",
             "Elysium",
             "Dauntless",
@@ -31,11 +32,11 @@ const ALL_FORGE_ENHANCEMENTS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "Helm Forge",
+        "Helm Forge (5)",
         &["Vim", "Examen", "Anima", "Pneuma", "Hearty"],
     ),
     (
-        "Cape Forge",
+        "Cape Forge (5)",
         &["Penitence", "Lament", "Vainglory", "Avarice", "Absolution"],
     ),
 ];
@@ -260,6 +261,22 @@ fn show_grimforge_prefs_tab(
             help_tooltip(ui, s.tip_auto_bank);
         });
 
+        ui.horizontal(|ui| {
+            prefs_changed |= aqw_checkbox(
+                ui,
+                &mut state.preferences.fetch_live_server_boosts,
+                "Fetch live server boosts (artix.com/calendar, 12h cache)",
+            )
+            .changed();
+            if state.preferences.fetch_live_server_boosts {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if aqw_secondary_button(ui, "Refresh Now", false, vec2(94.0, 21.0)).clicked() {
+                        actions::refresh_server_boosts(ctx, bot, bridge, true);
+                    }
+                });
+            }
+        });
+
         prefs_changed |= aqw_checkbox(
             ui,
             &mut state.preferences.loadout_policy.auto_match_map_race,
@@ -375,7 +392,7 @@ fn show_grimforge_prefs_tab(
         }
     });
 
-    // Full 18-Forge Unlocks Checklist grouped by Weapon / Helm / Cape
+    // Full 19-Forge Unlocks Checklist grouped by Weapon / Helm / Cape with AE Lorepedia proc tooltips
     section_header(ui, s.lbl_unlocked_forge);
     aqw_card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 5.0;
@@ -395,7 +412,14 @@ fn show_grimforge_prefs_tab(
                         .iter()
                         .any(|f| f.eq_ignore_ascii_case(forge_name));
                     let w = ((forge_name.len() as f32) * 6.5 + 16.0).clamp(64.0, 146.0);
-                    if aqw_secondary_button(ui, forge_name, unlocked, vec2(w, 22.0)).clicked() {
+                    let mut resp = aqw_secondary_button(ui, forge_name, unlocked, vec2(w, 22.0));
+                    if let Some(summary) = catalog
+                        .and_then(|c| c.enhancements.tiers.forge.get(forge_name))
+                        .map(|m| m.summary.as_str())
+                    {
+                        resp = resp.on_hover_text(summary);
+                    }
+                    if resp.clicked() {
                         if unlocked {
                             state
                                 .preferences

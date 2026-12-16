@@ -992,19 +992,19 @@ mod tests {
         let summary = catalog.summary();
 
         assert!(
-            summary.classes >= 45 && summary.classes <= 60,
-            "expected 45-60 curated classes, got {}",
+            summary.classes >= 60 && summary.classes <= 80,
+            "expected 60-80 curated classes, got {}",
             summary.classes
         );
         assert!(summary.recipes >= 10);
         assert!(summary.milestones >= 7);
         assert!(summary.shops >= 17);
-        assert!(summary.secrets >= 9);
+        assert!(summary.secrets >= 10);
         assert!(summary.ioda_picks >= 5);
-        assert!(summary.boost_ladder >= 10);
-        assert!(summary.factions >= 11);
+        assert!(summary.boost_ladder >= 13);
+        assert!(summary.factions >= 20);
         assert!(summary.dailies_weeklies >= 10);
-        assert!(summary.ultras >= 7);
+        assert!(summary.ultras >= 13);
         assert!(
             summary.missions >= 15 && summary.missions <= 20,
             "expected 15-20 curated missions, got {}",
@@ -1016,8 +1016,9 @@ mod tests {
     fn protocol_id_guardrail_keeps_unverified_forge_and_shops_gated() {
         let catalog = load_embedded_catalog().expect("embedded catalog must parse");
 
-        // All Forge enhancements must remain verified=false until live-dump confirmed.
-        assert_eq!(catalog.enhancements.tiers.forge.len(), 18);
+        // All 19 Forge enhancements (including Acheron) must remain verified=false until live-dump confirmed.
+        assert_eq!(catalog.enhancements.tiers.forge.len(), 19);
+        assert!(catalog.enhancements.tiers.forge.contains_key("Acheron"));
         for (name, meta) in &catalog.enhancements.tiers.forge {
             assert!(
                 !meta.verified,

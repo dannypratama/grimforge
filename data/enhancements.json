@@ -26,30 +26,31 @@
       "Hybrid": { "patternId": 5, "shopId": 766, "verified": false, "unlock": "always" }
     },
     "awe": {
-      "Spiral Carve": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "High crit chance & crit damage proc" },
-      "Health Vamp": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "Sustained HP drain on attack (great for fast farming/survival)" },
-      "Mana Vamp": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "Restores mana on hit for mana-hungry casters" },
-      "Awe Blast": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "Reduces enemy defense & crit chance for party/Ultra support" }
+      "Spiral Carve": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "15% on auto (0s CD): 200% Hybrid dmg & +25% Crit Chance for 10s" },
+      "Health Vamp": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "50% on auto (0s CD): 80% Hybrid True dmg & heals 125% base dmg" },
+      "Mana Vamp": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "80% on auto (0s CD): 50% Hybrid True dmg & restores +10 mana" },
+      "Awe Blast": { "slot": "Weapon", "shopId": 639, "wizardShopId": 636, "verified": true, "unlock": "blade_of_awe", "summary": "30% on auto (0s CD): 100% Hybrid dmg, -15% target Crit & Defense for 10s" }
     },
     "forge": {
-      "Vim": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_vim", "summary": "High Dex/Wis, haste & mana cost reduction (physical/dodge DPS)" },
-      "Pneuma": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_pneuma", "summary": "High Int magic DPS boost (casters)" },
-      "Anima": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_anima", "summary": "High Str/Dex physical DPS boost" },
-      "Examen": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_examen", "summary": "Wis/Int mana sustainability & crit for casters" },
-      "Hearty": { "slot": "he", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_helm_hearty", "summary": "Massive Endurance/HP scaling for tanking, Ultra survival, and HP-scaling classes" },
-      "Vainglory": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_vainglory", "summary": "+15% outgoing damage (general farming & solo)" },
-      "Lament": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_lament", "summary": "+20% crit chance (low-crit DPS & Chrono classes)" },
-      "Penitence": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_penitence", "summary": "+25% damage resistance (Ultra Boss survival)" },
-      "Avarice": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_avarice", "summary": "+10% haste & reduced mana cost for high-speed farming" },
-      "Absolution": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_absolution", "summary": "+50% healing output (supports/healers)" },
-      "Lacerate": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_lacerate", "summary": "Early Forge weapon debuff & guaranteed hit proc on Skill 2" },
-      "Smite": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_smite", "summary": "Early Forge burst nuke on Skill 5" },
-      "Praxis": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_praxis", "summary": "Stacking physical damage ramp on Skill 2 for prolonged boss & Ultra fights" },
-      "Valiance": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_valiance", "summary": "Universal BiS +30% core stats & +15% Luck proc" },
-      "Elysium": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_elysium", "summary": "Endgame magic burst + mana regen (ArchMage / casters)" },
-      "Dauntless": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_dauntless", "summary": "Extreme physical DPS + lifesteal (requires Ultra Speaker)" },
-      "Ravenous": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_ravenous", "summary": "Scaling execute & universal endgame Forge weapon" },
-      "Arcana's Concerto": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_arcanas_concerto", "summary": "Team-wide +22% incoming damage debuff on target (Ultra Boss staple)" }
+      "Vim": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_vim", "summary": "High Dex/Wis, haste & -33% mana cost (Ether); lower Endurance/HP" },
+      "Pneuma": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_pneuma", "summary": "High Int magic DPS + +10% Hit Chance (Clairvoyance); lower Endurance/HP" },
+      "Anima": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_anima", "summary": "High Str physical DPS + +10% Hit Chance (Clairvoyance); lower Endurance/HP" },
+      "Examen": { "slot": "he", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_helm_examen", "summary": "High Wis/Int caster sustain & -33% mana cost (Ether); lower Endurance/HP" },
+      "Hearty": { "slot": "he", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_helm_hearty", "summary": "Massive Endurance/HP scaling for tanking, Ultra survival & HP-scaling classes" },
+      "Vainglory": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_vainglory", "summary": "+15% outgoing damage, -50% healing intake (general farm & solo DPS)" },
+      "Lament": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_lament", "summary": "+20% Crit Chance, -5% Haste (low-crit DPS & Chrono classes)" },
+      "Penitence": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_penitence", "summary": "+25% Damage Resistance, -25% DoT (Ultra Boss survival staple)" },
+      "Avarice": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_avarice", "summary": "+10% Haste, -35% Damage Resistance (high-speed farming)" },
+      "Absolution": { "slot": "ba", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_cape_absolution", "summary": "+50% Healing output, -20% physical dmg (supports & healers)" },
+      "Lacerate": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_lacerate", "summary": "100% on Skill 2 (2s CD): 80% Phys (always hits/crits), -10% target Dodge/Hit/Haste 15s" },
+      "Smite": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_smite", "summary": "100% on Skill 5 (15s CD): 500% Hybrid burst nuke" },
+      "Praxis": { "slot": "Weapon", "minBlacksmithingRank": 4, "verified": false, "unlock": "forge_weapon_praxis", "summary": "100% on Skill 2 (4s CD): 70% Hybrid +10% per successive hit on same target" },
+      "Acheron": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_acheron", "summary": "100% on Skill 3 (0s CD): 80% Magic to 2 targets (always crits); Stygian +30% dmg/Hit + self-DoT (Dark Box/Key)" },
+      "Valiance": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_valiance", "summary": "100% on auto (15s CD): multiplicative +30% STR/DEX/INT/WIS/END & +15% LUK for 20s" },
+      "Elysium": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_elysium", "summary": "100% on Skill 3 (0s CD): 250-1125% Magic to 2 targets (scales w/ missing mana) + HoT/+4 mana/s/+10% dmg" },
+      "Dauntless": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_dauntless", "summary": "100% on Skill 2 (3s CD): 190-570% Phys lifesteal, +15% Crit/+25% Haste/-50% mana cost; applies 6s Decay" },
+      "Ravenous": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_ravenous", "summary": "100% on Skill 3 (0s CD): 75-338% Hybrid execute, +10% dmg/+25% Crit & stacking target debuff" },
+      "Arcana's Concerto": { "slot": "Weapon", "minBlacksmithingRank": 10, "verified": false, "unlock": "forge_weapon_arcanas_concerto", "summary": "50% on auto (0s CD): 50% Hybrid; stacks up to +22% incoming Phys/Mag dmg on target for 22s" }
     }
   },
   "recipes": {

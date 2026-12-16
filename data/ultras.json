@@ -118,6 +118,76 @@
         { "role": "Main DPS", "className": "LightCaster", "taunt": false, "requiredEnhancements": ["Valiance", "Vainglory"], "notes": "Alternative: Void Highlord, Chaos Avenger, or Verus DoomKnight." }
       ],
       "keyMechanics": "Ezrajal: stop attacking on Counter Attack; Warden: heal through Shockwave; Engineer: kill Defense Drone -> Attack Drone -> Engineer."
+    },
+    {
+      "id": "ultra-gramiel",
+      "name": "Ultra Gramiel the Graceful",
+      "map": "ultragramiel",
+      "cadence": "weekly",
+      "recommendedLevel": 100,
+      "slots": [
+        { "role": "Crystal Taunter / Debuff", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Taunt assigned Phase 1 Crystal and swap cleanly into Phase 2 defense loops." },
+        { "role": "Tank / Heal & Taunt", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Hold Righteous Seal for Phase 2 safe-strat thresholds (~5.2M HP)." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep Quelling Wave and heals timed after Phase 2 nukes." },
+        { "role": "Main DPS / Flex", "className": "Verus DoomKnight", "taunt": true, "requiredEnhancements": ["Ravenous", "Penitence"], "notes": "Alternative: Chaos Avenger, King's Echo, or Chrono ShadowHunter." }
+      ],
+      "keyMechanics": "Phase 1: coordinate Crystal taunts and kill Crystals evenly; Phase 2: respect Gramiel's 5.2M HP threshold bursts and timed taunts."
+    },
+    {
+      "id": "grim-challenge",
+      "name": "GrimChallenge (Weekly Challenge)",
+      "map": "grimchallenge",
+      "cadence": "weekly",
+      "recommendedLevel": 100,
+      "slots": [
+        { "role": "Tank / Reduction", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Maintain Commandment & Righteous Seal through sustained heavy hits." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep party haste, crit, and clean heal cadence." },
+        { "role": "Support / Debuff", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Maintain Arcana's Concerto stacks and off-taunt when scheduled." },
+        { "role": "Main DPS", "className": "Verus DoomKnight", "taunt": false, "requiredEnhancements": ["Ravenous", "Vainglory"], "notes": "Alternative: Chaos Avenger, Void Highlord, or Chrono ShadowHunter." }
+      ],
+      "keyMechanics": "Weekly endgame challenge dungeon; coordinate Scroll of Enrage taunts and damage reduction on boss burst windows."
+    },
+    {
+      "id": "templeshrine-daily",
+      "name": "TempleShrine (Eclipse Ascension Daily)",
+      "map": "templeshrine",
+      "cadence": "daily",
+      "recommendedLevel": 90,
+      "slots": [
+        { "role": "Tank / Sustain", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Anchor survival through Dawn/Night boss mechanics." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Maintain steady buffs and post-nuke healing." },
+        { "role": "AoE / Support", "className": "Legion Revenant", "taunt": false, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Alternative: StoneCrusher or LightCaster." },
+        { "role": "Main DPS", "className": "Chaos Avenger", "taunt": true, "requiredEnhancements": ["Dauntless", "Penitence"], "notes": "Alternative: Verus DoomKnight or Dragon of Time." }
+      ],
+      "keyMechanics": "Daily dungeon for Eclipse Ascension (+51% endgame progression); clear multi-room challenges and coordinate boss taunts."
+    },
+    {
+      "id": "astralshrine-daily",
+      "name": "AstralShrine (Daily Challenge)",
+      "map": "astralshrine",
+      "cadence": "daily",
+      "recommendedLevel": 95,
+      "slots": [
+        { "role": "Tank / Reduction", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Keep defense buffs active for astral burst windows." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Maintain Quelling Wave and clean heals." },
+        { "role": "Support / Debuff", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Keep Arcana's Concerto stacks rolling." },
+        { "role": "Main DPS", "className": "Verus DoomKnight", "taunt": false, "requiredEnhancements": ["Ravenous", "Penitence"], "notes": "Alternative: Chaos Avenger or Chrono ShadowHunter." }
+      ],
+      "keyMechanics": "Daily endgame shrine challenge; keep Penitence equipped and respect taunt/zone mechanics."
+    },
+    {
+      "id": "kathooldepths-daily",
+      "name": "KathoolDepths (Daily Challenge)",
+      "map": "kathooldepths",
+      "cadence": "daily",
+      "recommendedLevel": 90,
+      "slots": [
+        { "role": "Tank / Heal", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Time Righteous Seal before Kathool's heavy mind-blast hits." },
+        { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep haste and cleanse/heal rhythm." },
+        { "role": "Support / Cleave", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Alternative: StoneCrusher." },
+        { "role": "Main DPS", "className": "Chaos Avenger", "taunt": false, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternative: Verus DoomKnight or Dragon of Time." }
+      ],
+      "keyMechanics": "Age of Ruin sea challenge daily; taunt lethal bursts and keep Penitence active."
     }
   ]
 }

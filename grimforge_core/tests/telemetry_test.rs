@@ -216,3 +216,39 @@ fn diff_snapshots_suppresses_false_positives_when_sources_are_missing() {
     let diff = diff_snapshots(&prev, &curr);
     assert!(diff.rep_rank_ups.is_empty());
 }
+
+#[test]
+fn parses_official_orc_and_drakath_racial_boost_tags() {
+    let raw = serde_json::json!({
+        "username": "lore_tester",
+        "objData": { "intLevel": 100 },
+        "factions": [],
+        "inventory": [
+            {
+                "ItemID": 777,
+                "sName": "Drakath Slayer Blade",
+                "sES": "Weapon",
+                "sType": "Sword",
+                "sMeta": "Orc:1.5,Drakath:1.75,dmgAll:1.25",
+                "bCoins": 1,
+                "bEquip": 0,
+                "iQty": 1,
+                "iStk": 1
+            }
+        ],
+        "bank": [],
+        "house": []
+    });
+    let bundle: RawTelemetryBundle = serde_json::from_value(raw).unwrap();
+    let snap = normalize_telemetry(
+        &bundle,
+        &NormalizeOptions {
+            captured_at: "2026-12-16T00:00:00Z".to_string(),
+            char_page_badges: Vec::new(),
+        },
+    );
+    let item = &snap.items[0];
+    assert_eq!(item.boosts.get(&BoostCategory::Orc), Some(&1.5));
+    assert_eq!(item.boosts.get(&BoostCategory::Drakath), Some(&1.75));
+    assert_eq!(item.boosts.get(&BoostCategory::DmgAll), Some(&1.25));
+}

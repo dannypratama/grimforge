@@ -36,7 +36,14 @@ Ikuti aturan di [AGENTS.md](../../AGENTS.md). Sebelum menulis kode di setiap Pha
 
 **Target:** Memperbarui otak katalog ke meta Desember 2026, membangun infrastruktur Toast/Status Pill & Live Protocol Recorder sejak awal agar seluruh fase berikutnya berdiri di atas fondasi yang solid, plus quick win harian terbesar (*Fast Travel Presisi*, *Boost 4x Stacker*, *EST Reset*, & *Sweep Unprotected AC*).
 
-- [ ] **Clean-Room Meta Catch-Up 2025–2026 (`OSS-09`, `OSS-10`, `OSS-26`):**
+> **Keputusan Desain Final Phase 1 (Terkunci via `grill-me`):**
+> 1. **Today in AQW (`Audit`):** Strip kompak di atas panel `Audit` berisi countdown EST Daily/Weekly Reset, pill Active Server Boosts + badge **4x Stack Ready**, dan Seasonal Reminder bulan berjalan; fetcher `artix.com/calendar/` auto-fetch non-blocking (cache 12 jam, offline-safe, toggle opt-out di `Options -> GrimForge`).
+> 2. **Live Protocol Recorder (`Tools -> Loaders` + shortcut `Packets`):** Card *collapsible* ringkas; polling pasif ~1.5 detik berjalan senyap **tanpa** mengubah `BridgeStatus` menjadi `Busy`; menangkap dari `world.shopinfo`, `world.questTree`, dan `world.myAvatar.items` (`ProcID`/`EnhPatternID`); tombol *Copy Verified JSON* + *Save to File* (`recorded_protocol.json`); auto-stop saat OFF/logout.
+> 3. **Precision Fast Travel (`Tools -> Quick Jumps`):** Toggle *Private Room* default OFF + input room `9999` + tombol `Rand` (teks biasa, tanpa emoji); alur `/join` → `moveToCell(cell, pad)` wajib cek non-combat dan `wait_until` map pindah sebelum `moveToCell` (batal + Toast error jika join gagal).
+> 4. **Toast, Status Pill & 1-Click AC Bag Sweep:** Toast Queue (`VecDeque<Toast>`, maks 3, ~3.5s) di **pojok kanan-bawah viewport/jendela**; Status Pill (`map · cell / pad`) di **footer dock**; *Sweep Unprotected AC* di `Audit` & `Loadout` cek non-combat, berhenti aman jika masuk combat/logout di tengah jalan, laporkan `Moved X/Y AC items` di Toast, lalu jalankan lightweight inventory re-sync.
+> 5. **2026 Meta (`OSS-09`):** `Acheron` masuk 19-Forge checklist di `Options -> GrimForge` + tooltip proc resmi AE Lorepedia; tag `Orc`/`Drakath` masuk parser `telemetry.rs` & Audit tanpa memperpanjang dropdown 9 preset Loadout.
+
+- [x] **Clean-Room Meta Catch-Up 2025–2026 (`OSS-09`, `OSS-10`, `OSS-26`):**
   - `data/classes.json`: Tambahkan class meta terlewat (*Hollowborn Vindicator*, *Sovereign of Storms*, *Lich*, *Debris HighLord*, *King's Echo*, *Scion of Flames*, *Phantom Chronomancer*, *Master Martial Artist*, *Glaceran Warlord / Dark Glaceran Warlord*, *Kathool Adept*, *CardClasher*) + alias *Chrono ShadowSlayer* ↔ *Chrono ShadowHunter*.
   - `data/enhancements.json`: Lengkapi Forge Weapon #19 (**Acheron**) + ringkasan proc/CD/tradeoff resmi AE Lorepedia untuk tooltip UI.
   - `data/ultras.json`: Tambahkan **Ultra Gramiel** & **GrimChallenge** (8 Ultra Weeklies lengkap) + Ultra Dailies utama (*TempleShrine*, *AstralShrine*, *KathoolDepths*).
@@ -44,16 +51,16 @@ Ikuti aturan di [AGENTS.md](../../AGENTS.md). Sebelum menulis kode di setiap Pha
   - `data/boost-ladder.json`: Lengkapi *Celestial of Mysteries*, *Eclipse Ascension*, *Malgor's ShadowFlame Blade*, *Head of the Legion Beast*, *Fire Champion Armor*, *Empowered Ultra Weapons* (*Caladbolg/Bloodletter/Higure/Prismatic Manslayers*), *Sin of the Underworld*, *Starlight of the Empyrean*.
   - `grimforge_core/src/telemetry.rs` & `types.rs`: Tambahkan dukungan tag damage rasial resmi tersisa (`Orc`, `Drakath`).
   - `data/secrets.json` & `panels/codex.rs`: Tambahkan kode gratis Valencia (`/join museum`), bab mini **AQW Acronyms Glossary**, & catatan resmi AE (*DoT/HoT unaffected by damage boosts*, *Gold Cap 100M*).
-- [ ] **EST Reset Countdown, Seasonal Reminders & Live Boost 4x Stacker (`OSS-01`, `OSS-24`, `OSS-26`):**
+- [x] **EST Reset Countdown, Seasonal Reminders & Live Boost 4x Stacker (`OSS-01`, `OSS-24`, `OSS-26`):**
   - **EST Reset Countdown (0 API):** Kalkulasi murni di `grimforge_core` untuk **Daily Reset (`00:00 EST`)** & **Weekly Reset (`Jumat 00:00 EST`)** di sebelah Dailies/Weeklies pada `Audit`.
   - **Month-Aware Seasonal Reminders (0 API):** Pengingat otomatis di `Audit` saat item/class musiman belum dimiliki di bulan aktifnya (*Mar:* Shogun Paragon Pet; *Mei:* Dark Lord; *Jun:* Burning Sword of Doom; *Sep:* Polly Roger & Celestial Pirate Commander; *Des:* Frostval Barbarian).
   - **Live Artix Calendar Boost Detector + Server × Personal 4x Stacker:** Fetcher async non-blocking di `grimforge_ui` (`reqwest` blocking di worker + cache disk 12 jam, *offline-safe*) untuk **5 Core Boosts** (*2x XP/Class/Rep/Gold/All*) + **8 Resource Boosts** (*Void Auras, Spirit Orbs, Dark Spirit Orbs, Blood Gems, Essences+Totems, Legion Tokens, Unid 34/35, TempleShrine*). Hubungkan 2x Server Boost aktif dengan stok `ServerUse` Boost milik akun di Inv/Bank untuk menampilkan notifikasi **4x Stack Opportunity** & mengangkat prioritas misi terkait.
-- [ ] **Live Protocol Recorder (`OSS-21` — Unblocker `verified: true`):**
+- [x] **Live Protocol Recorder (`OSS-21` — Unblocker `verified: true`):**
   - Toggle opt-in *Record Live IDs* di `Tools` / `Packets` yang polling `world.shopinfo` & `world.questTree` secara aman hanya di background worker saat aktif.
   - Menangkap `ShopID`, `ItemID`, `ShopItemID`, `EnhPatternID`, `ProcID`, dan `QuestID` dari sesi live + tombol **Copy Verified JSON Snippet** (dengan stamp `verified: true` & timestamp) untuk memverifikasi shop Forge (`#2142–#2144`) dan shop lainnya secara sah.
-- [ ] **Precision Fast Travel: Map + Cell + Pad + Private Room (`OSS-14`):**
+- [x] **Precision Fast Travel: Map + Cell + Pad + Private Room (`OSS-14`):**
   - Upgrade **Quick Jumps** di `panels/tools.rs` dengan preset presisi (`tercessuinotlim` → *Twins/Taro/Swindle/Makais/Nulgath*, `icestormarena` → `r3c`, `timeinn` → `r3`, `escherion` → `Boss`, `doomvault`/`doomvaultb`, `underworld` → `s1`, dll.) + toggle **Private Room** (`-9999` / custom room) yang mengeksekusi `/join` → `moveToCell(cell, pad)`.
-- [ ] **Non-Blocking Toast Queue, Runtime Status Pill & 1-Click AC Bag Sweep (`OSS-17` + UX Blind Spot):**
+- [x] **Non-Blocking Toast Queue, Runtime Status Pill & 1-Click AC Bag Sweep (`OSS-17` + UX Blind Spot):**
   - Tambahkan `VecDeque<Toast>` non-blocking di `GrimForgeShell` (0 crate baru) untuk feedback aksi Equip/Enhance/Sync/Fast Travel/Sweep/Bot + status pill ringkas `map · cell / pad` aktif.
   - Tambahkan **Bag Breakdown** (*AC Free-Bankable* vs *Non-AC*) + tombol mandiri **1-Click "Sweep Unprotected AC to Bank"** memakai `ProtectionPolicySummary::auto_bank_candidates` yang sudah ada (aman: hanya item `bCoins == true` yang tidak dilindungi).
 

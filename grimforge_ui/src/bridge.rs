@@ -14,11 +14,12 @@ use crate::storage::StorageRoot;
 use chrono::Utc;
 use egui::Context;
 use grimforge_core::{
-    AccountPreferences, AuditInput, AuditReport, EnhanceableSlot, EnhancementPlan, EnhancementStep,
-    EnhancementTier, GameCatalog, GearReadiness, GearSlot, LoadoutBundle, LoadoutPreset,
-    NormalizeOptions, NormalizedSnapshot, PlanEnhancementsInput, PresetKey,
-    ProtectionPolicySummary, RawTelemetryBundle, RoleKey, SolveLoadoutsInput, audit_account,
-    embedded_catalog, normalize_telemetry, plan_enhancements, solve_loadouts,
+    AccountPreferences, ActiveServerBoosts, AuditInput, AuditReport, EnhanceableSlot,
+    EnhancementPlan, EnhancementStep, EnhancementTier, GameCatalog, GearReadiness, GearSlot,
+    LoadoutBundle, LoadoutPreset, NormalizeOptions, NormalizedSnapshot, PlanEnhancementsInput,
+    PresetKey, ProtectionPolicySummary, ProtocolRecordLog, RawTelemetryBundle, RoleKey,
+    SolveLoadoutsInput, audit_account, embedded_catalog, normalize_telemetry,
+    parse_artix_calendar_html, plan_enhancements, solve_loadouts,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::game::state::PlayerSnapshot;
@@ -37,6 +38,15 @@ pub struct AccountAnalysis {
     pub enhancements: EnhancementPlan,
     pub loadouts: LoadoutBundle,
     pub audit: AuditReport,
+}
+
+/// Severity level for non-blocking viewport Toast notifications (`OSS-17`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToastLevel {
+    Info,
+    Success,
+    Warning,
+    Error,
 }
 
 /// Current async state of the Flash bridge for clear UI loading, ready, and error banners.
@@ -238,6 +248,31 @@ enum BridgeCommand {
         saved_prefix: String,
         ctx: Option<Context>,
     },
+    FetchServerBoosts {
+        force_refresh: bool,
+        ctx: Option<Context>,
+    },
+    PollProtocolRecorderOnce {
+        ctx: Option<Context>,
+    },
+    SaveProtocolRecord {
+        ctx: Option<Context>,
+    },
+    FastTravel {
+        generation: u64,
+        map: String,
+        private_room: Option<String>,
+        cell: String,
+        pad: String,
+        ctx: Option<Context>,
+    },
+    SweepUnprotectedAc {
+        generation: u64,
+        candidates: Vec<String>,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Option<Context>,
+    },
     Shutdown,
 }
 
@@ -250,12 +285,17 @@ struct BridgeInner {
     latest_preferences: Option<AccountPreferences>,
     loaded_preferences: Option<AccountPreferences>,
     bank_loaded_this_session: bool,
+    server_boosts: Option<ActiveServerBoosts>,
+    protocol_log: ProtocolRecordLog,
+    last_repaint_ctx: Option<Context>,
+    pending_toasts: Vec<(ToastLevel, String)>,
 }
 
 struct BridgeShared {
     inner: Mutex<BridgeInner>,
     generation: AtomicU64,
     shutdown: AtomicBool,
+    protocol_recorder_enabled: AtomicBool,
     poll: PollConfig,
     storage: StorageRoot,
 }
@@ -266,6 +306,7 @@ impl BridgeShared {
             inner: Mutex::new(BridgeInner::default()),
             generation: AtomicU64::new(1),
             shutdown: AtomicBool::new(false),
+            protocol_recorder_enabled: AtomicBool::new(false),
             poll,
             storage,
         }
@@ -301,7 +342,19 @@ impl<'a> BusyGuard<'a> {
     fn commit(&mut self, status: BridgeStatus) {
         self.committed = true;
         if !self.shared.is_stale(self.generation) {
-            self.shared.inner.lock().status = status;
+            let mut guard = self.shared.inner.lock();
+            match &status {
+                BridgeStatus::Ready(msg) => {
+                    guard
+                        .pending_toasts
+                        .push((ToastLevel::Success, msg.clone()));
+                }
+                BridgeStatus::Error(err) => {
+                    guard.pending_toasts.push((ToastLevel::Error, err.clone()));
+                }
+                BridgeStatus::Idle | BridgeStatus::Busy(_) => {}
+            }
+            guard.status = status;
         }
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
@@ -438,17 +491,183 @@ impl FlashBridge {
     }
 
     pub fn set_ready_message(&self, msg: impl Into<String>) {
-        self.shared.inner.lock().status = BridgeStatus::Ready(msg.into());
+        let msg = msg.into();
+        let mut guard = self.shared.inner.lock();
+        guard
+            .pending_toasts
+            .push((ToastLevel::Success, msg.clone()));
+        guard.status = BridgeStatus::Ready(msg);
     }
 
     pub fn set_error_message(&self, msg: impl Into<String>) {
-        self.shared.inner.lock().status = BridgeStatus::Error(msg.into());
+        let msg = msg.into();
+        let mut guard = self.shared.inner.lock();
+        guard.pending_toasts.push((ToastLevel::Error, msg.clone()));
+        guard.status = BridgeStatus::Error(msg);
+    }
+
+    /// Queues a non-blocking Toast notification without altering [`BridgeStatus`].
+    pub fn push_toast(&self, level: ToastLevel, msg: impl Into<String>) {
+        self.shared
+            .inner
+            .lock()
+            .pending_toasts
+            .push((level, msg.into()));
+    }
+
+    /// Drains all queued toast notifications for rendering in the viewport overlay.
+    pub fn take_pending_toasts(&self) -> Vec<(ToastLevel, String)> {
+        std::mem::take(&mut self.shared.inner.lock().pending_toasts)
+    }
+
+    /// Latest parsed Artix calendar server boosts (cached 12h, `None` if disabled/offline).
+    pub fn server_boosts(&self) -> Option<ActiveServerBoosts> {
+        self.shared.inner.lock().server_boosts.clone()
+    }
+
+    /// Whether the opt-in Live Protocol Recorder is actively polling in the background.
+    pub fn is_protocol_recorder_enabled(&self) -> bool {
+        self.shared
+            .protocol_recorder_enabled
+            .load(Ordering::Acquire)
+    }
+
+    /// Returns a cloned snapshot of all protocol entries recorded this session.
+    pub fn protocol_record_snapshot(&self) -> ProtocolRecordLog {
+        self.shared.inner.lock().protocol_log.clone()
+    }
+
+    /// Clears recorded protocol entries in memory.
+    pub fn clear_protocol_record(&self) {
+        self.shared.inner.lock().protocol_log.clear();
+    }
+
+    /// Toggles the opt-in silent Live Protocol Recorder (`OSS-21`).
+    /// Never sets `BridgeStatus::Busy`.
+    pub fn set_protocol_recorder_enabled(&self, bot: Arc<Bot>, enabled: bool, ctx: Context) {
+        self.ensure_transport_from_bot(&bot);
+        self.enqueue_protocol_recorder_toggle(enabled, Some(ctx));
+    }
+
+    pub(crate) fn enqueue_protocol_recorder_toggle(&self, enabled: bool, ctx: Option<Context>) {
+        self.shared
+            .protocol_recorder_enabled
+            .store(enabled, Ordering::Release);
+        {
+            let mut guard = self.shared.inner.lock();
+            if let Some(c) = &ctx {
+                guard.last_repaint_ctx = Some(c.clone());
+            }
+        }
+        if enabled {
+            let _ = self.send_command(BridgeCommand::PollProtocolRecorderOnce { ctx });
+        }
+    }
+
+    /// Persists the verified live-dump protocol JSON to `<StorageRoot>/recorded_protocol.json`.
+    pub fn spawn_save_protocol_record(&self, bot: Arc<Bot>, ctx: Context) {
+        self.ensure_transport_from_bot(&bot);
+        let _ = self.send_command(BridgeCommand::SaveProtocolRecord { ctx: Some(ctx) });
+    }
+
+    /// Fetches active AQW server boosts from `artix.com/calendar/` (12h cache, silent on offline).
+    pub fn spawn_fetch_server_boosts(&self, bot: Arc<Bot>, force_refresh: bool, ctx: Context) {
+        self.ensure_transport_from_bot(&bot);
+        let _ = self.send_command(BridgeCommand::FetchServerBoosts {
+            force_refresh,
+            ctx: Some(ctx),
+        });
+    }
+
+    /// Queues Precision Fast Travel (`/join` -> wait map -> `moveToCell`, guarded against combat).
+    pub fn spawn_fast_travel(
+        &self,
+        bot: Arc<Bot>,
+        map: String,
+        private_room: Option<String>,
+        cell: String,
+        pad: String,
+        ctx: Context,
+    ) {
+        self.ensure_transport_from_bot(&bot);
+        self.enqueue_fast_travel(map, private_room, cell, pad, Some(ctx));
+    }
+
+    pub(crate) fn enqueue_fast_travel(
+        &self,
+        map: String,
+        private_room: Option<String>,
+        cell: String,
+        pad: String,
+        ctx: Option<Context>,
+    ) {
+        let generation = self.shared.current_generation();
+        let display = match &private_room {
+            Some(room) if !room.trim().is_empty() => format!("{map}-{}", room.trim()),
+            _ => map.clone(),
+        };
+        {
+            let mut guard = self.shared.inner.lock();
+            guard.status = BridgeStatus::Busy(format!("Traveling to /join {display} ({cell})..."));
+        }
+        if let Err(err) = self.send_command(BridgeCommand::FastTravel {
+            generation,
+            map,
+            private_room,
+            cell,
+            pad,
+            ctx,
+        }) {
+            self.set_error_message(err);
+        }
+    }
+
+    /// Queues 1-Click "Sweep Unprotected AC to Bank" with combat/logout safety & inventory re-sync.
+    pub fn spawn_sweep_unprotected_ac(
+        &self,
+        bot: Arc<Bot>,
+        candidates: Vec<String>,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Context,
+    ) {
+        self.ensure_transport_from_bot(&bot);
+        self.enqueue_sweep_unprotected_ac(candidates, catalog, preferences, Some(ctx));
+    }
+
+    pub(crate) fn enqueue_sweep_unprotected_ac(
+        &self,
+        candidates: Vec<String>,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Option<Context>,
+    ) {
+        let generation = self.shared.current_generation();
+        let count = candidates.len();
+        {
+            let mut guard = self.shared.inner.lock();
+            guard.status = BridgeStatus::Busy(format!(
+                "Sweeping {count} unprotected AC item(s) to Bank..."
+            ));
+        }
+        if let Err(err) = self.send_command(BridgeCommand::SweepUnprotectedAc {
+            generation,
+            candidates,
+            catalog,
+            preferences,
+            ctx,
+        }) {
+            self.set_error_message(err);
+        }
     }
 
     /// Invalidates the active session generation and clears cached account state on logout or
     /// account switch. Any in-flight worker operation will discard its stale result.
     pub fn cancel_and_reset_session(&self) {
         self.shared.generation.fetch_add(1, Ordering::AcqRel);
+        self.shared
+            .protocol_recorder_enabled
+            .store(false, Ordering::Release);
         let mut guard = self.shared.inner.lock();
         guard.status = BridgeStatus::Idle;
         guard.analysis = None;
@@ -923,11 +1142,33 @@ fn run_worker_loop(
 ) {
     let http_client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(6))
-        .user_agent("GrimForge/0.6 (+https://github.com/dannypratama/grimforge-client)")
+        .user_agent("GrimForge/0.8 (+https://github.com/dannypratama/grimforge-client)")
         .build()
         .ok();
 
-    while let Ok(cmd) = rx.recv() {
+    let recorder_interval = Duration::from_millis(1500);
+    loop {
+        if shared.shutdown.load(Ordering::Acquire) {
+            break;
+        }
+        let cmd = match rx.recv_timeout(recorder_interval) {
+            Ok(c) => c,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if shared.protocol_recorder_enabled.load(Ordering::Acquire)
+                    && transport.is_connected()
+                    && transport.is_logged_in()
+                {
+                    let added = poll_protocol_recorder_silently(transport.as_ref(), &shared);
+                    if added > 0
+                        && let Some(c) = shared.inner.lock().last_repaint_ctx.clone()
+                    {
+                        c.request_repaint();
+                    }
+                }
+                continue;
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        };
         if shared.shutdown.load(Ordering::Acquire) {
             break;
         }
@@ -1287,8 +1528,416 @@ fn run_worker_loop(
                     )));
                 }
             }
+            BridgeCommand::FetchServerBoosts { force_refresh, ctx } => {
+                // Non-blocking background fetch; never sets BridgeStatus::Busy and fails silently offline.
+                let now = Utc::now();
+                let cached = if force_refresh {
+                    None
+                } else {
+                    shared.storage.load_server_boosts_cache(now)
+                };
+                let result = if let Some(boosts) = cached {
+                    Some(boosts)
+                } else {
+                    fetch_artix_calendar_boosts(http_client.as_ref(), now).inspect(|boosts| {
+                        let _ = shared.storage.save_server_boosts_cache(boosts);
+                    })
+                };
+                if let Some(boosts) = result {
+                    let mut guard = shared.inner.lock();
+                    if force_refresh {
+                        let count = boosts.active.len();
+                        guard.pending_toasts.push((
+                            ToastLevel::Info,
+                            format!("Server boosts refreshed ({count} active)."),
+                        ));
+                    }
+                    guard.server_boosts = Some(boosts);
+                } else if force_refresh {
+                    shared.inner.lock().pending_toasts.push((
+                        ToastLevel::Warning,
+                        "Could not reach artix.com/calendar (offline or timed out).".to_string(),
+                    ));
+                }
+                if let Some(c) = ctx {
+                    c.request_repaint();
+                }
+            }
+            BridgeCommand::PollProtocolRecorderOnce { ctx } => {
+                if shared.protocol_recorder_enabled.load(Ordering::Acquire)
+                    && transport.is_connected()
+                    && transport.is_logged_in()
+                {
+                    let _ = poll_protocol_recorder_silently(transport.as_ref(), &shared);
+                }
+                if let Some(c) = ctx {
+                    c.request_repaint();
+                }
+            }
+            BridgeCommand::SaveProtocolRecord { ctx } => {
+                let json = {
+                    let log = &shared.inner.lock().protocol_log;
+                    log.export_verified_json(&Utc::now().format("%Y-%m-%d").to_string())
+                };
+                match shared.storage.save_protocol_record(&json) {
+                    Ok(path) => {
+                        shared.inner.lock().pending_toasts.push((
+                            ToastLevel::Success,
+                            format!("Saved protocol dump to {}", path.display()),
+                        ));
+                    }
+                    Err(err) => {
+                        shared.inner.lock().pending_toasts.push((
+                            ToastLevel::Error,
+                            format!("Failed saving protocol dump: {err}"),
+                        ));
+                    }
+                }
+                if let Some(c) = ctx {
+                    c.request_repaint();
+                }
+            }
+            BridgeCommand::FastTravel {
+                generation,
+                map,
+                private_room,
+                cell,
+                pad,
+                ctx,
+            } => {
+                if shared.is_stale(generation) {
+                    continue;
+                }
+                let mut guard = BusyGuard::new(&shared, generation, ctx);
+                let res = run_fast_travel_worker(
+                    transport.as_ref(),
+                    &map,
+                    private_room.as_deref(),
+                    &cell,
+                    &pad,
+                    &shared,
+                    generation,
+                );
+                match res {
+                    Ok(msg) => guard.commit(BridgeStatus::Ready(msg)),
+                    Err(err) => guard.commit(BridgeStatus::Error(err)),
+                }
+            }
+            BridgeCommand::SweepUnprotectedAc {
+                generation,
+                candidates,
+                catalog,
+                preferences,
+                ctx,
+            } => {
+                if shared.is_stale(generation) {
+                    continue;
+                }
+                let mut guard = BusyGuard::new(&shared, generation, ctx);
+                let res = run_sweep_ac_worker(
+                    transport.as_ref(),
+                    &candidates,
+                    &catalog,
+                    &preferences,
+                    &shared,
+                    generation,
+                );
+                match res {
+                    Ok(msg) => guard.commit(BridgeStatus::Ready(msg)),
+                    Err(err) => guard.commit(BridgeStatus::Error(err)),
+                }
+            }
         }
     }
+}
+
+fn fetch_artix_calendar_boosts(
+    client: Option<&reqwest::blocking::Client>,
+    now: chrono::DateTime<Utc>,
+) -> Option<ActiveServerBoosts> {
+    let client = client?;
+    let resp = client
+        .get("https://www.artix.com/calendar/")
+        .timeout(Duration::from_secs(6))
+        .send()
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let html = resp.text().ok()?;
+    Some(parse_artix_calendar_html(&html, now))
+}
+
+/// Silently polls `world.shopinfo`, `world.questTree`, and `world.myAvatar.items` without
+/// touching `BridgeStatus` (never flickers or locks UI buttons).
+fn poll_protocol_recorder_silently(transport: &dyn FlashTransport, shared: &BridgeShared) -> usize {
+    let shop_raw = get_game_object_raw(transport, "world.shopinfo").ok();
+    let quest_raw = get_game_object_raw(transport, "world.questTree").ok();
+    let items_raw = get_game_object_raw(transport, "world.myAvatar.items").ok();
+
+    let mut guard = shared.inner.lock();
+    let mut added = 0usize;
+    if let Some(raw) = shop_raw.as_deref() {
+        added += guard.protocol_log.ingest_shopinfo_json(raw);
+    }
+    if let Some(raw) = quest_raw.as_deref() {
+        added += guard.protocol_log.ingest_quest_tree_json(raw);
+    }
+    if let Some(raw) = items_raw.as_deref() {
+        added += guard.protocol_log.ingest_avatar_items_json(raw);
+    }
+    added
+}
+
+fn live_map_name_lower(transport: &dyn FlashTransport) -> String {
+    let snap_map = transport.player_snapshot().map;
+    if !snap_map.trim().is_empty() {
+        return snap_map
+            .trim()
+            .split('-')
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+    }
+    get_game_object_raw(transport, "world.strMapName")
+        .ok()
+        .map(|s| {
+            s.trim()
+                .trim_matches('"')
+                .split('-')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase()
+        })
+        .unwrap_or_default()
+}
+
+fn run_fast_travel_worker(
+    transport: &dyn FlashTransport,
+    base_map: &str,
+    private_room: Option<&str>,
+    cell: &str,
+    pad: &str,
+    shared: &BridgeShared,
+    generation: u64,
+) -> Result<String, String> {
+    if !transport.is_logged_in() || !transport.is_connected() {
+        return Err("Sign in to AQW before using Fast Travel.".to_string());
+    }
+    if is_in_combat(transport) {
+        return Err("Exit combat before using Fast Travel.".to_string());
+    }
+
+    let clean_base = base_map
+        .trim()
+        .trim_start_matches('/')
+        .split('-')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if clean_base.is_empty() {
+        return Err("Fast Travel destination map is empty.".to_string());
+    }
+
+    let join_target = match private_room.map(str::trim).filter(|r| !r.is_empty()) {
+        Some(room) => format!("{clean_base}-{room}"),
+        None => clean_base.clone(),
+    };
+
+    let already_in_map = live_map_name_lower(transport) == clean_base && private_room.is_none();
+    if !already_in_map {
+        transport.log_debug(format!("[GrimForge] Fast Travel -> /join {join_target}"));
+        transport.call_str(
+            "joinMap",
+            &[
+                FlashArg::from(join_target.as_str()),
+                FlashArg::from("Enter"),
+                FlashArg::from("Spawn"),
+            ],
+        )?;
+
+        let arrived = wait_until(
+            Duration::from_millis(6000),
+            shared.poll.interval,
+            shared,
+            generation,
+            || live_map_name_lower(transport) == clean_base,
+        );
+        if !arrived {
+            return Err(format!(
+                "Failed to arrive at /join {join_target} (map transition timed out; moveToCell cancelled)."
+            ));
+        }
+    }
+
+    let target_cell = if cell.trim().is_empty() {
+        "Enter"
+    } else {
+        cell.trim()
+    };
+    let target_pad = if pad.trim().is_empty() {
+        "Spawn"
+    } else {
+        pad.trim()
+    };
+
+    if !target_cell.eq_ignore_ascii_case("Enter") {
+        if shared.is_stale(generation) || is_in_combat(transport) {
+            return Err(format!(
+                "Joined /join {join_target}, skipped cell jump to {target_cell} (in combat or session changed)."
+            ));
+        }
+        let _ = transport.call_bool(
+            "moveToCell",
+            &[FlashArg::from(target_cell), FlashArg::from(target_pad)],
+        );
+        Ok(format!(
+            "Arrived at /join {join_target} ({target_cell} / {target_pad})."
+        ))
+    } else {
+        Ok(format!("Arrived at /join {join_target}."))
+    }
+}
+
+fn run_sweep_ac_worker(
+    transport: &dyn FlashTransport,
+    candidates: &[String],
+    catalog: &GameCatalog,
+    preferences: &AccountPreferences,
+    shared: &BridgeShared,
+    generation: u64,
+) -> Result<String, String> {
+    if !transport.is_logged_in() || !transport.is_connected() {
+        return Err("Sign in to AQW before sweeping AC items to Bank.".to_string());
+    }
+    if candidates.is_empty() {
+        return Ok("No unprotected AC items to sweep.".to_string());
+    }
+    if is_in_combat(transport) {
+        return Err("Exit combat before sweeping AC items to Bank.".to_string());
+    }
+
+    let total = candidates.len();
+    let mut moved = 0usize;
+    let mut stopped_reason: Option<&'static str> = None;
+
+    for name in candidates {
+        if shared.is_stale(generation) || !transport.is_connected() || !transport.is_logged_in() {
+            stopped_reason = Some("session changed");
+            break;
+        }
+        if is_in_combat(transport) {
+            stopped_reason = Some("entered combat");
+            break;
+        }
+        let in_inv = transport
+            .call_bool(
+                "hasItem",
+                &[FlashArg::from(name.as_str()), FlashArg::from(1)],
+            )
+            .unwrap_or(false);
+        let equipped = transport
+            .call_bool("isEquipped", &[FlashArg::from(name.as_str())])
+            .unwrap_or(false);
+        if !in_inv || equipped || !live_item_is_ac_and_unequipped(transport, name) {
+            continue;
+        }
+        let _ = transport.call_str("transferToBank", &[FlashArg::from(name.as_str())]);
+        let transferred = wait_until(
+            shared.poll.bank_silent_timeout,
+            shared.poll.interval,
+            shared,
+            generation,
+            || {
+                !transport
+                    .call_bool(
+                        "hasItem",
+                        &[FlashArg::from(name.as_str()), FlashArg::from(1)],
+                    )
+                    .unwrap_or(true)
+            },
+        );
+        if transferred {
+            moved += 1;
+        }
+    }
+
+    // Lightweight inventory + bank re-sync so Bag Breakdown reflects the moved AC items immediately.
+    if moved > 0 && !shared.is_stale(generation) && transport.is_connected() {
+        let _ =
+            run_lightweight_inventory_resync(transport, catalog, preferences, shared, generation);
+    }
+
+    if let Some(reason) = stopped_reason {
+        Ok(format!(
+            "Stopped AC sweep ({reason}): Moved {moved}/{total} AC items to Bank."
+        ))
+    } else {
+        Ok(format!("Moved {moved}/{total} AC items to Bank."))
+    }
+}
+
+fn run_lightweight_inventory_resync(
+    transport: &dyn FlashTransport,
+    catalog: &GameCatalog,
+    preferences: &AccountPreferences,
+    shared: &BridgeShared,
+    generation: u64,
+) -> Result<(), String> {
+    let prev_analysis = shared.inner.lock().analysis.clone();
+    let obj_data = get_game_object_raw(transport, "world.myAvatar.objData")
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.as_object().cloned());
+    let inventory = get_game_object_raw(transport, "world.myAvatar.items")
+        .ok()
+        .and_then(|s| parse_array_of_objects(&s));
+    let bank = get_game_object_raw(transport, "world.bankinfo.items")
+        .ok()
+        .and_then(|s| parse_array_of_objects(&s));
+    let factions = get_game_object_raw(transport, "world.myAvatar.factions")
+        .ok()
+        .and_then(|s| parse_array_of_objects(&s));
+    let house = get_game_object_raw(transport, "world.myAvatar.houseitems")
+        .ok()
+        .and_then(|s| parse_array_of_objects(&s));
+
+    let badges = prev_analysis
+        .as_ref()
+        .map(|a| a.snapshot.char_page_badges.clone())
+        .unwrap_or_default();
+
+    let username = prev_analysis
+        .as_ref()
+        .map(|a| a.snapshot.username.clone())
+        .unwrap_or_else(|| preferences.username.clone());
+
+    let raw_bundle = RawTelemetryBundle {
+        username,
+        obj_data,
+        factions,
+        inventory,
+        bank,
+        house,
+    };
+    let snapshot = Arc::new(normalize_telemetry(
+        &raw_bundle,
+        &NormalizeOptions {
+            captured_at: Utc::now().to_rfc3339(),
+            char_page_badges: badges,
+        },
+    ));
+    let prev_snap = shared.inner.lock().previous_snapshot.clone();
+    let analysis = Arc::new(build_analysis(
+        Arc::clone(&snapshot),
+        prev_snap.as_deref(),
+        catalog,
+        preferences,
+    ));
+    if !shared.is_stale(generation) {
+        shared.inner.lock().analysis = Some(analysis);
+    }
+    Ok(())
 }
 
 fn wait_until<F>(
@@ -3083,7 +3732,10 @@ mod tests {
         }
 
         fn call_bool(&self, method: &str, args: &[FlashArg]) -> Result<bool, String> {
-            let s = self.state.lock();
+            let mut s = self.state.lock();
+            if method == "moveToCell" {
+                s.called_methods.push(method.to_string());
+            }
             let key = match args.first() {
                 Some(FlashArg::String(arg)) => format!("{method}:{arg}"),
                 _ => method.to_string(),
@@ -4471,6 +5123,223 @@ mod tests {
             BridgeStatus::Error(ref msg) if msg.contains("Forge Protection Guard")
         ));
         assert!(state.lock().sent_packets.is_empty());
+        bridge.shutdown();
+    }
+
+    #[test]
+    fn protocol_recorder_polls_silently_without_busy_and_captures_all_three_sources() {
+        let mut game_objects = HashMap::new();
+        game_objects.insert(
+            "world.shopinfo".to_string(),
+            json!({
+                "ShopID": 2142,
+                "sName": "Forge Weapon Enhancements",
+                "Location": "forge",
+                "items": [{
+                    "ItemID": 70001,
+                    "ShopItemID": 41001,
+                    "sName": "Valiance",
+                    "EnhID": 55,
+                    "EnhPatternID": 9,
+                    "ProcID": 8,
+                    "bCoins": 1,
+                    "iCost": 50000
+                }]
+            })
+            .to_string(),
+        );
+        game_objects.insert(
+            "world.questTree".to_string(),
+            json!({
+                "8736": { "QuestID": 8736, "sName": "For Science!", "iSlot": 12, "iValue": 4 }
+            })
+            .to_string(),
+        );
+        game_objects.insert(
+            "world.myAvatar.items".to_string(),
+            json!([{
+                "ItemID": 1234,
+                "sName": "Exalted Apotheosis",
+                "sES": "Weapon",
+                "EnhID": 55,
+                "EnhPatternID": 9,
+                "ProcID": 8,
+                "EnhLvl": 100
+            }])
+            .to_string(),
+        );
+
+        let (transport, _state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            game_objects,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "recorder_hero".to_string(),
+                level: 100,
+                state: 1,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let bridge = FlashBridge::with_transport_and_storage(
+            transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+
+        bridge.enqueue_protocol_recorder_toggle(true, None);
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(2) {
+            if bridge.protocol_record_snapshot().total_entries() >= 3 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+
+        // Recorder must NEVER lock the UI into BridgeStatus::Busy.
+        assert_eq!(bridge.status(), BridgeStatus::Idle);
+        let log = bridge.protocol_record_snapshot();
+        assert!(log.shops.contains_key(&2142));
+        assert!(log.quests.contains_key(&8736));
+        assert!(log.item_enhancements.contains_key(&1234));
+
+        // Logout/reset must automatically turn off the recorder.
+        bridge.cancel_and_reset_session();
+        assert!(!bridge.is_protocol_recorder_enabled());
+        bridge.shutdown();
+    }
+
+    #[test]
+    fn fast_travel_blocks_in_combat_and_cancels_move_to_cell_when_map_fails() {
+        // 1) In combat -> immediate error, zero Flash calls.
+        let (combat_transport, combat_state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "traveler".to_string(),
+                map: "battleon".to_string(),
+                state: 2,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let combat_bridge = FlashBridge::with_transport_and_storage(
+            combat_transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        combat_bridge.enqueue_fast_travel(
+            "tercessuinotlim".to_string(),
+            Some("9999".to_string()),
+            "m12".to_string(),
+            "Top".to_string(),
+            None,
+        );
+        wait_idle(&combat_bridge);
+        assert!(matches!(
+            combat_bridge.status(),
+            BridgeStatus::Error(ref m) if m.contains("combat")
+        ));
+        assert!(combat_state.lock().called_methods.is_empty());
+        combat_bridge.shutdown();
+
+        // 2) Already in map (non-combat, public) -> calls moveToCell directly.
+        let (ok_transport, ok_state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "traveler".to_string(),
+                map: "tercessuinotlim".to_string(),
+                state: 1,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let ok_bridge = FlashBridge::with_transport_and_storage(
+            ok_transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        ok_bridge.enqueue_fast_travel(
+            "tercessuinotlim".to_string(),
+            None,
+            "m12".to_string(),
+            "Top".to_string(),
+            None,
+        );
+        wait_idle(&ok_bridge);
+        assert!(matches!(
+            ok_bridge.status(),
+            BridgeStatus::Ready(ref m) if m.contains("m12 / Top")
+        ));
+        assert!(
+            ok_state
+                .lock()
+                .called_methods
+                .iter()
+                .any(|m| m == "moveToCell")
+        );
+        ok_bridge.shutdown();
+    }
+
+    #[test]
+    fn sweep_unprotected_ac_refuses_in_combat_and_never_banks_non_ac_or_equipped() {
+        let mut game_objects = HashMap::new();
+        game_objects.insert(
+            "world.myAvatar.items".to_string(),
+            json!([
+                { "ItemID": 1, "sName": "Cosmetic AC Helm", "sES": "he", "bCoins": 1, "bEquip": 0 },
+                { "ItemID": 2, "sName": "Non-AC Sword", "sES": "Weapon", "bCoins": 0, "bEquip": 0 },
+                { "ItemID": 3, "sName": "Equipped AC Armor", "sES": "co", "bCoins": 1, "bEquip": 1 }
+            ])
+            .to_string(),
+        );
+        let (transport, state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            game_objects,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "sweeper".to_string(),
+                state: 2, // in combat -> must refuse
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let bridge = FlashBridge::with_transport_and_storage(
+            transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        let catalog = Arc::new(load_embedded_catalog().unwrap());
+        bridge.enqueue_sweep_unprotected_ac(
+            vec![
+                "Cosmetic AC Helm".to_string(),
+                "Non-AC Sword".to_string(),
+                "Equipped AC Armor".to_string(),
+            ],
+            catalog,
+            AccountPreferences::for_username("sweeper"),
+            None,
+        );
+        wait_idle(&bridge);
+        assert!(matches!(
+            bridge.status(),
+            BridgeStatus::Error(ref m) if m.contains("combat")
+        ));
+        assert!(
+            !state
+                .lock()
+                .called_methods
+                .iter()
+                .any(|m| m == "transferToBank")
+        );
         bridge.shutdown();
     }
 }

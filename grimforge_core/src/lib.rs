@@ -6,8 +6,10 @@ pub mod ai_bridge;
 pub mod auditor;
 pub mod catalog;
 pub mod enhancements;
+pub mod events;
 pub mod gbot;
 pub mod loadout;
+pub mod protocol_recorder;
 pub mod synergy;
 pub mod telemetry;
 pub mod types;
@@ -55,15 +57,25 @@ pub use enhancements::{
     PlanEnhancementsInput, estimate_enhancement_gold, plan_enhancements,
     plan_single_item_enhancement,
 };
+pub use events::{
+    ActiveServerBoosts, BoostStackOpportunity, CalendarBoostEvent, OwnedPersonalBoost,
+    SeasonalReminder, ServerBoostKind, ServerResetCountdown, active_seasonal_reminders,
+    compute_est_resets, evaluate_boost_stack_opportunities, format_countdown,
+    parse_artix_calendar_html,
+};
 pub use gbot::{
     AdaptiveCombatTier, BotAdaptContext, CompiledBotResult, CompiledBotSummary,
     GbotValidationResult, MissionReadiness, compile_mission_spec, detect_adaptive_combat_tier,
     evaluate_mission_readiness, find_matching_server_boosts, patch_gbot, validate_gbot,
 };
 pub use loadout::{
-    EffectiveMultipliers, EnhancementCandidate, GearReadiness, GearSlot, LoadoutBundle,
-    LoadoutPreset, PresetKey, ProtectionPolicySummary, RoleKey, SelectedGearItem,
-    SolveLoadoutsInput, render_lua_manifest, solve_loadouts,
+    BagBreakdown, EffectiveMultipliers, EnhancementCandidate, GearReadiness, GearSlot,
+    LoadoutBundle, LoadoutPreset, PresetKey, ProtectionPolicySummary, RoleKey, SelectedGearItem,
+    SolveLoadoutsInput, compute_bag_breakdown, render_lua_manifest, solve_loadouts,
+};
+pub use protocol_recorder::{
+    ProtocolDumpProvenance, ProtocolRecordLog, RecordedItemEnhancement, RecordedQuest,
+    RecordedShop, RecordedShopItem,
 };
 pub use synergy::{
     FollowerMaidOutput, MaidRemakeConfig, PartyAssignment, PartyRole,

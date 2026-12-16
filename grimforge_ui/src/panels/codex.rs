@@ -140,6 +140,28 @@ const CHAPTERS: &[CodexChapter] = &[
             CodexAction::SwitchPanel(RailPanel::Audit, "Open AI Bridge"),
         ],
     },
+    CodexChapter {
+        id: "acronyms-mechanics",
+        title_en: "6. AQW Acronyms Glossary & Official Boost Rules",
+        title_id: "6. Glosarium Singkatan AQW & Aturan Resmi Boost",
+        keywords: "acronym glossary loo ap sc lr vhl vdk cav ai ke hbv sos pcm css dot rgow nsod blod sdka ea tlapd gold cap valencia museum",
+        bullets_en: &[
+            "Core Classes: LOO = Lord of Order, AP = ArchPaladin, SC = StoneCrusher, LR = Legion Revenant, VHL = Void Highlord, VDK = Verus DoomKnight, CAv = Chaos Avenger, DoT = Dragon of Time, AI = Arcana Invoker, KE = King's Echo, HBV = Hollowborn Vindicator, SoS = Sovereign of Storms, CSS = Chrono ShadowHunter/Slayer, PCM = Phantom Chronomancer.",
+            "Endgame Gear & Events: NSoD = Necrotic Sword of Doom (+51%), EA = Exalted Apotheosis (+51%), BLoD = Blinding Light of Destiny (+75% Undead), SDKA = Sepulchure's DoomKnight Armor, RGoW = Radiant Goddess of War, TLaPD = Talk Like a Pirate Day (September).",
+            "Official AE Boost Rules: Server x Consumable x Item boosts multiply (2x server x 2x personal = 4x). Damage boosts apply ONLY to direct damage, heals & self-damage — DoT and HoT are NOT amplified by damage boosts.",
+            "Gold Cap is 100,000,000 (Gold boosts do not apply to selling items). Visit Valencia in /join museum to redeem free public codes (e.g., W1shb0n3, Oicu812, kickaxe, sirbuh, aprilfools).",
+        ],
+        bullets_id: &[
+            "Class Inti: LOO = Lord of Order, AP = ArchPaladin, SC = StoneCrusher, LR = Legion Revenant, VHL = Void Highlord, VDK = Verus DoomKnight, CAv = Chaos Avenger, DoT = Dragon of Time, AI = Arcana Invoker, KE = King's Echo, HBV = Hollowborn Vindicator, SoS = Sovereign of Storms, CSS = Chrono ShadowHunter/Slayer, PCM = Phantom Chronomancer.",
+            "Gear & Event Endgame: NSoD = Necrotic Sword of Doom (+51%), EA = Exalted Apotheosis (+51%), BLoD = Blinding Light of Destiny (+75% Undead), SDKA = Sepulchure's DoomKnight Armor, RGoW = Radiant Goddess of War, TLaPD = Talk Like a Pirate Day (September).",
+            "Aturan Resmi Boost AE: Boost Server x Consumable x Item saling dikalikan (2x server x 2x personal = 4x). Damage boost HANYA berlaku untuk direct damage, heal & self-damage — DoT dan HoT TIDAK diperkuat damage boost.",
+            "Batas Gold resmi adalah 100.000.000 (Gold boost tidak berlaku saat jual item). Kunjungi Valencia di /join museum untuk klaim kode gratis publik (mis. W1shb0n3, Oicu812, kickaxe, sirbuh, aprilfools).",
+        ],
+        actions: &[
+            CodexAction::JoinMap("museum", "/join museum"),
+            CodexAction::SwitchPanel(RailPanel::Audit, "Open Audit"),
+        ],
+    },
 ];
 
 pub fn show(

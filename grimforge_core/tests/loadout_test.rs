@@ -240,4 +240,21 @@ fn filters_member_only_gear_for_non_member_accounts_and_preserves_banked_51_dmga
             .dmg_all,
         1.51
     );
+
+    let bag = grimforge_core::compute_bag_breakdown(&snapshot, &loadouts.protection_policy);
+    assert_eq!(
+        bag.total_inventory,
+        snapshot
+            .items
+            .iter()
+            .filter(|i| i.location == grimforge_core::ItemLocation::Inventory)
+            .count()
+    );
+    // Every AC bankable candidate must strictly be AC and unequipped in Inventory.
+    for cand in &bag.ac_bankable_candidates {
+        let item = snapshot.items.iter().find(|i| &i.name == cand).unwrap();
+        assert!(item.is_ac);
+        assert!(!item.is_equipped);
+        assert_eq!(item.location, grimforge_core::ItemLocation::Inventory);
+    }
 }

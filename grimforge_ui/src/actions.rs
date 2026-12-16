@@ -228,3 +228,60 @@ pub fn export_report(ctx: &Context, analysis: &AccountAnalysis, bridge: &FlashBr
         Some(ctx.clone()),
     );
 }
+
+/// Precision Fast Travel: `/join` (with optional private room) -> wait map -> `moveToCell(cell, pad)`.
+pub fn fast_travel(
+    ctx: &Context,
+    bot: &Arc<Bot>,
+    bridge: &FlashBridge,
+    map: &str,
+    private_room: Option<&str>,
+    cell: &str,
+    pad: &str,
+) {
+    if bridge.is_busy() {
+        return;
+    }
+    bridge.spawn_fast_travel(
+        Arc::clone(bot),
+        map.to_string(),
+        private_room.map(ToString::to_string),
+        cell.to_string(),
+        pad.to_string(),
+        ctx.clone(),
+    );
+}
+
+/// Sweeps unprotected, unequipped AC (`bCoins == true`) inventory items safely to Bank with
+/// combat/logout checks and a lightweight inventory re-sync at completion.
+pub fn sweep_unprotected_ac(
+    ctx: &Context,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    state: &PanelState,
+    candidates: Vec<String>,
+) {
+    if bridge.is_busy() || candidates.is_empty() {
+        return;
+    }
+    if let Some(cat) = catalog {
+        bridge.spawn_sweep_unprotected_ac(
+            Arc::clone(bot),
+            candidates,
+            Arc::clone(cat),
+            state.preferences.clone(),
+            ctx.clone(),
+        );
+    }
+}
+
+/// Fetches or refreshes active AQW server boosts from `artix.com/calendar/` (non-blocking, 12h cache).
+pub fn refresh_server_boosts(
+    ctx: &Context,
+    bot: &Arc<Bot>,
+    bridge: &FlashBridge,
+    force_refresh: bool,
+) {
+    bridge.spawn_fetch_server_boosts(Arc::clone(bot), force_refresh, ctx.clone());
+}

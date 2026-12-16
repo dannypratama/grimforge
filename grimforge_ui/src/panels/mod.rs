@@ -174,6 +174,9 @@ pub struct PanelState {
     pub tools_sub_tab: ToolsSubTab,
     pub quick_jump_category: usize,
     pub quick_jumps_expanded: bool,
+    pub fast_travel_private: bool,
+    pub fast_travel_room: String,
+    pub protocol_recorder_expanded: bool,
     pub options_sub_tab: OptionsSubTab,
     pub options_search: String,
     pub codex_search: String,
@@ -208,6 +211,9 @@ impl Default for PanelState {
             tools_sub_tab: ToolsSubTab::Loaders,
             quick_jump_category: 0,
             quick_jumps_expanded: true,
+            fast_travel_private: false,
+            fast_travel_room: "9999".to_string(),
+            protocol_recorder_expanded: false,
             options_sub_tab: OptionsSubTab::Gameplay,
             options_search: String::new(),
             codex_search: String::new(),
@@ -311,19 +317,24 @@ pub fn show_dock_panel(
 
                     show_status_banner(ui, &status);
 
+                    let footer_h = 24.0;
                     if uses_inline_host {
                         egui::Frame::NONE
                             .inner_margin(Margin::symmetric(8, 6))
                             .show(ui, |ui| {
                                 ui.set_min_size(vec2(
                                     (width - 16.0).max(200.0),
-                                    (ui.available_height() - 4.0).max(120.0),
+                                    (ui.available_height() - footer_h - 4.0).max(120.0),
                                 ));
                                 ui.spacing_mut().item_spacing.y = 6.0;
                                 match active_panel {
                                     RailPanel::Bot => bot_panel::show(ui, bot, s, output),
-                                    RailPanel::Packets => packets::show(ui, state, s, output),
-                                    RailPanel::Tools => tools::show(ui, bot, state, s, output),
+                                    RailPanel::Packets => {
+                                        packets::show(ui, bridge, state, s, output);
+                                    }
+                                    RailPanel::Tools => {
+                                        tools::show(ctx, ui, bot, bridge, state, s, output);
+                                    }
                                     RailPanel::Maid => maid::show(ui, bot, s, output),
                                     RailPanel::Options => {
                                         options::show(
@@ -334,7 +345,7 @@ pub fn show_dock_panel(
                                 }
                             });
                     } else {
-                        let remaining_h = (ui.available_height() - 12.0).max(120.0);
+                        let remaining_h = (ui.available_height() - footer_h - 12.0).max(120.0);
                         egui::Frame::NONE
                             .inner_margin(Margin::symmetric(12, 8))
                             .show(ui, |ui| {
@@ -379,7 +390,7 @@ pub fn show_dock_panel(
                                                 output,
                                             ),
                                             RailPanel::Tools => {
-                                                tools::show(ui, bot, state, s, output);
+                                                tools::show(ctx, ui, bot, bridge, state, s, output);
                                             }
                                             RailPanel::Options => {
                                                 options::show(
@@ -392,6 +403,8 @@ pub fn show_dock_panel(
                                     });
                             });
                     }
+
+                    show_dock_footer(ui, bot, bridge);
                 });
         });
 
@@ -502,4 +515,62 @@ fn show_status_banner(ui: &mut Ui, status: &BridgeStatus) {
         ui.set_max_width(target_w);
         ui.add(egui::Label::new(RichText::new(text).size(11.5).color(accent)).wrap());
     });
+}
+
+/// Compact runtime status pill in the dock footer displaying live `map · cell / pad` (`OSS-17`).
+fn show_dock_footer(ui: &mut Ui, bot: &Arc<Bot>, bridge: &FlashBridge) {
+    let footer_h = 24.0;
+    let (rect, _) = ui.allocate_exact_size(
+        vec2(ui.available_width().max(1.0), footer_h),
+        egui::Sense::hover(),
+    );
+    ui.painter()
+        .rect_filled(rect, CornerRadius::ZERO, AqwPalette::BG_PANEL);
+    ui.painter().line_segment(
+        [
+            pos2(rect.left(), rect.top()),
+            pos2(rect.right(), rect.top()),
+        ],
+        Stroke::new(1.0, AqwPalette::BORDER_CTRL),
+    );
+
+    let snap = bot.player_snapshot();
+    let loc_text = if !snap.logged_in || snap.map.trim().is_empty() {
+        "Offline".to_string()
+    } else {
+        let cell = if snap.cell.trim().is_empty() {
+            "Enter"
+        } else {
+            snap.cell.trim()
+        };
+        let pad = if snap.pad.trim().is_empty() {
+            "Spawn"
+        } else {
+            snap.pad.trim()
+        };
+        format!("{} · {} / {}", snap.map.trim(), cell, pad)
+    };
+    let loc_color = if snap.logged_in && !snap.map.trim().is_empty() {
+        AqwPalette::CLASS_CYAN
+    } else {
+        AqwPalette::TEXT_MUTED
+    };
+
+    let inner = rect.shrink2(vec2(10.0, 2.0));
+    let mut row = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(inner)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    row.add(egui::Label::new(RichText::new(loc_text).size(10.5).color(loc_color)).truncate());
+    if bridge.is_protocol_recorder_enabled() {
+        row.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(
+                RichText::new("REC")
+                    .size(10.0)
+                    .strong()
+                    .color(AqwPalette::DANGER_RED),
+            );
+        });
+    }
 }
