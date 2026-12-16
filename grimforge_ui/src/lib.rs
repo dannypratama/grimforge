@@ -726,20 +726,33 @@ impl GrimForgeShell {
         }
 
         // Auto-close unpinned dock cleanly when the player clicks back onto the game stage
-        // or presses Escape (ignoring clicks inside the top chrome bar, rail, dock, or popups).
+        // or presses Escape (ignoring clicks inside the top chrome bar, rail, dock, popups,
+        // or any floating child window such as the detached Command Editor).
+        let floating_child_active = ctx
+            .data(|d| d.get_temp::<u64>(Id::new("grimlite_floating_child_pass")))
+            .is_some_and(|pass| ctx.cumulative_pass_nr().saturating_sub(pass) <= 1);
         if self.dock_open
             && !self.dock_pinned
             && !opened_this_frame
             && !self.show_about
+            && !floating_child_active
             && !egui::Popup::is_any_open(ctx)
         {
-            let clicked_outside = ctx.input(|i| {
-                i.pointer.any_pressed()
-                    && i.pointer.interact_pos().is_some_and(|pos| {
-                        pos.y >= rail_event.rail_rect.top()
-                            && !rail_event.rail_rect.contains(pos)
-                            && dock_rect.is_some_and(|rect| !rect.contains(pos))
-                    })
+            let pressed_pos = ctx.input(|i| {
+                if i.pointer.any_pressed() {
+                    i.pointer.interact_pos()
+                } else {
+                    None
+                }
+            });
+            let clicked_outside = pressed_pos.is_some_and(|pos| {
+                let hit_other_egui_window = ctx
+                    .layer_id_at(pos)
+                    .is_some_and(|layer| layer.order >= Order::Middle);
+                pos.y >= rail_event.rail_rect.top()
+                    && !rail_event.rail_rect.contains(pos)
+                    && dock_rect.is_some_and(|rect| !rect.contains(pos))
+                    && !hit_other_egui_window
             });
             let esc_pressed =
                 !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_pressed(egui::Key::Escape));
@@ -1499,5 +1512,65 @@ mod tests {
         assert!(shell.is_dock_open());
         assert_eq!(shell.active_panel(), RailPanel::Loadout);
         assert_eq!(shell.effective_left_rail_width(), RAIL_WIDTH);
+    }
+
+    #[test]
+    fn floating_child_window_prevents_unpinned_dock_auto_close_on_click_and_escape() {
+        let mut shell = GrimForgeShell::new(Bot::new());
+        shell.select_panel(RailPanel::Bot);
+        assert!(shell.is_dock_open());
+
+        let ctx = egui::Context::default();
+        let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1280.0, 720.0));
+
+        // Frame 1: render Bot dock and simulate detached Command Editor active.
+        let mut out1 = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                ..Default::default()
+            },
+            |ui| {
+                shell.show(&ctx, ui, &[]);
+                let pass_nr = ctx.cumulative_pass_nr();
+                ctx.data_mut(|d| {
+                    d.insert_temp(Id::new("grimlite_floating_child_pass"), pass_nr);
+                });
+            },
+        );
+        out1.textures_delta.clear();
+        assert!(shell.is_dock_open());
+
+        // Frame 2: clicking outside dock_rect (e.g. inside Command Editor) or pressing Escape must NOT close dock!
+        let editor_pos = egui::pos2(950.0, 320.0);
+        let mut out2 = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                events: vec![
+                    egui::Event::PointerMoved(editor_pos),
+                    egui::Event::PointerButton {
+                        pos: editor_pos,
+                        button: egui::PointerButton::Primary,
+                        pressed: true,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                    egui::Event::Key {
+                        key: egui::Key::Escape,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+                ..Default::default()
+            },
+            |ui| {
+                shell.show(&ctx, ui, &[]);
+            },
+        );
+        out2.textures_delta.clear();
+        assert!(
+            shell.is_dock_open(),
+            "Unpinned Bot dock must stay open while floating Command Editor is active"
+        );
     }
 }

@@ -781,9 +781,12 @@ pub fn show_detached_window_sized_ex(
             win = win.min_size(min);
         }
     }
+    let has_dock_host = ctx
+        .data(|d| d.get_temp::<DockHost>(egui::Id::new(DOCK_HOST_KEY)))
+        .is_some();
     let current_size = ctx.memory(|m| m.area_rect(win_id)).map(|r| r.size());
     win = win.constrain_to(detached_window_constrain_rect(base_bounds, current_size));
-    win.show(ctx, |ui| {
+    let win_resp = win.show(ctx, |ui| {
         let prev_item_spacing = ui.spacing().item_spacing;
         ui.spacing_mut().item_spacing.y = 0.0;
         if !collapsed
@@ -842,6 +845,19 @@ pub fn show_detached_window_sized_ex(
         }
     });
 
+    if has_dock_host {
+        // Keep floating child dialogs (e.g. Command Editor opened from docked Bot Manager)
+        // strictly above the docked inline tool while still below Order::Foreground popups,
+        // and publish the active pass number so GrimForge's unpinned dock never auto-closes.
+        let pass_nr = ctx.cumulative_pass_nr();
+        ctx.data_mut(|d| {
+            d.insert_temp(egui::Id::new(FLOATING_CHILD_PASS_KEY), pass_nr);
+        });
+        if let Some(inner) = win_resp {
+            ctx.move_to_top(inner.response.layer_id);
+        }
+    }
+
     if collapsed != was_collapsed {
         ctx.data_mut(|d| {
             d.insert_temp(collapse_id, collapsed);
@@ -856,6 +872,10 @@ pub fn show_detached_window_sized_ex(
 
 /// `egui::Context` temp-data key under which the GrimForge dock publishes the tool window it hosts.
 const DOCK_HOST_KEY: &str = "grimforge_dock_host";
+
+/// `egui::Context` temp-data key storing the last `cumulative_pass_nr()` when a floating child
+/// window (such as Command Editor) rendered while a GrimForge dock host is active.
+pub const FLOATING_CHILD_PASS_KEY: &str = "grimlite_floating_child_pass";
 
 /// A tool window that the GrimForge dock hosts inline instead of floating it over the stage.
 #[derive(Clone)]
@@ -2023,5 +2043,72 @@ mod tests {
             inner_shapes > 10,
             "expected Bot Manager widgets inside docked slot, got only {inner_shapes} shapes"
         );
+    }
+
+    #[test]
+    fn floating_command_editor_stays_above_docked_bot_manager_and_publishes_active_pass() {
+        let ctx = egui::Context::default();
+        let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1024.0, 620.0));
+        let slot = egui::Rect::from_min_size(egui::pos2(72.0, 150.0), egui::vec2(740.0, 440.0));
+
+        let mut docked_open = true;
+        let mut editor_open = true;
+        for _ in 0..2 {
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(viewport),
+                    ..Default::default()
+                },
+                |_ui| {
+                    ctx.data_mut(|d| {
+                        d.insert_temp(
+                            egui::Id::new(DOCK_HOST_KEY),
+                            DockHost {
+                                window_id: "grimlite_bot_manager",
+                                rect: slot,
+                            },
+                        );
+                    });
+                    show_detached_window_sized(
+                        &ctx,
+                        "grimlite_bot_manager",
+                        "Bot Manager",
+                        [740.0, 440.0],
+                        None,
+                        &mut docked_open,
+                        |ui| {
+                            ui.label("Bot Manager");
+                        },
+                    );
+                    show_detached_window_sized(
+                        &ctx,
+                        "grimlite_command_editor",
+                        "Command Editor — #00",
+                        [400.0, 260.0],
+                        None,
+                        &mut editor_open,
+                        |ui| {
+                            ui.label("Edit Command");
+                        },
+                    );
+                },
+            );
+            out.textures_delta.clear();
+        }
+
+        let editor_id = egui::Id::new("grimlite_command_editor");
+        let editor_rect = ctx
+            .memory(|m| m.area_rect(editor_id))
+            .expect("floating command_editor rect rendered");
+        let editor_layer = egui::LayerId::new(egui::Order::Middle, editor_id);
+        assert_eq!(
+            ctx.layer_id_at(editor_rect.center()),
+            Some(editor_layer),
+            "Command Editor must win hit-testing strictly above docked Bot Manager"
+        );
+        let active_pass = ctx
+            .data(|d| d.get_temp::<u64>(egui::Id::new(FLOATING_CHILD_PASS_KEY)))
+            .expect("floating child pass key must be published");
+        assert!(ctx.cumulative_pass_nr().saturating_sub(active_pass) <= 1);
     }
 }
