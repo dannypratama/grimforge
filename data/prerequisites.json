@@ -1,0 +1,378 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": false,
+    "source": "aqw-hub",
+    "verifiedAt": "2026-12-16",
+    "notes": "Curated 21-target endgame prerequisite dependency tree covering core Forge (including Vim & Pneuma), Endgame Classes (including Arcana Invoker), +51%/RGoW boost gear, and top Ultra unlocks. Storyline requirements always evaluate as Tri-State ManualCheck unless explicitly checked off by the player."
+  },
+  "targets": [
+    {
+      "id": "forge-vim",
+      "name": "Forge Helm: Vim",
+      "category": "forge",
+      "summary": "Core physical DPS / dodge Helm Forge (+DEX, mana cost reduction). Essential for VHL, VDK, CAV, CSH.",
+      "actionMap": "forge",
+      "missionId": "rep-blacksmithing",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Vim" },
+      "requirements": [
+        { "type": "minLevel", "level": 60 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 5 },
+        { "type": "story", "id": "forge-helm-unlock", "label": "Forge Helm Quests (/join forge -> Cysero)", "map": "forge" }
+      ]
+    },
+    {
+      "id": "forge-pneuma",
+      "name": "Forge Helm: Pneuma",
+      "category": "forge",
+      "summary": "Core caster / healer Helm Forge (+INT, +WIS). Essential for ArchMage, Legion Revenant, Arcana Invoker.",
+      "actionMap": "forge",
+      "missionId": "rep-blacksmithing",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Pneuma" },
+      "requirements": [
+        { "type": "minLevel", "level": 60 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 5 },
+        { "type": "story", "id": "forge-helm-unlock", "label": "Forge Helm Quests (/join forge -> Cysero)", "map": "forge" }
+      ]
+    },
+    {
+      "id": "forge-penitence",
+      "name": "Forge Cape: Penitence",
+      "category": "forge",
+      "summary": "Mandatory +25% physical & magical damage resistance Cape Forge for almost all Ultra Bosses.",
+      "actionMap": "forge",
+      "missionId": "rep-blacksmithing",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Penitence" },
+      "requirements": [
+        { "type": "minLevel", "level": 80 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 8 },
+        { "type": "story", "id": "forge-cape-penitence", "label": "Penitence Cape Questline (/join forge)", "map": "forge" }
+      ]
+    },
+    {
+      "id": "forge-vainglory",
+      "name": "Forge Cape: Vainglory",
+      "category": "forge",
+      "summary": "+15% all outgoing damage Cape Forge for solo DPS and speed-farming.",
+      "actionMap": "forge",
+      "missionId": "rep-blacksmithing",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Vainglory" },
+      "requirements": [
+        { "type": "minLevel", "level": 80 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 7 },
+        { "type": "story", "id": "forge-cape-vainglory", "label": "Vainglory Cape Questline (/join forge)", "map": "forge" }
+      ]
+    },
+    {
+      "id": "forge-valiance",
+      "name": "Forge Weapon: Valiance",
+      "category": "forge",
+      "summary": "Best all-purpose +30% all-stats Weapon Forge for solos, farms, and Ultra supports.",
+      "actionMap": "forge",
+      "missionId": "rep-blacksmithing",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Valiance" },
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 10 },
+        {
+          "type": "anyOf",
+          "label": "Hero's Valiance Iconic Gear (BLoD, Drakath's Armor, or SDKA)",
+          "children": [
+            { "type": "itemOwned", "name": "Blinding Light of Destiny" },
+            { "type": "itemOwned", "name": "Drakath's Armor" },
+            { "type": "itemOwned", "name": "Sepulchure's DoomKnight Armor" }
+          ]
+        },
+        { "type": "story", "id": "chaos-lords-13", "label": "13 Lords of Chaos Saga (/join mountdoomskull)", "map": "mountdoomskull" }
+      ]
+    },
+    {
+      "id": "forge-elysium",
+      "name": "Forge Weapon: Elysium",
+      "category": "forge",
+      "summary": "Top caster / farming Weapon Forge (massive mana regen + missing-mana magic nuke).",
+      "actionMap": "forge",
+      "missionId": "rep-blacksmithing",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Elysium" },
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 10 },
+        { "type": "itemOwned", "name": "Blinding Light of Destiny" },
+        { "type": "story", "id": "elysium-forge-saga", "label": "Elysium Questline (/join archmage & /join forge)", "map": "forge" }
+      ]
+    },
+    {
+      "id": "forge-arcana",
+      "name": "Forge Weapon: Arcana's Concerto",
+      "category": "forge",
+      "summary": "Party-wide +22% incoming damage debuff Weapon Forge; mandatory on Legion Revenant in Ultras.",
+      "actionMap": "ultradarkon",
+      "missionId": "rep-blacksmithing",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Arcana's Concerto" },
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 10 },
+        { "type": "story", "id": "elegy-of-madness", "label": "Elegy of Madness (Darkon Saga, /join astravia)", "map": "astravia" },
+        { "type": "story", "id": "ultra-darkon-clear", "label": "Ultra Darkon & Ultra Drago Insignias (/join ultradarkon)", "map": "ultradarkon" }
+      ]
+    },
+    {
+      "id": "forge-dauntless",
+      "name": "Forge Weapon: Dauntless",
+      "category": "forge",
+      "summary": "High-speed physical lifesteal + decaying crit nuke Weapon Forge unlocked via Ultra Speaker.",
+      "actionMap": "ultraspeaker",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Dauntless" },
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 10 },
+        { "type": "targetRef", "targetId": "ultra-speaker-unlock" },
+        { "type": "story", "id": "dauntless-insignias", "label": "Malgor the ShadowLord Insignias (/join ultraspeaker)", "map": "ultraspeaker" }
+      ]
+    },
+    {
+      "id": "forge-ravenous",
+      "name": "Forge Weapon: Ravenous",
+      "category": "forge",
+      "summary": "Execute-scaling Nulgath Weapon Forge (massive damage on high-HP bosses & Ultras).",
+      "actionMap": "fiendshard",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Ravenous" },
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 10 },
+        { "type": "itemOwned", "name": "Void Highlord" },
+        { "type": "story", "id": "ravenous-fiendshard", "label": "Fiend Shard / Nulgath Saga (/join fiendshard)", "map": "fiendshard" }
+      ]
+    },
+    {
+      "id": "forge-acheron",
+      "name": "Forge Weapon: Acheron",
+      "category": "forge",
+      "summary": "High-risk / high-reward magic DoT Weapon Forge (requires Dark Box & Dark Key).",
+      "actionMap": "forge",
+      "completionCheck": { "type": "forgeUnlocked", "name": "Acheron" },
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "factionRank", "name": "Blacksmithing", "rank": 10 },
+        {
+          "type": "allOf",
+          "label": "Dark Box & Dark Key",
+          "children": [
+            { "type": "itemOwned", "name": "Dark Box" },
+            { "type": "itemOwned", "name": "Dark Key" }
+          ]
+        },
+        { "type": "story", "id": "acheron-quest", "label": "Power of Darkness Questline (/join forge)", "map": "forge" }
+      ]
+    },
+    {
+      "id": "class-lr",
+      "name": "Legion Revenant",
+      "category": "classes",
+      "summary": "Top-tier versatile S+ farmer, Ultra support, and off-taunter (Fealty 1-3 or Ultra Dage shortcut).",
+      "actionMap": "revenant",
+      "completionCheck": { "type": "classOwned", "name": "Legion Revenant" },
+      "requirements": [
+        { "type": "minLevel", "level": 80 },
+        { "type": "requiresLegion" },
+        { "type": "classOwned", "name": "Infinite Legion Dark Caster" },
+        { "type": "factionRank", "name": "Evil", "rank": 10 }
+      ]
+    },
+    {
+      "id": "class-vhl",
+      "name": "Void Highlord",
+      "category": "classes",
+      "summary": "Iconic tanky physical soloer (Roentgeniums via Nulgath grind or Ultra Nulgath weekly shortcut).",
+      "actionMap": "tercessuinotlim",
+      "completionCheck": { "type": "classOwned", "name": "Void Highlord" },
+      "requirements": [
+        { "type": "minLevel", "level": 50 },
+        {
+          "type": "anyOf",
+          "label": "Nulgath Farming Helper or Ultra Shortcut",
+          "children": [
+            { "type": "classOwned", "name": "ArchPaladin" },
+            { "type": "classOwned", "name": "Lord of Order" },
+            { "type": "classOwned", "name": "Legion Revenant" }
+          ]
+        },
+        { "type": "story", "id": "vhl-challenge-route", "label": "Void Highlord's Challenge / Ultra Nulgath (/join ultranulgath)", "map": "ultranulgath" }
+      ]
+    },
+    {
+      "id": "class-cav",
+      "name": "Chaos Avenger",
+      "category": "classes",
+      "summary": "Premier Ultra bruiser & built-in loop taunter (unlocked via 4 weeks of Champion Drakath).",
+      "actionMap": "championdrakath",
+      "completionCheck": { "type": "classOwned", "name": "Chaos Avenger" },
+      "requirements": [
+        { "type": "minLevel", "level": 80 },
+        { "type": "story", "id": "chaos-lords-13", "label": "13 Lords of Chaos Saga (/join mountdoomskull)", "map": "mountdoomskull" },
+        {
+          "type": "anyOf",
+          "label": "Ultra Champion Drakath Starter Role (AP, LoO, SC, or LR)",
+          "children": [
+            { "type": "classOwned", "name": "ArchPaladin" },
+            { "type": "classOwned", "name": "Lord of Order" },
+            { "type": "classOwned", "name": "StoneCrusher" },
+            { "type": "classOwned", "name": "Legion Revenant" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "class-archmage",
+      "name": "ArchMage",
+      "category": "classes",
+      "summary": "Fastest AoE endgame farming class in AQW (Book of Arcana questline).",
+      "actionMap": "archmage",
+      "completionCheck": { "type": "classOwned", "name": "ArchMage" },
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "factionRank", "name": "SpellCrafting", "rank": 10 },
+        { "type": "story", "id": "archmage-saga", "label": "ArchMage Questline (/join archmage)", "map": "archmage" }
+      ]
+    },
+    {
+      "id": "class-vdk",
+      "name": "Verus DoomKnight",
+      "category": "classes",
+      "summary": "S+ armor-shredding soloer & Ultra DPS that amplifies entire party physical & magic damage.",
+      "actionMap": "terminatemple",
+      "completionCheck": { "type": "classOwned", "name": "Verus DoomKnight" },
+      "requirements": [
+        { "type": "minLevel", "level": 80 },
+        { "type": "factionRank", "name": "DoomWood", "rank": 10 },
+        { "type": "story", "id": "vdk-terminatemple", "label": "Verus DoomKnight Quests (/join terminatemple)", "map": "terminatemple" }
+      ]
+    },
+    {
+      "id": "class-dot",
+      "name": "Dragon of Time",
+      "category": "classes",
+      "summary": "High-HP true-damage DoT soloer & Ultra Nulgath DPS (also required for Valiance/Elysium paths).",
+      "actionMap": "classhalla",
+      "completionCheck": { "type": "classOwned", "name": "Dragon of Time" },
+      "requirements": [
+        { "type": "minLevel", "level": 75 },
+        { "type": "story", "id": "dot-questline", "label": "Dragon of Time Questline (/join classhalla)", "map": "classhalla" }
+      ]
+    },
+    {
+      "id": "class-ai",
+      "name": "Arcana Invoker",
+      "category": "classes",
+      "summary": "S+ endgame solo/farm/Ultra caster (Elegy of Madness farm or Ultra Drago + Darkon Insignias).",
+      "actionMap": "astravia",
+      "completionCheck": { "type": "classOwned", "name": "Arcana Invoker" },
+      "requirements": [
+        { "type": "minLevel", "level": 80 },
+        { "type": "story", "id": "elegy-of-madness", "label": "Elegy of Madness (Darkon Saga, /join astravia)", "map": "astravia" },
+        {
+          "type": "anyOf",
+          "label": "Recommended Endgame Support or DPS for Darkon/Drago",
+          "children": [
+            { "type": "classOwned", "name": "Legion Revenant" },
+            { "type": "classOwned", "name": "Lord of Order" },
+            { "type": "classOwned", "name": "LightCaster" },
+            { "type": "classOwned", "name": "StoneCrusher" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "boost-51-weapon",
+      "name": "+51% Damage Weapon (NSoD / Exalted Apotheosis)",
+      "category": "boost_gear",
+      "summary": "First +51% dmgAll weapon unlocks endgame multiplicative stacking (x1.51 * x1.35+).",
+      "actionMap": "timeinn",
+      "missionId": "timeinn-exalted-apotheosis",
+      "completionCheck": {
+        "type": "anyOf",
+        "label": "Own any +51% dmgAll Weapon",
+        "children": [
+          { "type": "itemOwned", "name": "Necrotic Sword of Doom" },
+          { "type": "itemOwned", "name": "Exalted Apotheosis" },
+          { "type": "itemOwned", "name": "Sin of the Abyss" },
+          { "type": "itemOwned", "name": "Empowered Overfiend Blade" },
+          { "type": "itemOwned", "name": "Star Light of Destiny" },
+          { "type": "itemOwned", "name": "Greatblade of the Entwined Eclipse" }
+        ]
+      },
+      "requirements": [
+        { "type": "minLevel", "level": 80 },
+        {
+          "type": "anyOf",
+          "label": "Route A (TimeInn 24-Day Dailies) or Route B (NSoD Void Auras)",
+          "children": [
+            { "type": "classOwned", "name": "ArchPaladin" },
+            { "type": "classOwned", "name": "Lord of Order" },
+            { "type": "itemOwned", "name": "Sepulchure's DoomKnight Armor" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "boost-rgow",
+      "name": "Radiant Goddess of War (RGoW)",
+      "category": "boost_gear",
+      "summary": "Best-in-slot +50% All Races & +50% Gold/XP/Rep/CP armor via Ultra First Speaker.",
+      "actionMap": "ultraspeaker",
+      "completionCheck": { "type": "itemOwned", "name": "Radiant Goddess of War" },
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "targetRef", "targetId": "ultra-speaker-unlock" },
+        { "type": "targetRef", "targetId": "forge-penitence" },
+        { "type": "itemOwned", "name": "Scroll of Enrage" }
+      ]
+    },
+    {
+      "id": "ultra-speaker-unlock",
+      "name": "Ultra First Speaker Unlock",
+      "category": "ultras",
+      "summary": "Endgame weekly Ultra unlocking Dauntless Forge and Radiant Goddess of War.",
+      "actionMap": "ultraspeaker",
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "story", "id": "shadows-of-war", "label": "Shadows of War / Malgor Saga (/join shadowflame -> /join streamwar)", "map": "shadowflame" },
+        {
+          "type": "anyOf",
+          "label": "Ultra Speaker Core Class (LR, AP, LoO, VDK, or QCM)",
+          "children": [
+            { "type": "classOwned", "name": "Legion Revenant" },
+            { "type": "classOwned", "name": "ArchPaladin" },
+            { "type": "classOwned", "name": "Lord of Order" },
+            { "type": "classOwned", "name": "Verus DoomKnight" },
+            { "type": "classOwned", "name": "Quantum Chronomancer" }
+          ]
+        },
+        { "type": "itemOwned", "name": "Scroll of Enrage" }
+      ]
+    },
+    {
+      "id": "ultra-gramiel-unlock",
+      "name": "Ultra Gramiel Unlock",
+      "category": "ultras",
+      "summary": "Weekly Celestial / Age of Ruin Ultra Boss (Crystal Phase 1 + 5.2M threshold Phase 2).",
+      "actionMap": "ultragramiel",
+      "requirements": [
+        { "type": "minLevel", "level": 100 },
+        { "type": "story", "id": "gramiel-celestial-saga", "label": "Celestial Realm / Gramiel Pre-Quests (/join ultragramiel)", "map": "ultragramiel" },
+        {
+          "type": "anyOf",
+          "label": "Ultra Gramiel Core Class (LR, AP, LoO, VDK, or CAV)",
+          "children": [
+            { "type": "classOwned", "name": "Legion Revenant" },
+            { "type": "classOwned", "name": "ArchPaladin" },
+            { "type": "classOwned", "name": "Lord of Order" },
+            { "type": "classOwned", "name": "Verus DoomKnight" },
+            { "type": "classOwned", "name": "Chaos Avenger" }
+          ]
+        },
+        { "type": "targetRef", "targetId": "forge-penitence" }
+      ]
+    }
+  ]
+}

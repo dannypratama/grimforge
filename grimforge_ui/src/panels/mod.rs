@@ -24,10 +24,11 @@ use egui::{
     Stroke, Ui, pos2, vec2,
 };
 use grimforge_core::{
-    AccountPreferences, CombatMode, CompiledBotResult, GameCatalog, NormalizedSnapshot, PresetKey,
-    RoleKey, SessionMonitor, SynergyPlan,
+    AccountPreferences, CombatMode, CompiledBotResult, GameCatalog, NormalizedSnapshot,
+    PrerequisiteCategory, PresetKey, RoleKey, SessionMonitor, SynergyPlan,
 };
 use grimlite_bot::Bot;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// Default left dock width (`455px`).
@@ -43,6 +44,13 @@ pub enum AuditTab {
     BookOfLore,
     Gaps,
     Builder,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum PartySubTab {
+    #[default]
+    UltraWarRoom,
+    SynergyPatcher,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -180,6 +188,13 @@ pub struct PanelState {
     pub session_monitor: SessionMonitor,
     pub session_now_secs: f64,
     pub farm_monitor_expanded: bool,
+    pub prereq_category_filter: Option<PrerequisiteCategory>,
+    pub prereq_hide_completed: bool,
+    pub prereq_expanded_targets: HashSet<String>,
+    pub party_sub_tab: PartySubTab,
+    pub selected_ultra_id: String,
+    pub selected_taunt_chart_idx: usize,
+    pub lfg_filled_slots: HashMap<String, Vec<bool>>,
     pub options_sub_tab: OptionsSubTab,
     pub options_search: String,
     pub codex_search: String,
@@ -220,6 +235,13 @@ impl Default for PanelState {
             session_monitor: SessionMonitor::new(),
             session_now_secs: 0.0,
             farm_monitor_expanded: false,
+            prereq_category_filter: None,
+            prereq_hide_completed: false,
+            prereq_expanded_targets: HashSet::new(),
+            party_sub_tab: PartySubTab::UltraWarRoom,
+            selected_ultra_id: "ultra-speaker".to_string(),
+            selected_taunt_chart_idx: 0,
+            lfg_filled_slots: HashMap::new(),
             options_sub_tab: OptionsSubTab::Gameplay,
             options_search: String::new(),
             codex_search: String::new(),
@@ -387,13 +409,15 @@ pub fn show_dock_panel(
                                                 s,
                                             ),
                                             RailPanel::Party => party::show(
+                                                ctx,
                                                 ui,
                                                 bot,
-                                                catalog.map(Arc::as_ref),
+                                                catalog,
                                                 bridge,
                                                 analysis.as_deref(),
                                                 all_tab_snapshots,
                                                 state,
+                                                *wide_mode,
                                                 s,
                                                 output,
                                             ),

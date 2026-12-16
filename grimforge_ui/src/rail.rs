@@ -37,7 +37,7 @@ impl RailPanel {
     pub const fn supports_wide_dock(self) -> bool {
         matches!(
             self,
-            Self::Bot | Self::Packets | Self::Tools | Self::Maid | Self::Options
+            Self::Party | Self::Bot | Self::Packets | Self::Tools | Self::Maid | Self::Options
         )
     }
 

@@ -9,11 +9,13 @@ pub mod enhancements;
 pub mod events;
 pub mod gbot;
 pub mod loadout;
+pub mod prerequisites;
 pub mod protocol_recorder;
 pub mod session;
 pub mod synergy;
 pub mod telemetry;
 pub mod types;
+pub mod war_room;
 
 use thiserror::Error;
 
@@ -48,11 +50,13 @@ pub use auditor::{
     audit_account, render_audit_markdown,
 };
 pub use catalog::{
-    BoostLadderCatalog, CatalogSummary, DailiesWeekliesCatalog, DailyWeeklyTask, DmgAllLadderEntry,
-    DropRateEntry, DropRatesCatalog, FactionCatalogEntry, FactionsCatalog, GameCatalog,
-    MissionFactionTarget, MissionSpec, MissionStep, Provenance, ProvenanceSource,
-    RacialLadderEntry, TaskCadence, UltraBossEntry, UltraBossSlot, UltrasCatalog, embedded_catalog,
-    load_embedded_catalog,
+    BoostLadderCatalog, CatalogSummary, ClassConsumablesSpec, ConsumableKind,
+    DailiesWeekliesCatalog, DailyWeeklyTask, DmgAllLadderEntry, DropRateEntry, DropRatesCatalog,
+    FactionCatalogEntry, FactionsCatalog, GameCatalog, MissionFactionTarget, MissionSpec,
+    MissionStep, PrerequisiteCategory, PrerequisiteCondition, PrerequisiteTarget,
+    PrerequisitesCatalog, Provenance, ProvenanceSource, RacialLadderEntry, TaskCadence,
+    TauntCueKind, UltraBossEntry, UltraBossSlot, UltraConsumableSpec, UltraTauntChart,
+    UltraTauntRow, UltrasCatalog, embedded_catalog, load_embedded_catalog,
 };
 pub use enhancements::{
     EnhancementPlan, EnhancementStep, EnhancementTier, LockedForgeUpgrade, OutdatedClassEntry,
@@ -75,6 +79,10 @@ pub use loadout::{
     LoadoutBundle, LoadoutPreset, PresetKey, ProtectionPolicySummary, RoleKey, SelectedGearItem,
     SolveLoadoutsInput, compute_bag_breakdown, render_lua_manifest, solve_loadouts,
 };
+pub use prerequisites::{
+    EvaluatedPrereqNode, EvaluatedPrereqTarget, TriState, evaluate_prerequisite_tree,
+    set_story_completed,
+};
 pub use protocol_recorder::{
     ProtocolDumpProvenance, ProtocolRecordLog, RecordedItemEnhancement, RecordedQuest,
     RecordedShop, RecordedShopItem,
@@ -96,4 +104,9 @@ pub use types::{
     EnhanceableSlot, EnhancementOverride, EquipmentSlot, ItemLocation, LoadoutPolicy, MonsterRace,
     NormalizedFaction, NormalizedItem, NormalizedSnapshot, Priority, RoleClassPreferences,
     SnapshotDiff, TelemetrySource,
+};
+pub use war_room::{
+    ConsumableStockStatus, EvaluatedConsumable, LfgCalloutInput, UltraConsumablesReport,
+    abbreviate_class_name, detect_default_filled_slots, evaluate_ultra_consumables,
+    format_lfg_callout,
 };

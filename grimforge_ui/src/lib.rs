@@ -113,6 +113,7 @@ pub struct ShellOutput {
     pub open_about: bool,
     pub(crate) switch_panel: Option<RailPanel>,
     pub(crate) open_protocol_recorder: bool,
+    pub(crate) request_wide_mode: Option<bool>,
 }
 
 fn shared_embedded_catalog() -> Option<Arc<GameCatalog>> {
@@ -621,6 +622,10 @@ impl GrimForgeShell {
             output.hosted_tool = None;
         }
 
+        if let Some(wide) = output.request_wide_mode {
+            self.wide_mode = wide;
+        }
+
         if output.open_protocol_recorder {
             self.active_panel = RailPanel::Tools;
             self.state.tools_sub_tab = panels::ToolsSubTab::Loaders;
@@ -788,6 +793,7 @@ mod tests {
     fn rail_groups_have_eight_split_panels() {
         assert_eq!(RailPanel::UPPER_GROUP.len(), 3);
         assert_eq!(RailPanel::LOWER_GROUP.len(), 5);
+        assert!(RailPanel::Party.supports_wide_dock());
         assert!(RailPanel::Bot.supports_wide_dock());
         assert!(RailPanel::Packets.supports_wide_dock());
         assert!(RailPanel::Tools.supports_wide_dock());
@@ -1295,5 +1301,36 @@ mod tests {
         assert_eq!(full_toasts.len(), 1);
         assert_eq!(full_toasts[0].0, ToastLevel::Error);
         assert!(full_toasts[0].1.contains("100M FULL"));
+    }
+
+    #[test]
+    fn phase3_story_override_persists_and_war_room_renders_for_single_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = crate::storage::StorageRoot::from_path(dir.path());
+        let mut prefs = AccountPreferences::for_username("war_hero");
+        grimforge_core::set_story_completed(&mut prefs, "shadows-of-war", true);
+        storage.save_preferences("war_hero", &prefs).unwrap();
+        let loaded = storage.load_preferences("war_hero").unwrap();
+        assert_eq!(loaded.completed_stories, vec!["shadows-of-war".to_string()]);
+
+        // Party -> Ultra War Room renders cleanly with 0 other tabs (single account standalone).
+        let mut shell = GrimForgeShell::new(Bot::new());
+        shell.select_panel(RailPanel::Party);
+        assert!(shell.is_dock_open());
+        assert_eq!(shell.state.party_sub_tab, panels::PartySubTab::UltraWarRoom);
+
+        let ctx = egui::Context::default();
+        let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1024.0, 620.0));
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                ..Default::default()
+            },
+            |ui| {
+                shell.show(&ctx, ui, &[]);
+            },
+        );
+        out.textures_delta.clear();
+        assert!(shell.is_dock_open());
     }
 }

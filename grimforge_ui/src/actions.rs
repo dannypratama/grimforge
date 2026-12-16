@@ -285,3 +285,27 @@ pub fn refresh_server_boosts(
 ) {
     bridge.spawn_fetch_server_boosts(Arc::clone(bot), force_refresh, ctx.clone());
 }
+
+/// Safely unbanks a single Ultra consumable/item (`transferToInv`) with non-combat guard
+/// and lightweight inventory re-sync so stock status refreshes immediately.
+pub fn unbank_consumable(
+    ctx: &Context,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    state: &PanelState,
+    item_name: String,
+) {
+    if bridge.is_busy() || item_name.trim().is_empty() {
+        return;
+    }
+    if let Some(cat) = catalog {
+        bridge.spawn_unbank_item(
+            Arc::clone(bot),
+            item_name,
+            Arc::clone(cat),
+            state.preferences.clone(),
+            ctx.clone(),
+        );
+    }
+}

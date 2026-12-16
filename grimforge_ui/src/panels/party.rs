@@ -1,24 +1,655 @@
-//! Party panel: Universal `.gbot` Patcher and Multi-Account Synergy (Maid Coordinator +
-//! Ultra Quartet Progression Split).
+//! Party panel: 2-tab Ultra War Room (`OSS-06`, `OSS-07`, `OSS-11`) & Multi-Account Synergy /
+//! Universal `.gbot` Patcher.
+//!
+//! `Ultra War Room` works standalone for a single account (never gated on `>= 2` tabs) and supports
+//! Wide dock (`760px`) for comfortable multi-column Taunt Chart inspection.
 
-use crate::bridge::{AccountAnalysis, FlashBridge};
+use crate::actions;
+use crate::bridge::{AccountAnalysis, FlashBridge, ToastLevel};
 use crate::i18n::Strings;
-use crate::panels::PanelState;
+use crate::panels::{PanelState, PartySubTab};
 use crate::rail::RailPanel;
 use crate::theme::{
     AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_primary_button, aqw_secondary_button,
     help_tooltip, kv_row, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
-use egui::{Color32, Label, RichText, Ui, vec2};
+use egui::{
+    Color32, ComboBox, Context, CornerRadius, Grid, Label, Margin, RichText, ScrollArea, Stroke,
+    Ui, vec2,
+};
 use grimforge_core::{
-    BotAdaptContext, GameCatalog, NormalizedSnapshot, PresetKey, RoleKey, patch_gbot, plan_synergy,
+    BotAdaptContext, ConsumableStockStatus, GameCatalog, LfgCalloutInput, NormalizedSnapshot,
+    PresetKey, RoleKey, TaskCadence, TauntCueKind, UltraBossEntry, detect_default_filled_slots,
+    evaluate_ultra_consumables, format_lfg_callout, patch_gbot, plan_synergy,
 };
 use grimlite_bot::Bot;
+use grimlite_bot::host::FlashArg;
+use std::collections::HashSet;
 use std::sync::Arc;
+
+fn war_pill(ui: &mut Ui, text: &str, accent: Color32) -> egui::Response {
+    egui::Frame::new()
+        .fill(Color32::from_rgba_unmultiplied(
+            accent.r(),
+            accent.g(),
+            accent.b(),
+            28,
+        ))
+        .stroke(Stroke::new(1.0, accent))
+        .corner_radius(CornerRadius::same(3))
+        .inner_margin(Margin::symmetric(5, 1))
+        .show(ui, |ui| {
+            ui.label(RichText::new(text).size(10.0).strong().color(accent));
+        })
+        .response
+}
+
+fn cue_color(cue: TauntCueKind) -> Color32 {
+    match cue {
+        TauntCueKind::Taunt | TauntCueKind::Nuke => AqwPalette::DANGER_RED,
+        TauntCueKind::Truth => AqwPalette::CLASS_CYAN,
+        TauntCueKind::Listen | TauntCueKind::Zone => AqwPalette::GOLD_SOFT,
+        TauntCueKind::Decay => AqwPalette::XP_PURPLE,
+        TauntCueKind::Warning => AqwPalette::LATENCY_YELLOW,
+        TauntCueKind::Heal => AqwPalette::ONLINE_GREEN,
+    }
+}
+
+fn cell_text_color(cell: &str, default_col: Color32) -> (Color32, bool) {
+    let upper = cell.to_ascii_uppercase();
+    if upper.contains("TAUNT") || upper.contains("STOP HEAL") || upper.contains("NO 3") {
+        (AqwPalette::DANGER_RED, true)
+    } else if upper.contains("IN ZONE") || upper.contains("SEAL") || upper.contains("HOLD") {
+        (AqwPalette::LATENCY_YELLOW, true)
+    } else if upper.contains("DECAY") {
+        (AqwPalette::XP_PURPLE, true)
+    } else if upper.contains("SYNC HEAL") || upper.contains("HEAL") {
+        (AqwPalette::ONLINE_GREEN, false)
+    } else if upper.contains("FOCUS BLADE") || upper.contains("CLEAVE") {
+        (AqwPalette::GOLD_SOFT, true)
+    } else {
+        (default_col, false)
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 pub fn show(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    analysis: Option<&AccountAnalysis>,
+    all_tab_snapshots: &[Arc<NormalizedSnapshot>],
+    state: &mut PanelState,
+    wide_mode: bool,
+    s: &Strings,
+    output: &mut ShellOutput,
+) {
+    // 2-Tab switcher: Ultra War Room (works for 1 account) | Synergy & Patcher
+    ui.columns(2, |cols| {
+        let w0 = cols[0].available_width().max(110.0);
+        if aqw_secondary_button(
+            &mut cols[0],
+            "Ultra War Room",
+            state.party_sub_tab == PartySubTab::UltraWarRoom,
+            vec2(w0, 25.0),
+        )
+        .clicked()
+        {
+            state.party_sub_tab = PartySubTab::UltraWarRoom;
+        }
+        let w1 = cols[1].available_width().max(110.0);
+        if aqw_secondary_button(
+            &mut cols[1],
+            "Synergy & Patcher",
+            state.party_sub_tab == PartySubTab::SynergyPatcher,
+            vec2(w1, 25.0),
+        )
+        .clicked()
+        {
+            state.party_sub_tab = PartySubTab::SynergyPatcher;
+        }
+    });
+
+    ui.add_space(4.0);
+
+    match state.party_sub_tab {
+        PartySubTab::UltraWarRoom => {
+            show_ultra_war_room(
+                ctx, ui, bot, catalog, bridge, analysis, state, wide_mode, s, output,
+            );
+        }
+        PartySubTab::SynergyPatcher => {
+            show_synergy_and_patcher(
+                ui,
+                bot,
+                catalog.map(Arc::as_ref),
+                bridge,
+                analysis,
+                all_tab_snapshots,
+                state,
+                s,
+                output,
+            );
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_ultra_war_room(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    analysis: Option<&AccountAnalysis>,
+    state: &mut PanelState,
+    wide_mode: bool,
+    s: &Strings,
+    output: &mut ShellOutput,
+) {
+    let Some(cat) = catalog else {
+        aqw_card(ui, |ui| {
+            ui.label(RichText::new(s.catalog_error).color(AqwPalette::DANGER_RED));
+        });
+        return;
+    };
+
+    if cat.ultras.ultras.is_empty() {
+        return;
+    }
+
+    let selected_idx = cat
+        .ultras
+        .ultras
+        .iter()
+        .position(|u| u.id == state.selected_ultra_id)
+        .unwrap_or(0);
+    let ultra: &UltraBossEntry = &cat.ultras.ultras[selected_idx];
+    if state.selected_ultra_id != ultra.id {
+        state.selected_ultra_id = ultra.id.clone();
+        state.selected_taunt_chart_idx = 0;
+    }
+
+    let active_class = analysis
+        .and_then(|a| a.enhancements.active_class.as_deref())
+        .or_else(|| {
+            analysis.and_then(|a| {
+                a.snapshot
+                    .items
+                    .iter()
+                    .find(|i| i.is_equipped && i.slot == grimforge_core::EquipmentSlot::Class)
+                    .map(|i| i.name.as_str())
+            })
+        });
+
+    let owned_classes_lower: HashSet<String> = analysis
+        .map(|a| {
+            a.snapshot
+                .items
+                .iter()
+                .filter(|i| {
+                    i.slot == grimforge_core::EquipmentSlot::Class
+                        || i.item_type.eq_ignore_ascii_case("Class")
+                })
+                .map(|i| i.name.trim().to_ascii_lowercase())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    // Boss Selector & Mechanics Header
+    section_header(ui, "ULTRA BOSS WAR ROOM");
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+            let prev_id = state.selected_ultra_id.clone();
+            ComboBox::from_id_salt("gf_ultra_boss_selector")
+                .selected_text(&ultra.name)
+                .width((ui.available_width() - 125.0).clamp(180.0, 360.0))
+                .show_ui(ui, |ui| {
+                    for entry in &cat.ultras.ultras {
+                        let cadence_tag = match entry.cadence {
+                            TaskCadence::Daily => "[Daily]",
+                            TaskCadence::Weekly => "[Weekly]",
+                        };
+                        let label = format!("{cadence_tag} {}", entry.name);
+                        let selected = entry.id == state.selected_ultra_id;
+                        if ui.selectable_label(selected, label).clicked() {
+                            state.selected_ultra_id = entry.id.clone();
+                            if state.selected_ultra_id != prev_id {
+                                state.selected_taunt_chart_idx = 0;
+                            }
+                        }
+                    }
+                });
+
+            let join_lbl = format!("/join {}", ultra.map);
+            let join_w = ((join_lbl.len() as f32) * 6.4 + 16.0).clamp(78.0, 148.0);
+            if aqw_secondary_button(ui, &join_lbl, false, vec2(join_w, 23.0)).clicked() {
+                bot.spawn_flash_action(
+                    "joinMap",
+                    vec![
+                        FlashArg::from(ultra.map.as_str()),
+                        FlashArg::from("Enter"),
+                        FlashArg::from("Spawn"),
+                    ],
+                );
+            }
+        });
+
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+            let (cad_lbl, cad_col) = match ultra.cadence {
+                TaskCadence::Daily => ("DAILY", AqwPalette::CLASS_CYAN),
+                TaskCadence::Weekly => ("WEEKLY", AqwPalette::GOLD_SOFT),
+            };
+            war_pill(ui, cad_lbl, cad_col);
+            war_pill(
+                ui,
+                &format!("Rec Lv {}+", ultra.recommended_level),
+                AqwPalette::TEXT_SECONDARY,
+            );
+            if ultra.slots.iter().any(|sl| sl.taunt) {
+                war_pill(ui, "TAUNT REQUIRED", AqwPalette::DANGER_RED);
+            }
+            if !ultra.taunt_charts.is_empty() {
+                war_pill(ui, "TAUNT CHART", AqwPalette::ONLINE_GREEN);
+            }
+        });
+
+        aqw_inset_box(ui, |ui| {
+            ui.add(
+                Label::new(
+                    RichText::new(&ultra.key_mechanics)
+                        .size(11.5)
+                        .color(AqwPalette::TEXT_PRIMARY),
+                )
+                .wrap(),
+            );
+        });
+    });
+
+    // 4-Slot Composition + LFG Role Checkboxes
+    {
+        let filled_slots = state
+            .lfg_filled_slots
+            .entry(ultra.id.clone())
+            .or_insert_with(|| detect_default_filled_slots(ultra, active_class));
+        if filled_slots.len() != ultra.slots.len() {
+            *filled_slots = detect_default_filled_slots(ultra, active_class);
+        }
+
+        section_header(ui, "4-PLAYER COMPOSITION & ROLE CHECK");
+        aqw_card(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 5.0;
+            for (idx, slot) in ultra.slots.iter().enumerate() {
+                let owned = owned_classes_lower.contains(&slot.class_name.to_ascii_lowercase());
+                aqw_inset_box(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
+                        aqw_checkbox(ui, &mut filled_slots[idx], "");
+                        ui.label(RichText::new(&slot.class_name).size(12.0).strong().color(
+                            if owned {
+                                AqwPalette::ONLINE_GREEN
+                            } else {
+                                Color32::WHITE
+                            },
+                        ));
+                        if owned {
+                            war_pill(ui, "OWNED", AqwPalette::ONLINE_GREEN);
+                        }
+                        if slot.taunt {
+                            war_pill(ui, "TAUNT", AqwPalette::DANGER_RED);
+                        }
+                        ui.label(
+                            RichText::new(&slot.role)
+                                .size(11.0)
+                                .color(AqwPalette::GOLD_SOFT),
+                        );
+                    });
+                    if !slot.required_enhancements.is_empty() {
+                        ui.label(
+                            RichText::new(format!(
+                                "Enh: {}",
+                                slot.required_enhancements.join(" / ")
+                            ))
+                            .size(10.5)
+                            .color(AqwPalette::CLASS_CYAN),
+                        );
+                    }
+                    ui.add(
+                        Label::new(
+                            RichText::new(&slot.notes)
+                                .size(10.5)
+                                .color(AqwPalette::TEXT_SECONDARY),
+                        )
+                        .wrap(),
+                    );
+                });
+            }
+        });
+    }
+
+    // Consumables Advisor (`OSS-07`) with Live Inv + Bank Stock & 1-Click Unbank
+    let consumables = evaluate_ultra_consumables(
+        ultra,
+        cat,
+        analysis.map(|a| a.snapshot.as_ref()),
+        active_class,
+    );
+    section_header(ui, "CONSUMABLES ADVISOR (INV + BANK)");
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+
+        if analysis.is_none() {
+            ui.add(
+                Label::new(
+                    RichText::new(
+                        "Sync account telemetry to check live Inventory & Bank consumable stocks.",
+                    )
+                    .size(11.0)
+                    .color(AqwPalette::TEXT_MUTED),
+                )
+                .wrap(),
+            );
+        }
+
+        if consumables.critical_taunt_missing {
+            let banner_frame = egui::Frame::new()
+                .fill(Color32::from_rgba_unmultiplied(150, 24, 24, 55))
+                .stroke(Stroke::new(1.2, AqwPalette::DANGER_RED))
+                .corner_radius(CornerRadius::same(3))
+                .inner_margin(Margin::symmetric(8, 6));
+            banner_frame.show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+                    let msg = if consumables.scroll_of_enrage_in_bank {
+                        "TAUNT ALERT: Scroll of Enrage is in Bank (0 in Inventory)! Unbank before entering."
+                    } else {
+                        "TAUNT ALERT: 0 Scroll of Enrage found! Craft at /join spellcraft before joining."
+                    };
+                    ui.add(
+                        Label::new(
+                            RichText::new(msg)
+                                .size(11.0)
+                                .strong()
+                                .color(AqwPalette::DANGER_RED),
+                        )
+                        .wrap(),
+                    );
+                    if consumables.scroll_of_enrage_in_bank {
+                        ui.add_enabled_ui(!bridge.is_busy(), |ui| {
+                            if aqw_primary_button(ui, "Unbank Scroll", vec2(104.0, 22.0)).clicked()
+                            {
+                                actions::unbank_consumable(
+                                    ctx,
+                                    bot,
+                                    Some(cat),
+                                    bridge,
+                                    state,
+                                    "Scroll of Enrage".to_string(),
+                                );
+                            }
+                        });
+                    } else if aqw_secondary_button(ui, "/join spellcraft", false, vec2(110.0, 21.0))
+                        .clicked()
+                    {
+                        bot.spawn_flash_action(
+                            "joinMap",
+                            vec![
+                                FlashArg::from("spellcraft"),
+                                FlashArg::from("Enter"),
+                                FlashArg::from("Spawn"),
+                            ],
+                        );
+                    }
+                });
+            });
+        }
+
+        let busy = bridge.is_busy();
+        for item in &consumables.items {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+                let (status_txt, status_col) = if analysis.is_none() {
+                    ("UNSYNCED".to_string(), AqwPalette::TEXT_MUTED)
+                } else {
+                    match item.status {
+                        ConsumableStockStatus::Ready => {
+                            (format!("x{} Inv", item.inv_qty), AqwPalette::ONLINE_GREEN)
+                        }
+                        ConsumableStockStatus::LowStock => (
+                            format!("LOW x{} Inv", item.inv_qty),
+                            AqwPalette::LATENCY_YELLOW,
+                        ),
+                        ConsumableStockStatus::BankOnly => (
+                            format!("x{} Bank", item.bank_qty),
+                            AqwPalette::LATENCY_YELLOW,
+                        ),
+                        ConsumableStockStatus::Missing => {
+                            ("0 MISSING".to_string(), AqwPalette::DANGER_RED)
+                        }
+                    }
+                };
+
+                war_pill(ui, &status_txt, status_col);
+                ui.label(
+                    RichText::new(&item.name)
+                        .size(11.5)
+                        .strong()
+                        .color(AqwPalette::TEXT_PRIMARY),
+                )
+                .on_hover_text(&item.note);
+                war_pill(ui, item.kind.label(), AqwPalette::TEXT_SECONDARY);
+
+                if analysis.is_some() && item.can_unbank {
+                    ui.add_enabled_ui(!busy, |ui| {
+                        if aqw_secondary_button(ui, "Unbank", false, vec2(62.0, 20.0))
+                            .on_hover_text(format!(
+                                "Move {} (x{} in Bank) to Inventory (requires non-combat).",
+                                item.name, item.bank_qty
+                            ))
+                            .clicked()
+                        {
+                            actions::unbank_consumable(
+                                ctx,
+                                bot,
+                                Some(cat),
+                                bridge,
+                                state,
+                                item.name.clone(),
+                            );
+                        }
+                    });
+                }
+            });
+        }
+    });
+
+    // Attack Pattern & Taunt Chart (`OSS-06`)
+    if !ultra.taunt_charts.is_empty() {
+        section_header(ui, "ATTACK PATTERN & TAUNT CHART");
+        aqw_card(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 5.0;
+            let chart_idx = state
+                .selected_taunt_chart_idx
+                .min(ultra.taunt_charts.len().saturating_sub(1));
+            state.selected_taunt_chart_idx = chart_idx;
+
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+                if ultra.taunt_charts.len() > 1 {
+                    for (idx, chart) in ultra.taunt_charts.iter().enumerate() {
+                        let short_lbl = if chart.name.contains("2-Taunt") {
+                            "2-Taunt Fast"
+                        } else if chart.name.contains("3/4-Taunt") {
+                            "3/4-Taunt Safe"
+                        } else {
+                            chart.name.as_str()
+                        };
+                        let w = ((short_lbl.len() as f32) * 6.5 + 18.0).clamp(84.0, 180.0);
+                        if aqw_secondary_button(ui, short_lbl, idx == chart_idx, vec2(w, 22.0))
+                            .clicked()
+                        {
+                            state.selected_taunt_chart_idx = idx;
+                        }
+                    }
+                } else {
+                    ui.label(
+                        RichText::new(&ultra.taunt_charts[chart_idx].name)
+                            .size(11.5)
+                            .strong()
+                            .color(AqwPalette::GOLD_SOFT),
+                    );
+                }
+
+                if !wide_mode
+                    && aqw_secondary_button(ui, "Expand Wide (760px)", false, vec2(138.0, 22.0))
+                        .on_hover_text(
+                            "Expand the left dock to 760px for full-width Taunt Chart view.",
+                        )
+                        .clicked()
+                {
+                    output.request_wide_mode = Some(true);
+                }
+            });
+
+            let chart = &ultra.taunt_charts[chart_idx];
+            ui.add(
+                Label::new(
+                    RichText::new(&chart.notes)
+                        .size(10.5)
+                        .color(AqwPalette::TEXT_SECONDARY),
+                )
+                .wrap(),
+            );
+
+            ScrollArea::horizontal()
+                .id_salt(("gf_ultra_taunt_chart", &ultra.id, chart_idx))
+                .show(ui, |ui| {
+                    Grid::new(("gf_ultra_taunt_grid", &ultra.id, chart_idx))
+                        .striped(true)
+                        .spacing(vec2(10.0, 5.0))
+                        .show(ui, |ui| {
+                            ui.label(
+                                RichText::new("CUE")
+                                    .size(10.0)
+                                    .strong()
+                                    .color(AqwPalette::GOLD_TEXT),
+                            );
+                            for col in &chart.columns {
+                                ui.label(
+                                    RichText::new(col)
+                                        .size(10.5)
+                                        .strong()
+                                        .color(AqwPalette::GOLD_SOFT),
+                                );
+                            }
+                            ui.end_row();
+
+                            for row in &chart.rows {
+                                war_pill(ui, row.cue.label(), cue_color(row.cue));
+                                for (c_idx, cell) in row.cells.iter().enumerate() {
+                                    let base_col = if c_idx == 0 {
+                                        Color32::WHITE
+                                    } else {
+                                        AqwPalette::TEXT_PRIMARY
+                                    };
+                                    let (col, bold) = cell_text_color(cell, base_col);
+                                    let mut rt = RichText::new(cell).size(10.5).color(col);
+                                    if bold {
+                                        rt = rt.strong();
+                                    }
+                                    ui.label(rt);
+                                }
+                                ui.end_row();
+                            }
+                        });
+                });
+        });
+    }
+
+    // 1-Click Copy LFG / SOS Callout (`OSS-11`)
+    section_header(ui, "1-CLICK COPY LFG / SOS CALLOUT");
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        let live_snap = bot.player_snapshot();
+        let live_map_name = live_snap
+            .map
+            .split('-')
+            .next()
+            .map(str::trim)
+            .filter(|m| !m.is_empty());
+        let live_room_num = bot
+            .state
+            .room_number()
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .or_else(|| {
+                live_snap
+                    .map
+                    .split_once('-')
+                    .and_then(|(_, r)| r.trim().parse::<i64>().ok())
+            });
+        let level = u16::try_from(live_snap.level)
+            .ok()
+            .filter(|&l| l > 0)
+            .or_else(|| analysis.map(|a| a.enhancements.reference_level));
+
+        let filled_snapshot = state
+            .lfg_filled_slots
+            .get(&ultra.id)
+            .cloned()
+            .unwrap_or_else(|| detect_default_filled_slots(ultra, active_class));
+        let callout = format_lfg_callout(&LfgCalloutInput {
+            ultra,
+            live_server: None,
+            preferences: &state.preferences,
+            live_map: live_map_name,
+            live_room_id: live_room_num,
+            active_class,
+            level,
+            filled_slots: &filled_snapshot,
+        });
+
+        aqw_inset_box(ui, |ui| {
+            ui.add(
+                Label::new(
+                    RichText::new(&callout)
+                        .monospace()
+                        .size(10.5)
+                        .color(AqwPalette::GOLD_SOFT),
+                )
+                .wrap(),
+            );
+        });
+
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+            if aqw_primary_button(ui, "Copy LFG Callout", vec2(138.0, 24.0)).clicked() {
+                ctx.copy_text(callout);
+                bridge.push_toast(
+                    ToastLevel::Success,
+                    format!("Copied LFG callout for {} to clipboard.", ultra.name),
+                );
+            }
+            if aqw_secondary_button(ui, "Reset Role Checks", false, vec2(126.0, 24.0)).clicked() {
+                state.lfg_filled_slots.insert(
+                    ultra.id.clone(),
+                    detect_default_filled_slots(ultra, active_class),
+                );
+            }
+        });
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_synergy_and_patcher(
     ui: &mut Ui,
     bot: &Arc<Bot>,
     catalog: Option<&GameCatalog>,

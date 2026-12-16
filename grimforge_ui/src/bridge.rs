@@ -273,6 +273,13 @@ enum BridgeCommand {
         preferences: AccountPreferences,
         ctx: Option<Context>,
     },
+    UnbankItem {
+        generation: u64,
+        item_name: String,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Option<Context>,
+    },
     Shutdown,
 }
 
@@ -653,6 +660,43 @@ impl FlashBridge {
         if let Err(err) = self.send_command(BridgeCommand::SweepUnprotectedAc {
             generation,
             candidates,
+            catalog,
+            preferences,
+            ctx,
+        }) {
+            self.set_error_message(err);
+        }
+    }
+
+    /// Queues 1-click safe Unbank (`transferToInv`) for a single consumable/item with
+    /// non-combat guard and lightweight inventory re-sync.
+    pub fn spawn_unbank_item(
+        &self,
+        bot: Arc<Bot>,
+        item_name: String,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Context,
+    ) {
+        self.ensure_transport_from_bot(&bot);
+        self.enqueue_unbank_item(item_name, catalog, preferences, Some(ctx));
+    }
+
+    pub(crate) fn enqueue_unbank_item(
+        &self,
+        item_name: String,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Option<Context>,
+    ) {
+        let generation = self.shared.current_generation();
+        {
+            let mut guard = self.shared.inner.lock();
+            guard.status = BridgeStatus::Busy(format!("Unbanking {item_name}..."));
+        }
+        if let Err(err) = self.send_command(BridgeCommand::UnbankItem {
+            generation,
+            item_name,
             catalog,
             preferences,
             ctx,
@@ -1647,6 +1691,30 @@ fn run_worker_loop(
                     Err(err) => guard.commit(BridgeStatus::Error(err)),
                 }
             }
+            BridgeCommand::UnbankItem {
+                generation,
+                item_name,
+                catalog,
+                preferences,
+                ctx,
+            } => {
+                if shared.is_stale(generation) {
+                    continue;
+                }
+                let mut guard = BusyGuard::new(&shared, generation, ctx);
+                let res = run_unbank_item_worker(
+                    transport.as_ref(),
+                    &item_name,
+                    &catalog,
+                    &preferences,
+                    &shared,
+                    generation,
+                );
+                match res {
+                    Ok(msg) => guard.commit(BridgeStatus::Ready(msg)),
+                    Err(err) => guard.commit(BridgeStatus::Error(err)),
+                }
+            }
         }
     }
 }
@@ -1875,6 +1943,44 @@ fn run_sweep_ac_worker(
     } else {
         Ok(format!("Moved {moved}/{total} AC items to Bank."))
     }
+}
+
+fn run_unbank_item_worker(
+    transport: &dyn FlashTransport,
+    item_name: &str,
+    catalog: &GameCatalog,
+    preferences: &AccountPreferences,
+    shared: &BridgeShared,
+    generation: u64,
+) -> Result<String, String> {
+    if !transport.is_logged_in() || !transport.is_connected() {
+        return Err(format!("Sign in to AQW before unbanking {item_name}."));
+    }
+    if is_in_combat(transport) {
+        return Err(format!("Exit combat before unbanking {item_name}."));
+    }
+    let _ = transport.call_str("transferToInv", &[FlashArg::from(item_name)]);
+    let moved = wait_until(
+        shared.poll.transfer_timeout,
+        shared.poll.interval,
+        shared,
+        generation,
+        || {
+            transport
+                .call_bool("hasItem", &[FlashArg::from(item_name), FlashArg::from(1)])
+                .unwrap_or(false)
+        },
+    );
+    if !moved {
+        return Err(format!(
+            "Could not unbank {item_name} (check free bag space or bank connection)."
+        ));
+    }
+    if !shared.is_stale(generation) && transport.is_connected() {
+        let _ =
+            run_lightweight_inventory_resync(transport, catalog, preferences, shared, generation);
+    }
+    Ok(format!("Unbanked {item_name} to Inventory."))
 }
 
 fn run_lightweight_inventory_resync(
@@ -3728,6 +3834,11 @@ mod tests {
                 s.game_objects
                     .insert("world.bankinfo.items".to_string(), items_json);
             }
+            if method == "transferToInv"
+                && let Some(FlashArg::String(item)) = args.first()
+            {
+                s.bool_calls.insert(format!("hasItem:{item}"), true);
+            }
             Ok(String::new())
         }
 
@@ -5341,5 +5452,85 @@ mod tests {
                 .any(|m| m == "transferToBank")
         );
         bridge.shutdown();
+    }
+
+    #[test]
+    fn unbank_consumable_blocks_in_combat_and_unbanks_cleanly_when_safe() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = Arc::new(load_embedded_catalog().unwrap());
+
+        // Case 1: In combat -> refuses cleanly without calling transferToInv.
+        let (combat_transport, combat_state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "ultra_hero".to_string(),
+                state: 2,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let combat_bridge = FlashBridge::with_transport_and_storage(
+            combat_transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        combat_bridge.enqueue_unbank_item(
+            "Scroll of Enrage".to_string(),
+            Arc::clone(&catalog),
+            AccountPreferences::for_username("ultra_hero"),
+            None,
+        );
+        wait_idle(&combat_bridge);
+        assert!(matches!(
+            combat_bridge.status(),
+            BridgeStatus::Error(ref m) if m.contains("combat")
+        ));
+        assert!(
+            !combat_state
+                .lock()
+                .called_methods
+                .iter()
+                .any(|m| m == "transferToInv")
+        );
+        combat_bridge.shutdown();
+
+        // Case 2: Out of combat -> transfers item from Bank to Inv and emits Ready status.
+        let (safe_transport, safe_state) = MockTransport::new(MockState {
+            logged_in: true,
+            connected: true,
+            snapshot: PlayerSnapshot {
+                logged_in: true,
+                username: "ultra_hero".to_string(),
+                state: 1,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let safe_bridge = FlashBridge::with_transport_and_storage(
+            safe_transport,
+            fast_poll(),
+            StorageRoot::from_path(dir.path()),
+        );
+        safe_bridge.enqueue_unbank_item(
+            "Scroll of Enrage".to_string(),
+            catalog,
+            AccountPreferences::for_username("ultra_hero"),
+            None,
+        );
+        wait_idle(&safe_bridge);
+        assert!(matches!(
+            safe_bridge.status(),
+            BridgeStatus::Ready(ref m) if m.contains("Unbanked Scroll of Enrage")
+        ));
+        assert!(
+            safe_state
+                .lock()
+                .called_methods
+                .iter()
+                .any(|m| m == "transferToInv")
+        );
+        safe_bridge.shutdown();
     }
 }

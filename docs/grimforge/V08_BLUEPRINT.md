@@ -104,17 +104,23 @@ Ikuti aturan di [AGENTS.md](../../AGENTS.md). Sebelum menulis kode di setiap Pha
 
 **Target:** Mengubah `Audit` menjadi perencana prasyarat endgame yang jujur (tanpa false-negative storyline) dan mengubah `Party` menjadi **Ultra War Room** lengkap (taunt chart + cek stok consumables + 1-klik LFG).
 
-- [ ] **Tri-State Endgame Prerequisite Dependency Tree Resolver (`OSS-25`):**
+> **Keputusan Desain Final Phase 3 (Terkunci via `grill-me`):**
+> 1. **Penempatan & UX Dependency Tree (`Audit -> Gaps`, `OSS-25`):** Ditempatkan di bagian atas sub-tab `Gaps` dengan filter kategori (*All / Forge / Classes / Boost Gear / Ultras*) + toggle **`Hide Completed`**. Semua root target **default collapsed** (1 baris ringkas `[OK]/[X]/[?]`) agar tidak menenggelamkan *Missing Core Classes* & *Tips*. Node storyline `[?] Perlu Cek Manual` memiliki checkbox manual persisten di `AccountPreferences.completed_stories` (`#[serde(default)]`) sehingga dapat ditandai `[OK] (Manual)`.
+> 2. **Skema `data/prerequisites.json` (`allOf`/`anyOf` + ~21 Target):** Mendukung node kondisi rekursif `allOf` (AND) & `anyOf` (OR) dengan pencocokan nama case-insensitive, mencakup Forge (termasuk Helm inti `Vim` & `Pneuma`), Endgame Classes (termasuk `Arcana Invoker`), Boost Gear (`+51% Weapon` & `RGoW`), dan Ultra Unlocks (`Ultra First Speaker`, `Ultra Gramiel`), dengan deteksi siklus DFS & validasi referensial di `parse_game_catalog`.
+> 3. **Ultra War Room (`Party`, `OSS-06`):** Panel `Party` dipecah menjadi 2 sub-tab (**`Ultra War Room`** | **`Synergy & Patcher`**) dan `RailPanel::Party.supports_wide_dock() = true`. Sub-tab `Ultra War Room` berjalan penuh untuk **1 akun tunggal** (tidak terblokir syarat `>= 2` tab milik Synergy). Tabel Taunt Chart berwarna (Ultra Speaker 2-Taunt & 3/4-Taunt, Ultra Gramiel, Ultra Dage, Ultra Darkon, Ultra Nulgath) dibungkus `ScrollArea::horizontal()` + tombol pintas `Expand Wide (760px)` saat `!wide_mode`.
+> 4. **Actionable Consumables & Smart LFG (`OSS-07`, `OSS-11`):** Cek stok live Inv + Bank dengan 4 status: **Ready (Hijau)**, **Low Stock (Kuning: `< 10` Scroll/Potion, `< 3` Elixir/Tonic)**, **Bank Only (Kuning + tombol 1-klik `Unbank` non-combat + Toast)**, dan **Missing (Merah + banner tegas jika boss butuh `taunt: true` & `Scroll of Enrage == 0`)**. 1-Click Copy LFG auto-centang role class aktif user dan fallback server ke `preferences.preferred_server` bila server live kosong.
+
+- [x] **Tri-State Endgame Prerequisite Dependency Tree Resolver (`OSS-25`):**
   - Buat `data/prerequisites.json` memetakan pohon syarat (`minLevel`, `requiredClasses`, `requiredItems`, `requiredFactions`, `requiresLegion`, `requiredStories` beserta jalur `/join` resmi seperti *13 Chaos Lords* & *Shadows of War / Malgor Saga*) untuk target Forge, Class Endgame, +51%/RGoW, dan Ultra Boss unlocks.
   - Engine murni di `grimforge_core` mengevaluasi setiap simpul terhadap `AccountSnapshot` dengan status **Tri-State**:
     - **`[✓] Terpenuhi`** (terbukti di snapshot)
     - **`[✗] Belum`** (terbukti kurang di snapshot)
     - **`[?] Perlu Cek Manual`** (untuk `requiredStories` yang belum punya pemetaan bitstring/quest live)
   - Render pohon interaktif di panel `Audit` dengan tombol aksi langsung (`/join`, `Open Mission`, `Open Forge`).
-- [ ] **Ultra Boss Attack Pattern & Taunt Chart (`OSS-06`):**
+- [x] **Ultra Boss Attack Pattern & Taunt Chart (`OSS-06`):**
   - Perluas `data/ultras.json` dengan jadwal loop serangan multi-kolom (*Warning / Taunt / Zone / Decay / Truth / Listen*) untuk Ultra tersulit (**Ultra Speaker 2-man & 3-man**, **Ultra Gramiel**, **Ultra Dage**, **Ultra Darkon**), terinspirasi format MIT `aqw-lodestar`.
   - Render tabel berwarna di `panels/party.rs` di samping komposisi 4-class & Maid Synergy (tanpa jendela overlay eksternal).
-- [ ] **Boss-Specific Consumables Advisor & 1-Click Copy LFG (`OSS-07`, `OSS-11`):**
+- [x] **Boss-Specific Consumables Advisor & 1-Click Copy LFG (`OSS-07`, `OSS-11`):**
   - Tambahkan field opsional `consumables` (`elixir`, `tonic`, `potion`) pada recipe mode `Ultra` / `Solo` di `data/classes.json` & `data/ultras.json` (*Scroll of Enrage*, *Fate Tonic*, *Potent Malevolence Elixir*, *Felicitous Philtre*).
   - Cek stok consumables secara live di Inventory + Bank → tampilkan peringatan tegas jika *Scroll of Enrage* atau potion inti kosong sebelum masuk Ultra!
   - Tambahkan tombol **1-Click Copy SOS / LFG Callout** (`OSS-11`) di `panels/party.rs` (100% lokal, otomatis terisi server, `/join map-roomId`, class aktif, dan role Ultra yang masih kosong).

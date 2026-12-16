@@ -319,6 +319,9 @@ pub struct AccountPreferences {
     /// Whether to fetch active AQW server boosts from `artix.com/calendar/` (cached 12h, opt-out).
     #[serde(default = "default_true")]
     pub fetch_live_server_boosts: bool,
+    /// Storyline IDs explicitly marked completed by the player in the Tri-State Dependency Tree.
+    #[serde(default)]
+    pub completed_stories: Vec<String>,
 }
 
 impl AccountPreferences {
@@ -337,6 +340,7 @@ impl AccountPreferences {
             claimed_milestones: Vec::new(),
             legion_member_override: None,
             fetch_live_server_boosts: true,
+            completed_stories: Vec::new(),
         }
     }
 }

@@ -20,11 +20,12 @@ use egui::{
 use grimforge_core::catalog::{ClassTier, MissionStep};
 use grimforge_core::{
     AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, DropRateEntry, EnhanceableSlot,
-    EquipmentSlot, GameCatalog, ItemLocation, MissionReadiness, PresetKey, Priority, SnapshotDiff,
-    TipAction, YearsSource, active_seasonal_reminders, compile_mission_spec, compute_bag_breakdown,
-    compute_est_resets, evaluate_boost_stack_opportunities, evaluate_mission_readiness,
-    evaluate_near_cap_alerts, export_ai_context_prompt_with_goal, format_active_duration,
-    format_countdown, format_rate_per_hour, parse_and_compile_ai_plan,
+    EquipmentSlot, EvaluatedPrereqNode, GameCatalog, ItemLocation, MissionReadiness,
+    PrerequisiteCategory, PresetKey, Priority, SnapshotDiff, TipAction, TriState, YearsSource,
+    active_seasonal_reminders, compile_mission_spec, compute_bag_breakdown, compute_est_resets,
+    evaluate_boost_stack_opportunities, evaluate_mission_readiness, evaluate_near_cap_alerts,
+    evaluate_prerequisite_tree, export_ai_context_prompt_with_goal, format_active_duration,
+    format_countdown, format_rate_per_hour, parse_and_compile_ai_plan, set_story_completed,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -241,7 +242,7 @@ pub fn show(
         AuditTab::BookOfLore => {
             show_book_of_lore_tab(ctx, ui, bot, catalog, bridge, data, state, s);
         }
-        AuditTab::Gaps => show_gaps_tab(ctx, ui, bot, catalog, bridge, data, state, s),
+        AuditTab::Gaps => show_gaps_tab(ctx, ui, bot, catalog, bridge, data, state, s, output),
         AuditTab::Builder => {
             show_builder_tab(
                 ui,
@@ -1278,8 +1279,13 @@ fn show_gaps_tab(
     data: &AccountAnalysis,
     state: &mut PanelState,
     s: &Strings,
+    output: &mut ShellOutput,
 ) {
     let report = &data.audit;
+
+    if let Some(cat) = catalog {
+        show_prerequisite_tree_section(ui, bot, cat, bridge, data, state, output);
+    }
 
     section_header(ui, s.sec_missing_classes);
     aqw_card(ui, |ui| {
@@ -1446,6 +1452,245 @@ fn show_gaps_tab(
             });
         }
     });
+}
+
+fn tri_state_color(status: TriState) -> Color32 {
+    match status {
+        TriState::Satisfied => AqwPalette::ONLINE_GREEN,
+        TriState::Missing => AqwPalette::DANGER_RED,
+        TriState::ManualCheck => AqwPalette::LATENCY_YELLOW,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_prerequisite_tree_section(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    cat: &Arc<GameCatalog>,
+    bridge: &FlashBridge,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    output: &mut ShellOutput,
+) {
+    let tree = evaluate_prerequisite_tree(
+        cat,
+        &data.snapshot,
+        &state.preferences,
+        data.enhancements.reference_level,
+        data.audit.is_legion_member,
+    );
+
+    section_header(ui, "ENDGAME DEPENDENCY TREE");
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+
+        // Category filter strip + Hide Completed toggle.
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+            if aqw_secondary_button(
+                ui,
+                "All",
+                state.prereq_category_filter.is_none(),
+                vec2(42.0, 21.0),
+            )
+            .clicked()
+            {
+                state.prereq_category_filter = None;
+            }
+            for category in PrerequisiteCategory::ALL {
+                let lbl = category.label();
+                let w = ((lbl.len() as f32) * 6.5 + 16.0).clamp(56.0, 96.0);
+                if aqw_secondary_button(
+                    ui,
+                    lbl,
+                    state.prereq_category_filter == Some(category),
+                    vec2(w, 21.0),
+                )
+                .clicked()
+                {
+                    state.prereq_category_filter = Some(category);
+                }
+            }
+        });
+
+        aqw_checkbox(
+            ui,
+            &mut state.prereq_hide_completed,
+            "Hide Completed Targets",
+        );
+
+        let mut story_toggles: Vec<(String, bool)> = Vec::new();
+        let mut shown_count = 0usize;
+
+        for target in &tree {
+            if let Some(filter) = state.prereq_category_filter
+                && target.category != filter
+            {
+                continue;
+            }
+            let is_completed = target.already_completed || target.status == TriState::Satisfied;
+            if state.prereq_hide_completed && is_completed {
+                continue;
+            }
+            shown_count += 1;
+
+            let expanded = state.prereq_expanded_targets.contains(&target.id);
+            let toggle_prefix = if expanded { "v" } else { ">" };
+            let status_col = tri_state_color(target.status);
+            let progress_badge = if target.already_completed {
+                "[DONE]".to_string()
+            } else {
+                let mut parts = Vec::new();
+                parts.push(format!("{} OK", target.ok_count));
+                if target.missing_count > 0 {
+                    parts.push(format!("{} X", target.missing_count));
+                }
+                if target.manual_count > 0 {
+                    parts.push(format!("{} ?", target.manual_count));
+                }
+                format!("[{}]", parts.join(" | "))
+            };
+
+            aqw_inset_box(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+                    let btn_lbl = format!("{toggle_prefix} {}", target.name);
+                    let btn_w = (ui.available_width() - 122.0).clamp(150.0, 290.0);
+                    if aqw_secondary_button(ui, &btn_lbl, expanded, vec2(btn_w, 22.0)).clicked() {
+                        if expanded {
+                            state.prereq_expanded_targets.remove(&target.id);
+                        } else {
+                            state.prereq_expanded_targets.insert(target.id.clone());
+                        }
+                    }
+                    pill(ui, &progress_badge, status_col);
+                });
+
+                if expanded {
+                    wrap_label(
+                        ui,
+                        RichText::new(&target.summary)
+                            .size(11.0)
+                            .color(AqwPalette::TEXT_SECONDARY),
+                    );
+
+                    // Direct action shortcuts for this target.
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                        let join_lbl = format!("/join {}", target.action_map);
+                        let join_w = ((join_lbl.len() as f32) * 6.4 + 14.0).clamp(72.0, 140.0);
+                        if aqw_secondary_button(ui, &join_lbl, false, vec2(join_w, 20.0)).clicked()
+                        {
+                            bot.spawn_flash_action(
+                                "joinMap",
+                                vec![
+                                    FlashArg::from(target.action_map.as_str()),
+                                    FlashArg::from("Enter"),
+                                    FlashArg::from("Spawn"),
+                                ],
+                            );
+                        }
+                        if let Some(mid) = &target.mission_id
+                            && aqw_secondary_button(ui, "Build Mission", false, vec2(96.0, 20.0))
+                                .clicked()
+                        {
+                            state.selected_mission_id = mid.clone();
+                            state.audit_tab = AuditTab::Builder;
+                            rebuild_selected_mission(Some(cat.as_ref()), data, state, bridge);
+                        }
+                        if target.category == PrerequisiteCategory::Forge
+                            && aqw_secondary_button(ui, "Open Forge", false, vec2(84.0, 20.0))
+                                .clicked()
+                        {
+                            output.switch_panel = Some(RailPanel::Loadout);
+                        }
+                    });
+
+                    // Recursive Tri-State prerequisite nodes.
+                    for node in &target.nodes {
+                        render_prereq_node(ui, bot, node, 0, &mut story_toggles);
+                    }
+                }
+            });
+        }
+
+        if shown_count == 0 {
+            wrap_label(
+                ui,
+                RichText::new("All targets in this filter are completed.")
+                    .size(11.5)
+                    .color(AqwPalette::ONLINE_GREEN),
+            );
+        }
+
+        if !story_toggles.is_empty() {
+            for (story_id, completed) in story_toggles {
+                set_story_completed(&mut state.preferences, &story_id, completed);
+            }
+            bridge.recompute_with_preferences(cat, &state.preferences);
+        }
+    });
+}
+
+fn render_prereq_node(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    node: &EvaluatedPrereqNode,
+    depth: usize,
+    story_toggles: &mut Vec<(String, bool)>,
+) {
+    let indent = (depth as f32) * 14.0;
+    let col = tri_state_color(node.status);
+    let tag = if node.manual_override {
+        "[OK (Manual)]"
+    } else {
+        node.status.tag()
+    };
+
+    ui.horizontal_wrapped(|ui| {
+        if indent > 0.0 {
+            ui.add_space(indent);
+        }
+        ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+        if let Some(story_id) = &node.story_id {
+            let mut checked = node.manual_override;
+            if aqw_checkbox(ui, &mut checked, "").changed() {
+                story_toggles.push((story_id.clone(), checked));
+            }
+        }
+        pill(ui, tag, col);
+        ui.label(
+            RichText::new(&node.label)
+                .size(11.0)
+                .color(AqwPalette::TEXT_PRIMARY),
+        );
+        if !node.detail.is_empty() {
+            ui.label(
+                RichText::new(format!("({})", node.detail))
+                    .size(10.0)
+                    .color(AqwPalette::TEXT_MUTED),
+            );
+        }
+        if let Some(map) = &node.action_map {
+            let lbl = format!("/join {map}");
+            let w = ((lbl.len() as f32) * 6.0 + 12.0).clamp(64.0, 126.0);
+            if aqw_secondary_button(ui, &lbl, false, vec2(w, 18.0)).clicked() {
+                bot.spawn_flash_action(
+                    "joinMap",
+                    vec![
+                        FlashArg::from(map.as_str()),
+                        FlashArg::from("Enter"),
+                        FlashArg::from("Spawn"),
+                    ],
+                );
+            }
+        }
+    });
+
+    for child in &node.children {
+        render_prereq_node(ui, bot, child, depth + 1, story_toggles);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

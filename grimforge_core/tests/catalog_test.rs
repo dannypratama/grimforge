@@ -135,6 +135,7 @@ fn rejects_malformed_catalog_input_with_clear_error() {
         dailies_weeklies: "{}",
         ultras: "{}",
         drop_rates: "{}",
+        prerequisites: "{}",
         missions: &[],
     })
     .expect_err("malformed catalog must error");

@@ -18,6 +18,7 @@ const FACTIONS_JSON: &str = include_str!("../../data/factions.json");
 const DAILIES_WEEKLIES_JSON: &str = include_str!("../../data/dailies-weeklies.json");
 const ULTRAS_JSON: &str = include_str!("../../data/ultras.json");
 const DROP_RATES_JSON: &str = include_str!("../../data/drop-rates.json");
+const PREREQUISITES_JSON: &str = include_str!("../../data/prerequisites.json");
 
 const MISSION_ARCHPALADIN_PREP_JSON: &str =
     include_str!("../../data/missions/archpaladin-prep.json");
@@ -207,6 +208,17 @@ pub struct SkillStep {
     pub safe_value: Option<i32>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClassConsumablesSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elixir: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tonic: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub potion: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClassCatalogEntry {
@@ -217,6 +229,8 @@ pub struct ClassCatalogEntry {
     pub enhancement_recipe_id: String,
     #[serde(default)]
     pub mode_recipes: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consumables: Option<ClassConsumablesSpec>,
     pub prerequisites: Vec<String>,
     pub skill_rotation: Vec<SkillStep>,
     #[serde(default)]
@@ -406,6 +420,91 @@ pub struct UltraBossSlot {
     pub notes: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ConsumableKind {
+    Scroll,
+    Potion,
+    Elixir,
+    Tonic,
+}
+
+impl ConsumableKind {
+    /// Minimum safe Inventory stack before flagging `LowStock` (`< 10` Scroll/Potion, `< 3` Elixir/Tonic).
+    #[must_use]
+    pub const fn low_stock_threshold(self) -> i64 {
+        match self {
+            Self::Scroll | Self::Potion => 10,
+            Self::Elixir | Self::Tonic => 3,
+        }
+    }
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Scroll => "Scroll",
+            Self::Potion => "Potion",
+            Self::Elixir => "Elixir",
+            Self::Tonic => "Tonic",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UltraConsumableSpec {
+    pub name: String,
+    pub kind: ConsumableKind,
+    #[serde(default)]
+    pub required_for_taunt: bool,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TauntCueKind {
+    Taunt,
+    Truth,
+    Listen,
+    Zone,
+    Decay,
+    Warning,
+    Heal,
+    Nuke,
+}
+
+impl TauntCueKind {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Taunt => "TAUNT",
+            Self::Truth => "TRUTH",
+            Self::Listen => "LISTEN",
+            Self::Zone => "ZONE",
+            Self::Decay => "DECAY",
+            Self::Warning => "WARN",
+            Self::Heal => "HEAL",
+            Self::Nuke => "NUKE",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UltraTauntRow {
+    pub cue: TauntCueKind,
+    pub cells: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UltraTauntChart {
+    pub name: String,
+    pub notes: String,
+    pub columns: Vec<String>,
+    pub rows: Vec<UltraTauntRow>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UltraBossEntry {
@@ -416,6 +515,10 @@ pub struct UltraBossEntry {
     pub recommended_level: u16,
     pub slots: Vec<UltraBossSlot>,
     pub key_mechanics: String,
+    #[serde(default)]
+    pub consumables: Vec<UltraConsumableSpec>,
+    #[serde(default)]
+    pub taunt_charts: Vec<UltraTauntChart>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -544,6 +647,95 @@ pub struct DropRatesCatalog {
     pub items: BTreeMap<String, DropRateEntry>,
 }
 
+/// Top-level endgame dependency category (`OSS-25`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrerequisiteCategory {
+    Forge,
+    Classes,
+    BoostGear,
+    Ultras,
+}
+
+impl PrerequisiteCategory {
+    pub const ALL: [Self; 4] = [Self::Forge, Self::Classes, Self::BoostGear, Self::Ultras];
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Forge => "Forge",
+            Self::Classes => "Classes",
+            Self::BoostGear => "Boost Gear",
+            Self::Ultras => "Ultras",
+        }
+    }
+}
+
+/// Recursive Tri-State prerequisite condition node (`OSS-25`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum PrerequisiteCondition {
+    MinLevel {
+        level: u16,
+    },
+    RequiresLegion,
+    ClassOwned {
+        name: String,
+    },
+    ItemOwned {
+        name: String,
+    },
+    ForgeUnlocked {
+        name: String,
+    },
+    FactionRank {
+        name: String,
+        rank: u8,
+    },
+    Story {
+        id: String,
+        label: String,
+        map: String,
+    },
+    TargetRef {
+        #[serde(rename = "targetId")]
+        target_id: String,
+    },
+    AllOf {
+        label: String,
+        children: Vec<PrerequisiteCondition>,
+    },
+    AnyOf {
+        label: String,
+        children: Vec<PrerequisiteCondition>,
+    },
+}
+
+/// Root endgame target in `data/prerequisites.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrerequisiteTarget {
+    pub id: String,
+    pub name: String,
+    pub category: PrerequisiteCategory,
+    pub summary: String,
+    pub action_map: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completion_check: Option<PrerequisiteCondition>,
+    pub requirements: Vec<PrerequisiteCondition>,
+}
+
+/// Endgame prerequisite dependency tree catalog (`data/prerequisites.json`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrerequisitesCatalog {
+    pub schema_version: u32,
+    pub provenance: Provenance,
+    pub targets: Vec<PrerequisiteTarget>,
+}
+
 /// Complete validated GrimForge knowledge catalog.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameCatalog {
@@ -558,6 +750,7 @@ pub struct GameCatalog {
     pub dailies_weeklies: DailiesWeekliesCatalog,
     pub ultras: UltrasCatalog,
     pub drop_rates: DropRatesCatalog,
+    pub prerequisites: PrerequisitesCatalog,
     pub missions: Vec<MissionSpec>,
 }
 
@@ -575,6 +768,7 @@ pub struct CatalogSummary {
     pub dailies_weeklies: usize,
     pub ultras: usize,
     pub drop_rates: usize,
+    pub prerequisites: usize,
     pub missions: usize,
 }
 
@@ -593,6 +787,7 @@ impl GameCatalog {
             dailies_weeklies: self.dailies_weeklies.tasks.len(),
             ultras: self.ultras.ultras.len(),
             drop_rates: self.drop_rates.items.len(),
+            prerequisites: self.prerequisites.targets.len(),
             missions: self.missions.len(),
         }
     }
@@ -628,6 +823,7 @@ pub struct RawCatalogJson<'a> {
     pub dailies_weeklies: &'a str,
     pub ultras: &'a str,
     pub drop_rates: &'a str,
+    pub prerequisites: &'a str,
     pub missions: &'a [(&'static str, &'a str)],
 }
 
@@ -679,6 +875,9 @@ pub fn parse_game_catalog(raw: &RawCatalogJson<'_>) -> Result<GameCatalog, CoreE
     let drop_rates: DropRatesCatalog = parse_json("drop-rates.json", raw.drop_rates)?;
     check_schema_version("drop-rates.json", drop_rates.schema_version)?;
 
+    let prerequisites: PrerequisitesCatalog = parse_json("prerequisites.json", raw.prerequisites)?;
+    check_schema_version("prerequisites.json", prerequisites.schema_version)?;
+
     let mut missions = Vec::with_capacity(raw.missions.len());
     for &(name, json) in raw.missions {
         let spec: MissionSpec = parse_json(name, json)?;
@@ -694,6 +893,7 @@ pub fn parse_game_catalog(raw: &RawCatalogJson<'_>) -> Result<GameCatalog, CoreE
         &factions,
         &dailies_weeklies,
         &ultras,
+        &prerequisites,
         &missions,
     )?;
 
@@ -709,6 +909,7 @@ pub fn parse_game_catalog(raw: &RawCatalogJson<'_>) -> Result<GameCatalog, CoreE
         dailies_weeklies,
         ultras,
         drop_rates,
+        prerequisites,
         missions,
     })
 }
@@ -722,6 +923,7 @@ fn validate_catalog_integrity(
     factions: &FactionsCatalog,
     dailies_weeklies: &DailiesWeekliesCatalog,
     ultras: &UltrasCatalog,
+    prerequisites: &PrerequisitesCatalog,
     missions: &[MissionSpec],
 ) -> Result<(), CoreError> {
     if !enhancements.recipes.contains_key("physical_lucky") {
@@ -947,6 +1149,196 @@ fn validate_catalog_integrity(
                 }
             }
         }
+        for chart in &ultra.taunt_charts {
+            if chart.columns.is_empty() {
+                return Err(CoreError::CatalogValidation(format!(
+                    "ultra boss '{}' taunt chart '{}' must define at least one column",
+                    ultra.id, chart.name
+                )));
+            }
+            for (row_idx, row) in chart.rows.iter().enumerate() {
+                if row.cells.len() != chart.columns.len() {
+                    return Err(CoreError::CatalogValidation(format!(
+                        "ultra boss '{}' taunt chart '{}' row {} has {} cells (expected {})",
+                        ultra.id,
+                        chart.name,
+                        row_idx,
+                        row.cells.len(),
+                        chart.columns.len()
+                    )));
+                }
+            }
+        }
+    }
+
+    validate_prerequisites_integrity(prerequisites, enhancements, &seen_classes, &mission_ids)?;
+
+    Ok(())
+}
+
+fn validate_prerequisites_integrity(
+    prerequisites: &PrerequisitesCatalog,
+    enhancements: &EnhancementsCatalog,
+    seen_classes: &HashSet<String>,
+    mission_ids: &HashSet<&str>,
+) -> Result<(), CoreError> {
+    let mut target_map: HashMap<&str, &PrerequisiteTarget> = HashMap::new();
+    for target in &prerequisites.targets {
+        if target_map.insert(target.id.as_str(), target).is_some() {
+            return Err(CoreError::CatalogValidation(format!(
+                "duplicate prerequisite target id '{}' in prerequisites.json",
+                target.id
+            )));
+        }
+        if let Some(mid) = &target.mission_id
+            && !mission_ids.contains(mid.as_str())
+        {
+            return Err(CoreError::CatalogValidation(format!(
+                "prerequisite target '{}' references unknown missionId '{mid}'",
+                target.id
+            )));
+        }
+    }
+
+    let forge_keys_lower: HashSet<String> = enhancements
+        .tiers
+        .forge
+        .keys()
+        .map(|k| k.to_ascii_lowercase())
+        .collect();
+
+    fn validate_condition(
+        owner_id: &str,
+        cond: &PrerequisiteCondition,
+        target_map: &HashMap<&str, &PrerequisiteTarget>,
+        seen_classes: &HashSet<String>,
+        forge_keys_lower: &HashSet<String>,
+    ) -> Result<(), CoreError> {
+        match cond {
+            PrerequisiteCondition::ClassOwned { name } => {
+                if !seen_classes.contains(&name.to_ascii_lowercase()) {
+                    return Err(CoreError::CatalogValidation(format!(
+                        "prerequisite target '{owner_id}' references unknown class '{name}'"
+                    )));
+                }
+            }
+            PrerequisiteCondition::ForgeUnlocked { name } => {
+                if !forge_keys_lower.contains(&name.to_ascii_lowercase()) {
+                    return Err(CoreError::CatalogValidation(format!(
+                        "prerequisite target '{owner_id}' references unknown Forge '{name}'"
+                    )));
+                }
+            }
+            PrerequisiteCondition::TargetRef { target_id } => {
+                if !target_map.contains_key(target_id.as_str()) {
+                    return Err(CoreError::CatalogValidation(format!(
+                        "prerequisite target '{owner_id}' references unknown targetId '{target_id}'"
+                    )));
+                }
+            }
+            PrerequisiteCondition::AllOf { label, children }
+            | PrerequisiteCondition::AnyOf { label, children } => {
+                if children.is_empty() {
+                    return Err(CoreError::CatalogValidation(format!(
+                        "prerequisite target '{owner_id}' composite '{label}' cannot be empty"
+                    )));
+                }
+                for child in children {
+                    validate_condition(
+                        owner_id,
+                        child,
+                        target_map,
+                        seen_classes,
+                        forge_keys_lower,
+                    )?;
+                }
+            }
+            PrerequisiteCondition::Story { id, .. } => {
+                if id.trim().is_empty() {
+                    return Err(CoreError::CatalogValidation(format!(
+                        "prerequisite target '{owner_id}' contains a story node with empty id"
+                    )));
+                }
+            }
+            PrerequisiteCondition::MinLevel { .. }
+            | PrerequisiteCondition::RequiresLegion
+            | PrerequisiteCondition::ItemOwned { .. }
+            | PrerequisiteCondition::FactionRank { .. } => {}
+        }
+        Ok(())
+    }
+
+    for target in &prerequisites.targets {
+        if let Some(check) = &target.completion_check {
+            validate_condition(
+                &target.id,
+                check,
+                &target_map,
+                seen_classes,
+                &forge_keys_lower,
+            )?;
+        }
+        for req in &target.requirements {
+            validate_condition(
+                &target.id,
+                req,
+                &target_map,
+                seen_classes,
+                &forge_keys_lower,
+            )?;
+        }
+    }
+
+    // DFS cycle detection across `targetRef` dependency graph.
+    fn collect_target_refs<'a>(cond: &'a PrerequisiteCondition, out: &mut Vec<&'a str>) {
+        match cond {
+            PrerequisiteCondition::TargetRef { target_id } => out.push(target_id.as_str()),
+            PrerequisiteCondition::AllOf { children, .. }
+            | PrerequisiteCondition::AnyOf { children, .. } => {
+                for child in children {
+                    collect_target_refs(child, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // 0 = unvisited, 1 = visiting (on active stack), 2 = visited
+    let mut color: HashMap<&str, u8> = HashMap::new();
+    fn dfs<'a>(
+        node: &'a str,
+        target_map: &HashMap<&'a str, &'a PrerequisiteTarget>,
+        color: &mut HashMap<&'a str, u8>,
+    ) -> Result<(), CoreError> {
+        color.insert(node, 1);
+        if let Some(target) = target_map.get(node) {
+            let mut refs = Vec::new();
+            if let Some(check) = &target.completion_check {
+                collect_target_refs(check, &mut refs);
+            }
+            for req in &target.requirements {
+                collect_target_refs(req, &mut refs);
+            }
+            for next in refs {
+                match color.get(next).copied().unwrap_or(0) {
+                    1 => {
+                        return Err(CoreError::CatalogValidation(format!(
+                            "cycle detected in prerequisites.json: '{node}' -> '{next}'"
+                        )));
+                    }
+                    0 => dfs(next, target_map, color)?,
+                    _ => {}
+                }
+            }
+        }
+        color.insert(node, 2);
+        Ok(())
+    }
+
+    for target in &prerequisites.targets {
+        if color.get(target.id.as_str()).copied().unwrap_or(0) == 0 {
+            dfs(target.id.as_str(), &target_map, &mut color)?;
+        }
     }
 
     Ok(())
@@ -1025,6 +1417,7 @@ pub fn load_embedded_catalog() -> Result<GameCatalog, CoreError> {
         dailies_weeklies: DAILIES_WEEKLIES_JSON,
         ultras: ULTRAS_JSON,
         drop_rates: DROP_RATES_JSON,
+        prerequisites: PREREQUISITES_JSON,
         missions: EMBEDDED_MISSIONS,
     })
 }
@@ -1053,6 +1446,7 @@ mod tests {
         assert!(summary.dailies_weeklies >= 10);
         assert!(summary.ultras >= 13);
         assert!(summary.drop_rates >= 50);
+        assert!(summary.prerequisites >= 20);
         assert!(catalog.lookup_drop_rate("diamond of nulgath").is_some());
         assert!(catalog.lookup_drop_rate("Tainted Gem (Misc)").is_some());
         assert!(
@@ -1133,6 +1527,7 @@ mod tests {
             dailies_weeklies: DAILIES_WEEKLIES_JSON,
             ultras: ULTRAS_JSON,
             drop_rates: DROP_RATES_JSON,
+            prerequisites: PREREQUISITES_JSON,
             missions: &[],
         })
         .expect_err("schemaVersion 99 must fail validation");
@@ -1161,6 +1556,7 @@ mod tests {
             dailies_weeklies: DAILIES_WEEKLIES_JSON,
             ultras: &bad_ultras,
             drop_rates: DROP_RATES_JSON,
+            prerequisites: PREREQUISITES_JSON,
             missions: &[
                 ("missions/bboa-aranx.json", MISSION_BBOA_ARANX_JSON),
                 (
@@ -1192,5 +1588,74 @@ mod tests {
         .expect_err("unknown class in ultras.json must fail referential validation");
 
         assert!(err.to_string().contains("NonExistentClass"));
+    }
+
+    #[test]
+    fn rejects_cyclic_prerequisites_graph() {
+        let cyclic = r#"{
+            "schemaVersion": 1,
+            "provenance": { "verified": false, "source": "aqw-hub", "verifiedAt": "2026-12-16" },
+            "targets": [
+                {
+                    "id": "node-a",
+                    "name": "Node A",
+                    "category": "forge",
+                    "summary": "A",
+                    "actionMap": "forge",
+                    "requirements": [{ "type": "targetRef", "targetId": "node-b" }]
+                },
+                {
+                    "id": "node-b",
+                    "name": "Node B",
+                    "category": "forge",
+                    "summary": "B",
+                    "actionMap": "forge",
+                    "requirements": [{ "type": "targetRef", "targetId": "node-a" }]
+                }
+            ]
+        }"#;
+        let err = parse_game_catalog(&RawCatalogJson {
+            milestones: MILESTONES_JSON,
+            enhancements: ENHANCEMENTS_JSON,
+            classes: CLASSES_JSON,
+            shops: SHOPS_JSON,
+            secrets: SECRETS_JSON,
+            ioda_picks: IODA_PICKS_JSON,
+            boost_ladder: BOOST_LADDER_JSON,
+            factions: FACTIONS_JSON,
+            dailies_weeklies: DAILIES_WEEKLIES_JSON,
+            ultras: ULTRAS_JSON,
+            drop_rates: DROP_RATES_JSON,
+            prerequisites: cyclic,
+            missions: &[
+                ("missions/bboa-aranx.json", MISSION_BBOA_ARANX_JSON),
+                (
+                    "missions/blod-spirit-orbs.json",
+                    MISSION_BLOD_SPIRIT_ORBS_JSON,
+                ),
+                (
+                    "missions/timeinn-exalted-apotheosis.json",
+                    MISSION_TIMEINN_EXALTED_JSON,
+                ),
+                (
+                    "missions/void-aura-daily.json",
+                    MISSION_VOID_AURA_DAILY_JSON,
+                ),
+                (
+                    "missions/rep-blacksmithing.json",
+                    MISSION_REP_BLACKSMITHING_JSON,
+                ),
+                ("missions/rep-arcangrove.json", MISSION_REP_ARCANGROVE_JSON),
+                ("missions/rep-mythsong.json", MISSION_REP_MYTHSONG_JSON),
+                ("missions/rep-brightoak.json", MISSION_REP_BRIGHTOAK_JSON),
+                ("missions/rep-good.json", MISSION_REP_GOOD_JSON),
+                ("missions/rep-evil.json", MISSION_REP_EVIL_JSON),
+                ("missions/rep-doomwood.json", MISSION_REP_DOOMWOOD_JSON),
+                ("missions/rep-chaos.json", MISSION_REP_CHAOS_JSON),
+                ("missions/rep-ravenloss.json", MISSION_REP_RAVENLOSS_JSON),
+            ],
+        })
+        .expect_err("cyclic prerequisites graph must fail validation");
+        assert!(err.to_string().contains("cycle detected"));
     }
 }

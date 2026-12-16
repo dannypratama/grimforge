@@ -3,8 +3,8 @@
   "provenance": {
     "verified": false,
     "source": "aqw-hub",
-    "verifiedAt": "2026-12-15",
-    "notes": "Standard 4-player Ultra Boss compositions, taunt/support assignments, and Forge/Awe enhancement guidelines."
+    "verifiedAt": "2026-12-16",
+    "notes": "Standard 4-player Ultra Boss compositions, taunt/support assignments, Forge/Awe guidelines, consumables recommendations, and multi-column attack/taunt loop charts."
   },
   "ultras": [
     {
@@ -19,7 +19,12 @@
         { "role": "AoE DPS / Orb Taunt", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Focus Fire Orbs first while taunting Tyndarius or opposite orb." },
         { "role": "Flex DPS / Support", "className": "Chaos Avenger", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternative: StoneCrusher or Verus DoomKnight." }
       ],
-      "keyMechanics": "Destroy both Fire Orbs before burning Tyndarius; taunt boss/orbs with Scroll of Enrage so buffs stay intact."
+      "keyMechanics": "Destroy both Fire Orbs before burning Tyndarius; taunt boss/orbs with Scroll of Enrage so buffs stay intact.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Mandatory for orb/boss taunt slots so debuffs do not wipe the party." },
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+20% LUK for physical DPS/taunters (AP, CAV, VDK)." },
+        { "name": "Potent Battle Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% physical damage for faster Fire Orb clears." }
+      ]
     },
     {
       "id": "champion-drakath",
@@ -33,7 +38,12 @@
         { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep all buffs rolling and heal immediately after threshold nukes." },
         { "role": "Support / Mana & Haste", "className": "StoneCrusher", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Alternative: Legion Revenant or LightCaster for faster sub-2M burn." }
       ],
-      "keyMechanics": "Every 2M HP Drakath casts a massive nuke that must be taunted by Chaos Avenger/taunter; burst rapidly below 2M HP."
+      "keyMechanics": "Every 2M HP Drakath casts a massive nuke that must be taunted by Chaos Avenger/taunter; burst rapidly below 2M HP.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Safety taunt backup on 2M HP thresholds (mandatory if non-CAV taunter)." },
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "Steady crit/luck boost for Chaos Avenger & ArchPaladin." },
+        { "name": "Potent Honor Potion", "kind": "potion", "requiredForTaunt": false, "note": "Optional +75% damage burst below 2M HP." }
+      ]
     },
     {
       "id": "ultra-dage",
@@ -47,7 +57,26 @@
         { "role": "Support / Haste", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Do NOT press Skill 3 heal! Buff with 2/4/5 only." },
         { "role": "Support / Debuff", "className": "Legion Revenant", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Alternative: ArchPaladin (no heal) or Verus DoomKnight." }
       ],
-      "keyMechanics": "Healing skills kill your party! Equip Health Vamp or Dauntless, run into the glowing safe zone on 'Charge', and never cast heals."
+      "keyMechanics": "Healing skills kill your party! Equip Health Vamp or Dauntless, run into the glowing safe zone on 'Charge', and never cast heals.",
+      "consumables": [
+        { "name": "Scroll of Life Steal", "kind": "scroll", "requiredForTaunt": false, "note": "Safe sustain alternative if missing Dauntless/Health Vamp." },
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+20% LUK for LDK/CAV DPS." },
+        { "name": "Potent Battle Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% physical damage to shorten zone phases." },
+        { "name": "Felicitous Philtre", "kind": "potion", "requiredForTaunt": false, "note": "+50% LUK burst without triggering Noxious Decay heal-inversion." }
+      ],
+      "tauntCharts": [
+        {
+          "name": "Noxious Decay & Safe Zone Cue Chart",
+          "notes": "NEVER press active HoT/heal skills (LoO 3, AP 2, CAV 3) while Noxious Decay is active. Move immediately to the glowing left/right circle on Charge.",
+          "columns": ["Boss Cue", "Mechanic", "LDK", "CAV", "LoO", "LR"],
+          "rows": [
+            { "cue": "decay", "cells": ["Opening / Continuous", "Noxious Decay (No Heals)", "DECAY (Skill 5)", "DPS (No Skill 3)", "Buff 2/4/5 (NO 3)", "Arcana + Buffs"] },
+            { "cue": "zone", "cells": ["\"Charge!\" (Left/Right)", "Room-Wide Lethal Nuke", "IN ZONE + DPS", "IN ZONE + DPS", "IN ZONE (NO 3)", "IN ZONE + DPS"] },
+            { "cue": "warning", "cells": ["Dage Self-Heal Tick", "1M+ Heal if Decay Drops", "REFRESH DECAY", "Maintain Pressure", "Quelling Wave", "Depraved + Debuff"] },
+            { "cue": "nuke", "cells": ["Final 30% HP", "Faster Charge Cycles", "DECAY + Burn", "Full Burn", "Safe Buffs + Zone", "Full Burn + Zone"] }
+          ]
+        }
+      ]
     },
     {
       "id": "ultra-nulgath",
@@ -61,7 +90,26 @@
         { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep party haste/crit/heals maxed." },
         { "role": "Main DPS", "className": "Dragon of Time", "taunt": false, "requiredEnhancements": ["Elysium", "Hearty"], "notes": "Alternative: Verus DoomKnight or Chrono ShadowHunter." }
       ],
-      "keyMechanics": "Kill Overfiend Blade immediately whenever it spawns (otherwise Nulgath wipes the room) and loop Scroll of Enrage on Nulgath."
+      "keyMechanics": "Kill Overfiend Blade immediately whenever it spawns (otherwise Nulgath wipes the room) and loop Scroll of Enrage on Nulgath.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Mandatory for AP + LR alternating taunt loop on Nulgath." },
+        { "name": "Sage Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+30% INT for Dragon of Time / Legion Revenant." },
+        { "name": "Potent Malevolence Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% magic damage for DoT & LR." },
+        { "name": "Potent Honor Potion", "kind": "potion", "requiredForTaunt": false, "note": "Huge burst for DoT/VDK to melt Overfiend Blade before wipe timer." }
+      ],
+      "tauntCharts": [
+        {
+          "name": "2-Taunt Loop + Overfiend Blade Priority",
+          "notes": "AP and LR alternate Scroll of Enrage every ~10s on Nulgath. All DPS swap immediately onto Overfiend Blade whenever it spawns.",
+          "columns": ["Cycle / Cue", "Boss Action", "AP", "LR", "LoO", "DoT / DPS"],
+          "rows": [
+            { "cue": "taunt", "cells": ["0s - 10s", "Nulgath Heavy Hits", "TAUNT #1 + Seal", "Arcana + Buffs", "Buffs + Heal", "Burn Nulgath"] },
+            { "cue": "taunt", "cells": ["10s - 20s", "Taunt Handoff", "Heal + Debuff", "TAUNT #2", "Quelling + Heal", "Burn Nulgath"] },
+            { "cue": "warning", "cells": ["Overfiend Blade Spawn", "Room Wipe if Left Alive", "Keep Nulgath Taunt", "CLEAVE BLADE", "Buff + Heal", "FOCUS BLADE NOW"] },
+            { "cue": "nuke", "cells": ["Blade Dead -> Repeat", "Resume Loop", "TAUNT #1", "TAUNT #2 next", "Keep Haste Cap", "Honor Pot + Burn"] }
+          ]
+        }
+      ]
     },
     {
       "id": "ultra-drago",
@@ -75,7 +123,12 @@
         { "role": "AoE / Debuff", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Focus Bowmaster Algie first, then Executioner Dene, then Drago." },
         { "role": "Main DPS", "className": "Chaos Avenger", "taunt": false, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternative: Dragon of Time or Verus DoomKnight." }
       ],
-      "keyMechanics": "Kill order: Bowmaster Algie -> Executioner Dene -> King Drago. Taunt Drago on shield/stun warnings."
+      "keyMechanics": "Kill order: Bowmaster Algie -> Executioner Dene -> King Drago. Taunt Drago on shield/stun warnings.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Taunt Executioner Dene & Drago stun/shield phases." },
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+20% LUK for CAV / AP." },
+        { "name": "Potent Battle Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% physical damage to drop Bowmaster Algie fast." }
+      ]
     },
     {
       "id": "ultra-darkon",
@@ -89,7 +142,26 @@
         { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Hold Skill 3 heal during Seed HP-invert window." },
         { "role": "Burst / Sustain Support", "className": "StoneCrusher", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Alternative: ArchPaladin or Dragon of Time." }
       ],
-      "keyMechanics": "Watch the 'Seed' HP threshold: stop healing briefly during HP inversion, loop taunt in phase 2, and burst final 4.5M HP."
+      "keyMechanics": "Watch the 'Seed' HP threshold: stop healing briefly during HP inversion, loop taunt in phase 2, and burst final 4.5M HP.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Mandatory for LR/SC phase 2 taunt loop." },
+        { "name": "Sage Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+30% INT boosts both heal output and magic DPS (LC/LR/SC)." },
+        { "name": "Potent Malevolence Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% magic damage for final 4.5M burn." },
+        { "name": "Potent Honor Potion", "kind": "potion", "requiredForTaunt": false, "note": "Crucial burst below 4.5M HP before Darkon enrages." }
+      ],
+      "tauntCharts": [
+        {
+          "name": "Seed Phase & 4.5M Burn Chart (LR / LC / LoO / SC)",
+          "notes": "Hold heals immediately on Seed HP inversion (~15.5M / Phase 2 transition). Pop Honor Potion below 4.5M HP to beat the wipe timer.",
+          "columns": ["HP / Phase", "Boss Action", "LR", "LC", "LoO", "SC"],
+          "rows": [
+            { "cue": "taunt", "cells": ["22M - 15.5M (P1)", "Opening Debuffs", "TAUNT + Arcana", "Stack Burn + Heal", "Buffs + Heal", "Shield + HoT"] },
+            { "cue": "warning", "cells": ["~15.5M (Seed)", "HP Inversion / Heal Trap", "TAUNT Loop", "STOP HEAL briefly", "HOLD Skill 3", "Hold HoT"] },
+            { "cue": "heal", "cells": ["15.5M - 4.5M (P2)", "Heavy AoE + Debuff", "TAUNT Loop", "Resume Synced Heal", "Synced Skill 3", "Maintain Haste/DR"] },
+            { "cue": "nuke", "cells": ["< 4.5M (Enrage Race)", "Countdown to Wipe", "TAUNT + Honor Pot", "Full Burn + Pot", "Buffs + Clean Heal", "Full Burn + Pot"] }
+          ]
+        }
+      ]
     },
     {
       "id": "ultra-speaker",
@@ -98,12 +170,46 @@
       "cadence": "weekly",
       "recommendedLevel": 100,
       "slots": [
-        { "role": "Taunter 1 (Truth)", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Follow strict 4-player taunt chart for Truth & Listen zones." },
+        { "role": "Taunter 1 (Truth)", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Follow strict taunt chart for Truth & Listen zones." },
         { "role": "Taunter 2 (Truth / Heal)", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Taunt scheduled Truth hits and time Righteous Seal for zone drops." },
         { "role": "Taunter 3 (Core Support)", "className": "Lord of Order", "taunt": true, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Stand in red zone when not taunting; sync heals after Truth." },
         { "role": "DPS / Zone Flex", "className": "Verus DoomKnight", "taunt": true, "requiredEnhancements": ["Dauntless", "Penitence"], "notes": "Alternative: Quantum Chronomancer or Obsidian Paladin Chronomancer." }
       ],
-      "keyMechanics": "Requires coordinated 4-player taunt rotation (Scroll of Enrage) and stepping into/out of 'Listen' zones on cue."
+      "keyMechanics": "Requires coordinated taunt rotation (Scroll of Enrage) and stepping into/out of 'Listen' zones on cue.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Mandatory for ALL taunting slots (bring 50+ for retries)." },
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+20% LUK for AP / VDK / QCM." },
+        { "name": "Sage Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+30% INT for LR / LoO stronger heals & shields." },
+        { "name": "Potent Malevolence Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% magic damage for LR." },
+        { "name": "Potent Battle Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% physical damage for VDK / AP." }
+      ],
+      "tauntCharts": [
+        {
+          "name": "3/4-Taunt Safe Loop (LR / AP / LoO / VDK)",
+          "notes": "Standard pub/guild safe rotation: taunter stays OUT of the glowing Listen zone, while the other 3 stand IN ZONE. Sync AP Seal + LoO heal right after Truth.",
+          "columns": ["Step", "Speaker Cue", "LR", "AP", "LoO", "VDK"],
+          "rows": [
+            { "cue": "truth", "cells": ["1", "Truth (Opening)", "TAUNT (Out)", "Seal + DPS", "Buff 2/4/5", "DPS"] },
+            { "cue": "listen", "cells": ["2", "Listen (Zone 1)", "IN ZONE", "TAUNT (Out)", "IN ZONE + Heal", "IN ZONE"] },
+            { "cue": "truth", "cells": ["3", "Truth", "DPS", "Heal after hit", "TAUNT (Out)", "DPS"] },
+            { "cue": "listen", "cells": ["4", "Listen (Zone 2)", "IN ZONE", "IN ZONE + Seal", "IN ZONE", "TAUNT (Out)"] },
+            { "cue": "warning", "cells": ["5", "Equal (HP Equalization)", "Hold Big Nuke", "HOLD HEAL -> Sync", "SYNC HEAL", "DPS"] },
+            { "cue": "truth", "cells": ["6", "Truth (Loop Reset)", "TAUNT (Out)", "Seal + Heal", "Buffs", "DPS"] }
+          ]
+        },
+        {
+          "name": "2-Taunt Fast Comp (LR + AP Taunt / LoO + VDK Zone)",
+          "notes": "For experienced LR + AP pairs handling all Truth/Listen taunts while LoO and VDK maximize uptime and zone coverage.",
+          "columns": ["Step", "Speaker Cue", "LR (T1)", "AP (T2)", "LoO", "VDK"],
+          "rows": [
+            { "cue": "truth", "cells": ["1", "Truth", "TAUNT (Out)", "Seal + DPS", "Buff + Heal", "Full DPS"] },
+            { "cue": "listen", "cells": ["2", "Listen (Zone)", "IN ZONE", "TAUNT (Out)", "IN ZONE + Heal", "IN ZONE"] },
+            { "cue": "truth", "cells": ["3", "Truth", "TAUNT (Out)", "Heal + Debuff", "Buffs", "Full DPS"] },
+            { "cue": "listen", "cells": ["4", "Listen (Zone)", "IN ZONE", "TAUNT (Out)", "IN ZONE", "IN ZONE"] },
+            { "cue": "warning", "cells": ["5", "Equal -> Repeat", "Arcana Refresh", "SYNC HEAL + Seal", "SYNC HEAL", "Shred + Burn"] }
+          ]
+        }
+      ]
     },
     {
       "id": "timeinn-trio",
@@ -117,7 +223,11 @@
         { "role": "Mana & Haste Support", "className": "StoneCrusher", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Alternative: Legion Revenant." },
         { "role": "Main DPS", "className": "LightCaster", "taunt": false, "requiredEnhancements": ["Valiance", "Vainglory"], "notes": "Alternative: Void Highlord, Chaos Avenger, or Verus DoomKnight." }
       ],
-      "keyMechanics": "Ezrajal: stop attacking on Counter Attack; Warden: heal through Shockwave; Engineer: kill Defense Drone -> Attack Drone -> Engineer."
+      "keyMechanics": "Ezrajal: stop attacking on Counter Attack; Warden: heal through Shockwave; Engineer: kill Defense Drone -> Attack Drone -> Engineer.",
+      "consumables": [
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "Optional +20% LUK for faster daily clears." },
+        { "name": "Potent Battle Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "Optional DPS boost for Engineer drones." }
+      ]
     },
     {
       "id": "ultra-gramiel",
@@ -131,7 +241,26 @@
         { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep Quelling Wave and heals timed after Phase 2 nukes." },
         { "role": "Main DPS / Flex", "className": "Verus DoomKnight", "taunt": true, "requiredEnhancements": ["Ravenous", "Penitence"], "notes": "Alternative: Chaos Avenger, King's Echo, or Chrono ShadowHunter." }
       ],
-      "keyMechanics": "Phase 1: coordinate Crystal taunts and kill Crystals evenly; Phase 2: respect Gramiel's 5.2M HP threshold bursts and timed taunts."
+      "keyMechanics": "Phase 1: coordinate Crystal taunts and kill Crystals evenly; Phase 2: respect Gramiel's 5.2M HP threshold bursts and timed taunts.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Mandatory for Crystal taunts in Phase 1 and defense loops in Phase 2." },
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+20% LUK for VDK / AP / CAV." },
+        { "name": "Potent Battle Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% physical damage to clear Phase 1 Crystals evenly." },
+        { "name": "Potent Honor Potion", "kind": "potion", "requiredForTaunt": false, "note": "Optional Phase 2 burn after 5.2M threshold." }
+      ],
+      "tauntCharts": [
+        {
+          "name": "Phase 1 Crystals & Phase 2 5.2M Safe-Strat",
+          "notes": "Keep both Phase 1 Crystals at similar HP so neither enrages. In Phase 2, hold AP Righteous Seal & LoO Heal for the ~5.2M HP threshold nuke.",
+          "columns": ["Phase / Cue", "Boss Action", "LR", "AP", "LoO", "VDK / DPS"],
+          "rows": [
+            { "cue": "taunt", "cells": ["P1: Crystals Up", "Dual Crystal Debuffs", "TAUNT Left Crystal", "TAUNT Right Crystal", "Quelling + Heal", "Balance Both HP"] },
+            { "cue": "warning", "cells": ["P1 -> P2 Transition", "Crystals Shatter", "Arcana on Gramiel", "Refresh Commandment", "Top Party HP", "Shred Gramiel"] },
+            { "cue": "taunt", "cells": ["P2: Above 5.2M", "Heavy Grace Strikes", "TAUNT Loop 1", "TAUNT Loop 2", "Steady Heal", "Full DPS"] },
+            { "cue": "nuke", "cells": ["P2: ~5.2M Threshold", "Lethal Burst Window", "TAUNT + Debuff", "SEAL + Synced Heal", "SYNC HEAL", "Honor Pot + Burn"] }
+          ]
+        }
+      ]
     },
     {
       "id": "grim-challenge",
@@ -145,7 +274,12 @@
         { "role": "Support / Debuff", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Maintain Arcana's Concerto stacks and off-taunt when scheduled." },
         { "role": "Main DPS", "className": "Verus DoomKnight", "taunt": false, "requiredEnhancements": ["Ravenous", "Vainglory"], "notes": "Alternative: Chaos Avenger, Void Highlord, or Chrono ShadowHunter." }
       ],
-      "keyMechanics": "Weekly endgame challenge dungeon; coordinate Scroll of Enrage taunts and damage reduction on boss burst windows."
+      "keyMechanics": "Weekly endgame challenge dungeon; coordinate Scroll of Enrage taunts and damage reduction on boss burst windows.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Coordinate boss burst taunts." },
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+20% LUK for VDK / AP." },
+        { "name": "Potent Battle Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% physical damage for challenge boss burn." }
+      ]
     },
     {
       "id": "templeshrine-daily",
@@ -159,7 +293,11 @@
         { "role": "AoE / Support", "className": "Legion Revenant", "taunt": false, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Alternative: StoneCrusher or LightCaster." },
         { "role": "Main DPS", "className": "Chaos Avenger", "taunt": true, "requiredEnhancements": ["Dauntless", "Penitence"], "notes": "Alternative: Verus DoomKnight or Dragon of Time." }
       ],
-      "keyMechanics": "Daily dungeon for Eclipse Ascension (+51% endgame progression); clear multi-room challenges and coordinate boss taunts."
+      "keyMechanics": "Daily dungeon for Eclipse Ascension (+51% endgame progression); clear multi-room challenges and coordinate boss taunts.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Taunt Dawn/Night sanctuary boss nukes." },
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "Steady DPS boost across multi-room dungeon." }
+      ]
     },
     {
       "id": "astralshrine-daily",
@@ -173,7 +311,11 @@
         { "role": "Support / Debuff", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Keep Arcana's Concerto stacks rolling." },
         { "role": "Main DPS", "className": "Verus DoomKnight", "taunt": false, "requiredEnhancements": ["Ravenous", "Penitence"], "notes": "Alternative: Chaos Avenger or Chrono ShadowHunter." }
       ],
-      "keyMechanics": "Daily endgame shrine challenge; keep Penitence equipped and respect taunt/zone mechanics."
+      "keyMechanics": "Daily endgame shrine challenge; keep Penitence equipped and respect taunt/zone mechanics.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Mandatory for astral burst taunts." },
+        { "name": "Potent Battle Elixir", "kind": "elixir", "requiredForTaunt": false, "note": "+25% physical damage for VDK/CAV." }
+      ]
     },
     {
       "id": "kathooldepths-daily",
@@ -187,7 +329,11 @@
         { "role": "Support / Cleave", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Alternative: StoneCrusher." },
         { "role": "Main DPS", "className": "Chaos Avenger", "taunt": false, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternative: Verus DoomKnight or Dragon of Time." }
       ],
-      "keyMechanics": "Age of Ruin sea challenge daily; taunt lethal bursts and keep Penitence active."
+      "keyMechanics": "Age of Ruin sea challenge daily; taunt lethal bursts and keep Penitence active.",
+      "consumables": [
+        { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Taunt Kathool mind-blast bursts." },
+        { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "+20% LUK for CAV/AP." }
+      ]
     }
   ]
 }
