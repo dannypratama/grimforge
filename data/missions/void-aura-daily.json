@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "void-aura-daily",
   "name": "Shadowfall Void Aura Daily (NSoD)",
+  "category": "dailies",
   "description": "Run the Shadowfall daily quest prep for Necrotic Sword of Doom (+51% dmgAll weapon).",
   "provenance": {
     "verified": false,

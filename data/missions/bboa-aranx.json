@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "bboa-aranx",
   "name": "Burning Blade of Abezeth (+30% dmgAll)",
+  "category": "endgame",
   "description": "Solo Aranx in /join celestialarenad for the Burning Blade of Abezeth (+30% dmgAll weapon, Lv 80+).",
   "provenance": {
     "verified": false,

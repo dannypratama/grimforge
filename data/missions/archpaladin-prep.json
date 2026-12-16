@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "archpaladin-prep",
   "name": "ArchPaladin — Sacred Magic Quest Prep",
+  "category": "classes",
   "description": "Prep mission for ArchPaladin core support class (Good Rep Rank 10 + Artix's questline in /join darkthronehub).",
   "provenance": {
     "verified": false,

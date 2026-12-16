@@ -190,6 +190,7 @@ fn compiles_declarative_mission_spec_tailored_to_mid_level_account() {
         schema_version: 1,
         id: "shadowbattleon-exp".to_string(),
         name: "ShadowBattleon EXP & CP Farm".to_string(),
+        category: grimforge_core::MissionCategory::Boosts,
         description:
             "Farm EXP and Class Points in /join shadowbattleon using quests 9421, 9422, 9426."
                 .to_string(),
@@ -628,5 +629,200 @@ Good luck!"#;
             .warnings
             .iter()
             .any(|w| w.contains("ArchMage") && w.contains("does not own"))
+    );
+}
+
+#[test]
+fn sanitizer_v2_dedups_quests_drops_preserves_repeated_skills_inspects_packets_and_is_idempotent() {
+    let owned = build_context(VETERAN_FIXTURE, "Yorumi");
+    let mut raw = sample_upstream_gbot();
+    raw["Quests"]["$values"] = json!([
+        { "$type": "Grimoire.Game.Data.Quest, Grimoire", "QuestID": 6248, "Text": "6248" },
+        { "$type": "Grimoire.Game.Data.Quest, Grimoire", "QuestID": 6249, "Text": "6249" },
+        { "$type": "Grimoire.Game.Data.Quest, Grimoire", "QuestID": 6248, "Text": "6248" }
+    ]);
+    raw["Drops"]["$values"] = json!([
+        "Dark Token",
+        "dark token",
+        "  ",
+        "Seraphic Medals",
+        "DARK TOKEN"
+    ]);
+    raw["Skills"]["$values"] = json!([
+        { "$type": "Grimoire.Game.Data.Skill, Grimoire", "Index": "2", "Text": "Skill 2" },
+        { "$type": "Grimoire.Game.Data.Skill, Grimoire", "Index": "2", "Text": "Skill 2 repeat" },
+        { "$type": "Grimoire.Game.Data.Skill, Grimoire", "Index": "   ", "Text": "Blank" },
+        { "$type": "Grimoire.Game.Data.Skill, Grimoire", "Index": "3", "Text": "Skill 3" }
+    ]);
+    raw["Commands"]["$values"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "$type": "Grimoire.Botting.Commands.Misc.CmdPacket, Grimoire",
+            "Packet": "%xt%zm%getMapItem%98765%1%"
+        }));
+    raw["Commands"]["$values"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "$type": "Grimoire.Botting.Commands.Misc.CmdPacket, Grimoire",
+            "Packet": "%xt%zm%buyItem%1%555%"
+        }));
+
+    // Use a nonexistent class override so `patch_gbot` keeps community skills and cleans them via Sanitizer 2.0.
+    let ctx = BotAdaptContext {
+        catalog: &owned.catalog,
+        snapshot: &owned.snapshot,
+        preferences: &owned.preferences,
+        loadouts: &owned.loadouts,
+        role: Some(RoleKey::Farm),
+        preset_key: Some(PresetKey::All),
+        class_override: Some("Unlisted Custom Class".to_string()),
+        combat_mode: None,
+        auto_attach_boosts: false,
+    };
+
+    let first = patch_gbot(&raw, &ctx).expect("first patch succeeds");
+    assert_eq!(first.gbot["Quests"]["$values"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        first.gbot["Drops"]["$values"],
+        json!(["Dark Token", "Seraphic Medals"])
+    );
+    // Intentional consecutive duplicate skills ("2", "2", "3") MUST be preserved; only whitespace entry stripped!
+    let skill_indices: Vec<&str> = first.gbot["Skills"]["$values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["Index"].as_str())
+        .collect();
+    assert_eq!(skill_indices, vec!["2", "2", "3"]);
+
+    // Raw CmdPacket Safety Inspector must emit warnings for hardcoded room ID + risky command (without deleting them).
+    assert!(
+        first
+            .validation
+            .warnings
+            .iter()
+            .any(|w| w.contains("hardcoded numeric room ID") && w.contains("98765"))
+    );
+    assert!(
+        first
+            .validation
+            .warnings
+            .iter()
+            .any(|w| w.contains("buyItem"))
+    );
+
+    // Idempotency: patching the already-patched .gbot again produces identical JSON.
+    let second = patch_gbot(&first.gbot, &ctx).expect("second patch succeeds");
+    assert_eq!(first.gbot, second.gbot);
+}
+
+#[test]
+fn daily_bundle_skips_member_maxed_owned_manual_and_stops_without_looping() {
+    let catalog = load_embedded_catalog().unwrap();
+    let raw = json!({
+        "username": "daily_hero",
+        "objData": { "intLevel": 100, "iUpgDays": -1 },
+        "factions": [],
+        "inventory": [
+            { "ItemID": 1, "sName": "ArchFiend", "sES": "ar", "sType": "Class", "bEquip": 1, "bCoins": 1, "EnhLvl": 100, "EnhPatternID": 9, "iQty": 302500 },
+            { "ItemID": 2, "sName": "Void Aura", "sES": "None", "sType": "Resource", "iQty": 7500, "iStk": 7500 },
+            { "ItemID": 3, "sName": "Exalted Apotheosis", "sES": "Weapon", "sType": "Sword", "iQty": 1, "iStk": 1 }
+        ],
+        "bank": [],
+        "house": []
+    });
+    let bundle: RawTelemetryBundle = serde_json::from_value(raw).unwrap();
+    let snapshot = normalize_telemetry(
+        &bundle,
+        &NormalizeOptions {
+            captured_at: "2026-12-16T00:00:00Z".to_string(),
+            char_page_badges: Vec::new(),
+        },
+    );
+    let prefs = AccountPreferences::for_username("daily_hero");
+    let enh = plan_enhancements(&PlanEnhancementsInput {
+        snapshot: &snapshot,
+        preferences: &prefs,
+        catalog: &catalog,
+        target_item_names: &[],
+    });
+    let loadouts = solve_loadouts(&SolveLoadoutsInput {
+        snapshot: &snapshot,
+        preferences: &prefs,
+        catalog: &catalog,
+        enhancement_plan: &enh,
+    });
+
+    let evaluated = grimforge_core::evaluate_daily_tasks(&catalog, &snapshot);
+    let hc = evaluated
+        .iter()
+        .find(|d| d.task.id == "daily-hard-core-metals")
+        .unwrap();
+    assert_eq!(
+        hc.skip_reason,
+        Some(grimforge_core::DailySkipReason::RequiresMember)
+    );
+
+    let va = evaluated
+        .iter()
+        .find(|d| d.task.id == "daily-void-aura")
+        .unwrap();
+    assert!(matches!(
+        va.skip_reason,
+        Some(grimforge_core::DailySkipReason::MaxStacked {
+            owned: 7500,
+            max: 7500,
+            ..
+        })
+    ));
+
+    let ea = evaluated
+        .iter()
+        .find(|d| d.task.id == "daily-timeinn-exalted-apotheosis")
+        .unwrap();
+    assert!(matches!(
+        ea.skip_reason,
+        Some(grimforge_core::DailySkipReason::AlreadyOwned { .. })
+    ));
+
+    let friends = evaluated
+        .iter()
+        .find(|d| d.task.id == "daily-friendship-npcs")
+        .unwrap();
+    assert_eq!(
+        friends.skip_reason,
+        Some(grimforge_core::DailySkipReason::ManualOnly)
+    );
+    assert!(!friends.bot_eligible);
+
+    // Compiling the full daily bundle skips Void Aura (maxed), Exalted (owned), Hard Core Metals (member),
+    // and manual dailies, compiles eligible `daily-legion-dark-token`, and terminates with CmdStopBot (no loop!).
+    let ctx = BotAdaptContext {
+        catalog: &catalog,
+        snapshot: &snapshot,
+        preferences: &prefs,
+        loadouts: &loadouts,
+        role: Some(RoleKey::Farm),
+        preset_key: Some(PresetKey::All),
+        class_override: None,
+        combat_mode: None,
+        auto_attach_boosts: false,
+    };
+    let compiled = grimforge_core::compile_daily_bundle(&[], &ctx)
+        .expect("daily bundle should compile eligible verified daily");
+    let cmds = compiled.gbot["Commands"]["$values"].as_array().unwrap();
+    assert!(
+        cmds.last()
+            .and_then(|c| c["$type"].as_str())
+            .is_some_and(|t| t.contains("CmdStopBot")),
+        "Daily bundle must end with CmdStopBot"
+    );
+    assert!(
+        !cmds.iter().any(|c| c["$type"]
+            .as_str()
+            .is_some_and(|t| t.contains("CmdGotoLabel"))),
+        "Daily bundle must NEVER emit an infinite CmdGotoLabel loop"
     );
 }

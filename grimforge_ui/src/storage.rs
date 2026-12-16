@@ -56,6 +56,29 @@ struct PersistedServerBoosts {
     boosts: ActiveServerBoosts,
 }
 
+/// Per-account crash recovery metadata stored separately from user `.gbot` files (`OSS-15`).
+/// Never mutates original `.gbot` files and never auto-starts bots on reload.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BotRecoveryMetadata {
+    pub schema_version: u32,
+    pub bot_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_gbot_json: Option<String>,
+    pub saved_at: String,
+    pub clean_shutdown: bool,
+}
+
+/// Entry discovered by the local `.gbot` Quick-Load scanner (`OSS-15`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuickLoadBotEntry {
+    pub display_name: String,
+    pub source_label: String,
+    pub path: PathBuf,
+}
+
 /// Injectable filesystem root for GrimForge local persistence.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StorageRoot {
@@ -402,6 +425,136 @@ impl StorageRoot {
         atomic_write_bytes(&path, json.as_bytes())?;
         Ok(path)
     }
+
+    /// Directory under `StorageRoot` for user-saved `.gbot` scripts scanned by Quick-Load.
+    pub fn saved_bots_dir(&self) -> PathBuf {
+        self.base_dir.join("bots")
+    }
+
+    /// Per-account crash recovery file path: `<StorageRoot>/accounts/<account_key>/bot_recovery.json`.
+    pub fn bot_recovery_path(&self, username: &str) -> PathBuf {
+        self.account_dir(username).join("bot_recovery.json")
+    }
+
+    /// Loads per-account crash recovery metadata, falling back gracefully on missing/corrupt files.
+    pub fn load_bot_recovery(&self, username: &str) -> Option<BotRecoveryMetadata> {
+        let path = self.bot_recovery_path(username);
+        let raw = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return None,
+            Err(err) => {
+                tracing::warn!(
+                    "Failed reading bot recovery metadata at {}: {err}",
+                    path.display()
+                );
+                return None;
+            }
+        };
+        let meta: BotRecoveryMetadata = match serde_json::from_str(&raw) {
+            Ok(m) => m,
+            Err(err) => {
+                tracing::warn!(
+                    "Corrupt bot recovery metadata at {} (ignoring): {err}",
+                    path.display()
+                );
+                return None;
+            }
+        };
+        if meta.schema_version != STORAGE_SCHEMA_VERSION {
+            return None;
+        }
+        Some(meta)
+    }
+
+    /// Persists per-account crash recovery metadata atomically without modifying any `.gbot` file.
+    pub fn save_bot_recovery(
+        &self,
+        username: &str,
+        meta: &BotRecoveryMetadata,
+    ) -> Result<PathBuf, String> {
+        let path = self.bot_recovery_path(username);
+        let bytes = serde_json::to_vec_pretty(meta)
+            .map_err(|e| format!("Failed to serialize bot recovery metadata: {e}"))?;
+        atomic_write_bytes(&path, &bytes)?;
+        Ok(path)
+    }
+
+    /// Marks the per-account crash recovery record as cleanly shut down (no-op if none exists).
+    pub fn mark_bot_recovery_clean(&self, username: &str) {
+        if let Some(mut meta) = self.load_bot_recovery(username)
+            && !meta.clean_shutdown
+        {
+            meta.clean_shutdown = true;
+            let _ = self.save_bot_recovery(username, &meta);
+        }
+    }
+}
+
+/// Scans `(source_label, root_dir)` pairs recursively up to max depth 2 for `.gbot` files.
+/// Deduplicates paths case-insensitively and gracefully ignores missing directories.
+#[must_use]
+pub fn scan_quick_load_bots(roots: &[(&str, PathBuf)]) -> Vec<QuickLoadBotEntry> {
+    let mut seen_paths = std::collections::HashSet::new();
+    let mut entries = Vec::new();
+
+    fn walk_dir(
+        root: &Path,
+        dir: &Path,
+        depth: usize,
+        source_label: &str,
+        seen_paths: &mut std::collections::HashSet<String>,
+        out: &mut Vec<QuickLoadBotEntry>,
+    ) {
+        let Ok(read_dir) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in read_dir.flatten() {
+            let path = entry.path();
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                if depth < 2 {
+                    walk_dir(root, &path, depth + 1, source_label, seen_paths, out);
+                }
+            } else if ft.is_file()
+                && path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("gbot"))
+            {
+                let canon = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+                let dedup_key = canon.to_string_lossy().to_ascii_lowercase();
+                if !seen_paths.insert(dedup_key) {
+                    continue;
+                }
+                let rel = path
+                    .strip_prefix(root)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.push(QuickLoadBotEntry {
+                    display_name: rel,
+                    source_label: source_label.to_string(),
+                    path,
+                });
+            }
+        }
+    }
+
+    for (label, root) in roots {
+        if root.exists() {
+            walk_dir(root, root, 0, label, &mut seen_paths, &mut entries);
+        }
+    }
+
+    entries.sort_by(|a, b| {
+        a.display_name
+            .to_ascii_lowercase()
+            .cmp(&b.display_name.to_ascii_lowercase())
+            .then_with(|| a.source_label.cmp(&b.source_label))
+    });
+    entries
 }
 
 /// Generates a collision-resistant, filesystem-safe account key:
@@ -595,5 +748,57 @@ mod tests {
         // Corrupt cache -> graceful None
         std::fs::write(storage.charpage_cache_path("HeroAlpha"), "corrupt").unwrap();
         assert!(storage.load_charpage_cache("HeroAlpha", t0).is_none());
+    }
+
+    #[test]
+    fn bot_recovery_is_isolated_per_account_and_quick_load_scans_depth_2_gracefully() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = StorageRoot::from_path(dir.path());
+
+        let meta = BotRecoveryMetadata {
+            schema_version: STORAGE_SCHEMA_VERSION,
+            bot_name: "DarkToken.gbot".to_string(),
+            file_path: Some("C:/nonexistent/DarkToken.gbot".to_string()),
+            fallback_gbot_json: Some("{\"Commands\":{\"$values\":[]}}".to_string()),
+            saved_at: "2026-12-16T00:00:00Z".to_string(),
+            clean_shutdown: false,
+        };
+        storage.save_bot_recovery("hero_one", &meta).unwrap();
+        assert!(storage.load_bot_recovery("hero_two").is_none());
+        assert!(
+            !storage
+                .load_bot_recovery("hero_one")
+                .unwrap()
+                .clean_shutdown
+        );
+
+        // Marking clean sets clean_shutdown = true without deleting metadata.
+        storage.mark_bot_recovery_clean("hero_one");
+        assert!(
+            storage
+                .load_bot_recovery("hero_one")
+                .unwrap()
+                .clean_shutdown
+        );
+
+        // Quick-Load scanner: depth 0, 1, 2 included; depth 3 excluded; missing root ignored; deduped.
+        let bots_root = dir.path().join("bots");
+        let lvl1 = bots_root.join("LR");
+        let lvl2 = lvl1.join("Nested");
+        let lvl3 = lvl2.join("TooDeep");
+        std::fs::create_dir_all(&lvl3).unwrap();
+        std::fs::write(bots_root.join("root.gbot"), "{}").unwrap();
+        std::fs::write(lvl1.join("a.gbot"), "{}").unwrap();
+        std::fs::write(lvl2.join("b.gbot"), "{}").unwrap();
+        std::fs::write(lvl3.join("c.gbot"), "{}").unwrap();
+        std::fs::write(lvl1.join("readme.txt"), "ignore").unwrap();
+
+        let scanned = scan_quick_load_bots(&[
+            ("Local", bots_root.clone()),
+            ("Dup", bots_root),
+            ("Missing", dir.path().join("does_not_exist")),
+        ]);
+        let names: Vec<&str> = scanned.iter().map(|e| e.display_name.as_str()).collect();
+        assert_eq!(names, vec!["LR/a.gbot", "LR/Nested/b.gbot", "root.gbot"]);
     }
 }

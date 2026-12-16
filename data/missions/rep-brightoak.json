@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "rep-brightoak",
   "name": "Brightoak Rep (StoneCrusher 1/3)",
+  "category": "reputation",
   "description": "Farm Brightoak Reputation in /join elfhame for StoneCrusher Rank 10 prerequisite.",
   "provenance": {
     "verified": false,

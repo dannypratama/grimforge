@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "rep-evil",
   "name": "Evil Rep (SDKA & Shadowfall Unlocks)",
+  "category": "reputation",
   "description": "Farm Evil Reputation in /join castleundead using repeatable Gravelyn quests.",
   "provenance": {
     "verified": false,

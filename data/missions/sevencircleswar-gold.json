@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "sevencircleswar-gold",
   "name": "SevenCirclesWar Gold & EXP Farm",
+  "category": "boosts",
   "description": "High-speed repeatable Gold and EXP farming in /join sevencircleswar turning in Wrath & Violence medals.",
   "provenance": {
     "verified": false,

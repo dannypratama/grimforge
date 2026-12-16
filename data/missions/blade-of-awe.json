@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "blade-of-awe",
   "name": "Blade of Awe — Runes Found Farm",
+  "category": "endgame",
   "description": "Farm Escherion in /join escherion for Runes Found (final bottleneck for Blade of Awe & Awe Enhancements at /join museum).",
   "provenance": {
     "verified": false,

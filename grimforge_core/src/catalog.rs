@@ -48,6 +48,18 @@ const MISSION_STONECRUSHER_PREP_JSON: &str =
 const MISSION_TIMEINN_EXALTED_JSON: &str =
     include_str!("../../data/missions/timeinn-exalted-apotheosis.json");
 const MISSION_VOID_AURA_DAILY_JSON: &str = include_str!("../../data/missions/void-aura-daily.json");
+const MISSION_LEGION_DARK_TOKEN_JSON: &str =
+    include_str!("../../data/missions/legion-dark-token.json");
+const MISSION_MALGOR_PRISMATIC_SEAMS_JSON: &str =
+    include_str!("../../data/missions/malgor-prismatic-seams.json");
+const MISSION_DARKON_ASTRAVIAN_MEDAL_JSON: &str =
+    include_str!("../../data/missions/darkon-astravian-medal.json");
+const MISSION_DARKON_ANCIENT_REMNANT_JSON: &str =
+    include_str!("../../data/missions/darkon-ancient-remnant.json");
+const MISSION_MALGOR_ACQUIESCENCE_JSON: &str =
+    include_str!("../../data/missions/malgor-acquiescence.json");
+const MISSION_LAE_VINDICATOR_CREST_JSON: &str =
+    include_str!("../../data/missions/lae-vindicator-crest.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProvenanceSource {
@@ -399,6 +411,14 @@ pub struct DailyWeeklyTask {
     pub mission_id: Option<String>,
     #[serde(default)]
     pub completed_if_any_item: Vec<String>,
+    #[serde(default)]
+    pub requires_member: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_stack_item: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_stack_qty: Option<i64>,
+    #[serde(default)]
+    pub automatable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -601,12 +621,54 @@ pub enum MissionStep {
     },
 }
 
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum MissionCategory {
+    Dailies,
+    Classes,
+    #[default]
+    Endgame,
+    Reputation,
+    Boosts,
+    Storylines,
+    Seasonal,
+}
+
+impl MissionCategory {
+    pub const ALL: [Self; 7] = [
+        Self::Dailies,
+        Self::Classes,
+        Self::Endgame,
+        Self::Reputation,
+        Self::Boosts,
+        Self::Storylines,
+        Self::Seasonal,
+    ];
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Dailies => "Dailies",
+            Self::Classes => "Classes",
+            Self::Endgame => "Endgame",
+            Self::Reputation => "Rep",
+            Self::Boosts => "Boosts",
+            Self::Storylines => "Story",
+            Self::Seasonal => "Seasonal",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MissionSpec {
     pub schema_version: u32,
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub category: MissionCategory,
     pub description: String,
     pub provenance: Provenance,
     pub role: RoleKey,
@@ -1120,6 +1182,12 @@ fn validate_catalog_integrity(
                 task.id
             )));
         }
+        if task.automatable && task.mission_id.is_none() {
+            return Err(CoreError::CatalogValidation(format!(
+                "automatable daily task '{}' must reference a verified missionId",
+                task.id
+            )));
+        }
     }
 
     for ultra in &ultras.ultras {
@@ -1403,6 +1471,30 @@ pub fn load_embedded_catalog() -> Result<GameCatalog, CoreError> {
             "missions/void-aura-daily.json",
             MISSION_VOID_AURA_DAILY_JSON,
         ),
+        (
+            "missions/legion-dark-token.json",
+            MISSION_LEGION_DARK_TOKEN_JSON,
+        ),
+        (
+            "missions/malgor-prismatic-seams.json",
+            MISSION_MALGOR_PRISMATIC_SEAMS_JSON,
+        ),
+        (
+            "missions/darkon-astravian-medal.json",
+            MISSION_DARKON_ASTRAVIAN_MEDAL_JSON,
+        ),
+        (
+            "missions/darkon-ancient-remnant.json",
+            MISSION_DARKON_ANCIENT_REMNANT_JSON,
+        ),
+        (
+            "missions/malgor-acquiescence.json",
+            MISSION_MALGOR_ACQUIESCENCE_JSON,
+        ),
+        (
+            "missions/lae-vindicator-crest.json",
+            MISSION_LAE_VINDICATOR_CREST_JSON,
+        ),
     ];
 
     parse_game_catalog(&RawCatalogJson {
@@ -1450,8 +1542,8 @@ mod tests {
         assert!(catalog.lookup_drop_rate("diamond of nulgath").is_some());
         assert!(catalog.lookup_drop_rate("Tainted Gem (Misc)").is_some());
         assert!(
-            summary.missions >= 15 && summary.missions <= 20,
-            "expected 15-20 curated missions, got {}",
+            summary.missions >= 25 && summary.missions <= 30,
+            "expected 25-30 curated missions, got {}",
             summary.missions
         );
     }
@@ -1572,6 +1664,10 @@ mod tests {
                     MISSION_VOID_AURA_DAILY_JSON,
                 ),
                 (
+                    "missions/legion-dark-token.json",
+                    MISSION_LEGION_DARK_TOKEN_JSON,
+                ),
+                (
                     "missions/rep-blacksmithing.json",
                     MISSION_REP_BLACKSMITHING_JSON,
                 ),
@@ -1640,6 +1736,10 @@ mod tests {
                 (
                     "missions/void-aura-daily.json",
                     MISSION_VOID_AURA_DAILY_JSON,
+                ),
+                (
+                    "missions/legion-dark-token.json",
+                    MISSION_LEGION_DARK_TOKEN_JSON,
                 ),
                 (
                     "missions/rep-blacksmithing.json",

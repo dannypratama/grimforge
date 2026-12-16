@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "blod-spirit-orbs",
   "name": "BLoD — Spirit Orbs & Bone Dust Farm",
+  "category": "endgame",
   "description": "Farm Bone Dust and Undead Essence in /join battleunderb for Spirit Orbs toward Blinding Light of Destiny (+75% Undead).",
   "provenance": {
     "verified": false,

@@ -1,6 +1,6 @@
 # GrimForge v0.8 — Endgame Mastery, Live Telemetry & Zero-Friction Companion Blueprint
 
-**Status:** `FINALIZED — Siap Eksekusi (4 Phase)`  
+**Status:** `COMPLETED — v0.8 Final`  
 **Visi v0.8:** Setelah v0.7 menjadikan GrimForge sebagai *Intelligent AQW Companion*, **v0.8** memfokuskan rilis pada 4 pilar berdampak tertinggi yang realistis tanpa *scope creep*: **2026 Meta Core + Live Protocol Recorder + Precision Fast Travel**, **Live Farm Monitor & Near-Cap Alerts**, **Endgame Tri-State Dependency Tree & Ultra War Room**, serta **Actionable Dailies & Automation 3.0**.
 
 **Sumber Riset:** Dikurasi dari audit 16 sumber ekosistem AQW (`OSS-01` s.d. `OSS-26`) di [oss-ecosystem-research.md](research/oss-ecosystem-research.md) dan telah melalui tinjauan arsitektur silang dengan kepatuhan penuh pada [AGENTS.md](../../AGENTS.md).
@@ -135,14 +135,20 @@ Ikuti aturan di [AGENTS.md](../../AGENTS.md). Sebelum menulis kode di setiap Pha
 
 **Target:** Menutup alur otomasi harian agar bebas friksi — 1-klik Daily `.gbot`, pustaka misi terkelompok rapi, `.gbot` Quick-Load + Crash Recovery + Sanitizer 2.0, serta Zen Mode untuk layar bersih.
 
-- [ ] **Actionable Daily Hub & Categorized Mission Library Ringan (`OSS-22`, `OSS-23`):**
+> **Keputusan Desain Final Phase 4 (Terkunci via `grill-me`):**
+> 1. **Actionable Daily Hub & Categorized Missions (`OSS-22`, `OSS-23`):** Card collapsible **Daily Hub** (default collapsed 1 baris) di `Audit -> Overview` tepat di bawah `TODAY IN AQW` dengan checkbox per daily dan tombol **1-Click Build Daily `.gbot`** yang **tidak looping** (berhenti rapi setelah selesai). Hanya daily ber-`QuestID`/step terverifikasi repo yang ikut kompilasi `.gbot`; daily manual/interaktif tetap tampil dengan `/join` dan otomatis dilewati. Auto-skip wajib mengecek **`requires_member && !snapshot.is_member`**, `completed_if_any_item`, dan **`owned >= max_stack`**. 20 misi lama dikelompokkan per `category` + ditambah **6 misi endgame/daily terverifikasi 100% dari `bots/`** (total 26 misi, zero guessed IDs).
+> 2. **Quick-Load `.gbot` & Per-Account Crash Recovery (`OSS-15`):** Strip collapsible **Quick-Load Bots** di panel `Bot` memindai `bots/` lokal + folder `.gbot` tersimpan di `StorageRoot` (dedup, maks kedalaman 2, `ScrollArea` max_height `~150px`, graceful bila folder kosong). Metadata recovery `bot_recovery.json` disimpan **per akun** di `StorageRoot` (tidak mengubah file `.gbot` asli); `clean_shutdown = true` diset saat `Drop` maupun saat bot berhenti normal; recovery banner hanya menawarkan `Reload for Review` & `Dismiss` (0% auto-start, aman bila file dihapus/dipindah).
+> 3. **Sanitizer 2.0 (`OSS-15`):** `patch_gbot` melakukan deduplikasi `Quests` (by `QuestID`) dan `Drops` (case-insensitive, preserve first order), membersihkan entri `Skills` kosong/whitespace/tidak valid saja (**dilarang** menghapus skill duplikat berurutan demi menjaga rotasi class AQW!), dan menjalankan **Raw `CmdPacket` Safety Inspector** (warning-only di `validation.warnings`, idempoten).
+> 4. **Zen Mode (`Ctrl+F12`, `OSS-18`):** Menyembunyikan Left Rail (`64px`) & Dock sementara (Top Tab Bar tetap dipertahankan), memperluas kanvas Flash ke kiri lewat helper tunggal `GrimForgeShell::effective_left_rail_width()`, menangkap `Ctrl+F12` bahkan saat fokus di kanvas Flash/Ruffle, merender pill `Exit Zen (Ctrl+F12)` di `Order::Foreground`, dan memulihkan state dock sebelumnya saat keluar.
+
+- [x] **Actionable Daily Hub & Categorized Mission Library Ringan (`OSS-22`, `OSS-23`):**
   - Perluas `data/dailies-weeklies.json` (*Elders' Blood*, *Dage's Scroll Fragment*, *Shadow Shroud*, *Crypto Token*, *C-Armor Token*, *Friendship NPCs*) + tombol **1-Click Build Daily `.gbot`** yang otomatis melewati daily yang item-nya sudah dimiliki/max.
   - Kelompokkan 20 misi yang sudah ada di `data/missions/*.json` ke dalam kategori jelas (*Classes, Endgame/Nulgath/Legion, Reputation, Storylines, Ultras, Dailies, Seasonal*) + tambah **5–8 misi Daily/Endgame prioritas tertinggi** (fokus kualitas & keterpeliharaan, bukan mengejar kuota massal).
-- [ ] **Searchable `.gbot` Quick-Load, Crash Recovery & Sanitizer 2.0 (`OSS-15`):**
+- [x] **Searchable `.gbot` Quick-Load, Crash Recovery & Sanitizer 2.0 (`OSS-15`):**
   - Panel `Bot` memindai folder `.gbot` lokal user dalam 1 daftar *searchable* cepat tanpa membuka File Explorer berulang kali.
   - Simpan metadata recovery bot terakhir secara terpisah di `storage.rs` (tidak mengubah file `.gbot`) — bila aplikasi tertutup tidak bersih, tawarkan *"Reload last bot for review"* (tidak pernah auto-start).
-  - **Community `.gbot` Sanitizer 2.0:** Auto-deduplikasi `Quests`, `Drops` (case-insensitive), & `Skills`, plus **Raw `CmdPacket` Safety Inspector** yang memperingatkan jika skrip komunitas memuat raw `%xt%` packet ber-room ID hardcoded (`%1%`) atau berisiko.
-- [ ] **Zen / Screenshot Mode (`OSS-18`):**
+  - **Community `.gbot` Sanitizer 2.0:** Auto-deduplikasi `Quests` (by `QuestID`) & `Drops` (case-insensitive), membersihkan entri `Skills` kosong/invalid saja (mempertahankan pengulangan skill berurutan untuk rotasi class AQW), plus **Raw `CmdPacket` Safety Inspector** yang memperingatkan jika skrip komunitas memuat raw `%xt%` packet ber-room ID hardcoded atau berisiko.
+- [x] **Zen / Screenshot Mode (`OSS-18`):**
   - Shortcut 1 tombol (`Ctrl+F12` + tombol toggle kecil) untuk menyembunyikan Left Rail & sidebar secara instan demi kanvas game penuh yang bersih tanpa memutus sesi Flash.
 
 **Acceptance Criteria:**

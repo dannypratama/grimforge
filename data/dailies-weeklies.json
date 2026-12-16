@@ -3,8 +3,8 @@
   "provenance": {
     "verified": false,
     "source": "aqw-hub",
-    "verifiedAt": "2026-12-15",
-    "notes": "High-ROI daily and weekly checklists with ownership checks so completed grinds auto-hide."
+    "verifiedAt": "2026-12-16",
+    "notes": "High-ROI daily and weekly checklists with membership gating, max-stack detection, and strict verified-only .gbot eligibility (interactive/unverified dailies stay manual /join only)."
   },
   "tasks": [
     {
@@ -14,26 +14,21 @@
       "priority": "critical",
       "map": "battleoff",
       "summary": "Complete Mirror Drakath's 10 sequential daily quests to unlock the #1 Ultra Boss support class.",
-      "completedIfAnyItem": ["Lord of Order"]
+      "completedIfAnyItem": ["Lord of Order"],
+      "automatable": false
     },
     {
       "id": "daily-timeinn-exalted-apotheosis",
-      "name": "TimeInn Ultra Trio (Exalted Apotheosis +51%)",
+      "name": "TimeInn Ultra Trio & Exalted Nodes (+51%)",
       "cadence": "daily",
       "priority": "critical",
       "map": "timeinn",
-      "summary": "Defeat Ultra Ezrajal, Ultra Warden, and Ultra Engineer daily for Exalted Insignias (24 days -> +51% dmgAll weapon).",
+      "summary": "Farm Exalted Nodes & defeat Ultra Ezrajal, Warden, and Engineer daily for Exalted Apotheosis (+51% dmgAll).",
       "missionId": "timeinn-exalted-apotheosis",
-      "completedIfAnyItem": ["Exalted Apotheosis", "Dual Exalted Apotheosis"]
-    },
-    {
-      "id": "daily-friendship-npcs",
-      "name": "Battleodium Friendship NPCs",
-      "cadence": "daily",
-      "priority": "high",
-      "map": "greyguard",
-      "summary": "Gift favorite items to Maya, Drakath, Gravelyn, Sally, and Liniria for free daily Boosts, Void Auras, Blood Gems, and Legion Tokens.",
-      "completedIfAnyItem": []
+      "completedIfAnyItem": ["Exalted Apotheosis", "Dual Exalted Apotheosis"],
+      "maxStackItem": "Exalted Node",
+      "maxStackQty": 1000,
+      "automatable": true
     },
     {
       "id": "daily-void-aura",
@@ -43,7 +38,98 @@
       "map": "shadowfall",
       "summary": "Complete Braeus's daily 'Shadowfall's Shadow' (+50 Void Auras free / +100 with Member) toward Necrotic Sword of Doom.",
       "missionId": "void-aura-daily",
-      "completedIfAnyItem": ["Necrotic Sword of Doom", "Dual Necrotic Swords of Doom"]
+      "completedIfAnyItem": ["Necrotic Sword of Doom", "Dual Necrotic Swords of Doom"],
+      "maxStackItem": "Void Aura",
+      "maxStackQty": 7500,
+      "automatable": true
+    },
+    {
+      "id": "daily-elders-blood",
+      "name": "Elders' Blood Daily (VHL Roentgeniums)",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "arcangrove",
+      "summary": "Collect 1 Elders' Blood daily from Reens in /join arcangrove (needed for 15 Roentgeniums of Nulgath -> Void Highlord).",
+      "completedIfAnyItem": ["Void Highlord"],
+      "maxStackItem": "Elders' Blood",
+      "maxStackQty": 5,
+      "automatable": false
+    },
+    {
+      "id": "daily-dages-scroll-fragment",
+      "name": "Dage's Scroll Fragment Daily (Drakath's Armor)",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "mountdoomskull",
+      "summary": "Collect 1 Dage's Scroll Fragment daily (13 total) for Original Drakath's Armor -> Valiance Forge prerequisite.",
+      "completedIfAnyItem": ["Drakath's Armor"],
+      "maxStackItem": "Dage's Scroll Fragment",
+      "maxStackQty": 13,
+      "automatable": false
+    },
+    {
+      "id": "daily-shadow-shroud",
+      "name": "Shadow Shroud Daily (Legion Castle / Dark Caster)",
+      "cadence": "daily",
+      "priority": "medium",
+      "map": "bludrut2",
+      "summary": "Collect Shadow Shrouds daily from /join bludrut2 (15 needed for Legion Castle & classic Undead Legion merges).",
+      "maxStackItem": "Shadow Shroud",
+      "maxStackQty": 15,
+      "automatable": false
+    },
+    {
+      "id": "daily-crypto-token",
+      "name": "Crypto Token Daily (Curio / Gear Merges)",
+      "cadence": "daily",
+      "priority": "medium",
+      "map": "curio",
+      "summary": "Complete the daily Crypto Token quest in /join curio (max stack 300) for exclusive Curio shop merges.",
+      "maxStackItem": "Crypto Token",
+      "maxStackQty": 300,
+      "automatable": false
+    },
+    {
+      "id": "daily-c-armor-token",
+      "name": "C-Armor Token Daily (Cryomancer / Collector)",
+      "cadence": "daily",
+      "priority": "medium",
+      "map": "terrarium",
+      "summary": "Collect daily C-Armor Tokens (max stack 100) for Collector Class merges in /join terrarium.",
+      "maxStackItem": "C-Armor Token",
+      "maxStackQty": 100,
+      "automatable": false
+    },
+    {
+      "id": "daily-mine-crafting",
+      "name": "Mine Crafting Daily (BLoD Metals — Manual Choice)",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "necropolis",
+      "summary": "Choose Barium / Copper / Silver / Aluminum from Artix in /join necropolis for Blinding Light of Destiny & NSoD (interactive choice).",
+      "completedIfAnyItem": ["Blinding Light of Destiny"],
+      "automatable": false
+    },
+    {
+      "id": "daily-hard-core-metals",
+      "name": "Hard Core Metals Daily (SDKA — Member Only)",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "necropolis",
+      "summary": "Member-only daily metal quest from Vayle in /join necropolis for Sepulchure's DoomKnight Armor (fastest NSoD route).",
+      "completedIfAnyItem": ["Sepulchure's DoomKnight Armor"],
+      "requiresMember": true,
+      "automatable": false
+    },
+    {
+      "id": "daily-friendship-npcs",
+      "name": "Battleodium Friendship NPCs (Interactive)",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "greyguard",
+      "summary": "Gift favorite items to Maya, Drakath, Gravelyn, Sally, and Liniria for free daily Boosts, Void Auras, Blood Gems, and Legion Tokens.",
+      "completedIfAnyItem": [],
+      "automatable": false
     },
     {
       "id": "daily-originul",
@@ -52,7 +138,8 @@
       "priority": "high",
       "map": "originul",
       "summary": "Fast daily Nulgath reagent quest ('Wrong Turn at Voidbuquerque') rewarding Tainted Gems, Dark Crystal Shards, Diamonds, and Blood Gems.",
-      "completedIfAnyItem": []
+      "completedIfAnyItem": [],
+      "automatable": false
     },
     {
       "id": "daily-shadowscythe-general",
@@ -61,7 +148,10 @@
       "priority": "medium",
       "map": "shadowfall",
       "summary": "Collect daily Shadow Shields from Gravelyn until 100 shields for ShadowScythe General (strong 6-target AoE mid-game class).",
-      "completedIfAnyItem": ["ShadowScythe General"]
+      "completedIfAnyItem": ["ShadowScythe General"],
+      "maxStackItem": "Shadow Shield",
+      "maxStackQty": 100,
+      "automatable": false
     },
     {
       "id": "daily-pyromancer-tokens",
@@ -70,7 +160,22 @@
       "priority": "medium",
       "map": "xancave",
       "summary": "Collect 2 Shurpu Blaze Tokens daily from Warlic until 84 tokens to merge Pyromancer (prerequisite for Blaze Binder).",
-      "completedIfAnyItem": ["Pyromancer", "Blaze Binder"]
+      "completedIfAnyItem": ["Pyromancer", "Blaze Binder"],
+      "maxStackItem": "Shurpu Blaze Token",
+      "maxStackQty": 84,
+      "automatable": false
+    },
+    {
+      "id": "daily-legion-dark-token",
+      "name": "Legion Dark Token Farm (Verified Bot)",
+      "cadence": "daily",
+      "priority": "medium",
+      "map": "seraphicwardage",
+      "summary": "Farm Dark Tokens & Seraphic Medals in /join seraphicwardage (Quests 6248/6249 verified from upstream bots).",
+      "missionId": "legion-dark-token",
+      "maxStackItem": "Dark Token",
+      "maxStackQty": 600,
+      "automatable": true
     },
     {
       "id": "weekly-ultra-tyndarius",
@@ -79,7 +184,8 @@
       "priority": "high",
       "map": "ultratyndarius",
       "summary": "Earn Avatar Tyndarius Insignias for Infernal Flame Pyromancer (+35% dmgAll armor) and Empowered weapons.",
-      "completedIfAnyItem": ["Infernal Flame Pyromancer"]
+      "completedIfAnyItem": ["Infernal Flame Pyromancer"],
+      "automatable": false
     },
     {
       "id": "weekly-champion-drakath",
@@ -88,7 +194,8 @@
       "priority": "critical",
       "map": "championdrakath",
       "summary": "Weekly Champion Drakath Insignias unlock Chaos Avenger (top solo/Ultra class) and Empowered gear.",
-      "completedIfAnyItem": ["Chaos Avenger"]
+      "completedIfAnyItem": ["Chaos Avenger"],
+      "automatable": false
     },
     {
       "id": "weekly-ultra-dage",
@@ -97,7 +204,8 @@
       "priority": "high",
       "map": "ultradage",
       "summary": "Weekly Dage the Evil Insignias accelerate Legion Revenant and unlock Empowered Legion +51% weapons.",
-      "completedIfAnyItem": []
+      "completedIfAnyItem": [],
+      "automatable": false
     },
     {
       "id": "weekly-ultra-nulgath",
@@ -106,7 +214,8 @@
       "priority": "high",
       "map": "ultranulgath",
       "summary": "Weekly Nulgath Insignias accelerate Void Highlord and unlock Empowered Nulgath +51% weapons.",
-      "completedIfAnyItem": []
+      "completedIfAnyItem": [],
+      "automatable": false
     },
     {
       "id": "weekly-ultra-drago",
@@ -115,7 +224,8 @@
       "priority": "medium",
       "map": "ultradrago",
       "summary": "Weekly King Drago Insignias for Arcana's Concerto Forge prerequisite and Arcana Invoker.",
-      "completedIfAnyItem": []
+      "completedIfAnyItem": [],
+      "automatable": false
     },
     {
       "id": "weekly-ultra-darkon",
@@ -124,7 +234,8 @@
       "priority": "medium",
       "map": "ultradarkon",
       "summary": "Weekly Darkon Insignias for Arcana's Concerto Forge weapon and Arcana Invoker.",
-      "completedIfAnyItem": []
+      "completedIfAnyItem": [],
+      "automatable": false
     },
     {
       "id": "weekly-ultra-speaker",
@@ -133,7 +244,8 @@
       "priority": "high",
       "map": "ultraspeaker",
       "summary": "Weekly Malgor Insignias for Dauntless Forge weapon and Radiant Goddess of War armor.",
-      "completedIfAnyItem": ["Radiant Goddess of War"]
+      "completedIfAnyItem": ["Radiant Goddess of War"],
+      "automatable": false
     }
   ]
 }

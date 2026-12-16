@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "firewar-xp-gold",
   "name": "FireWar Early/Mid EXP & Gold (Lv 1-75)",
+  "category": "boosts",
   "description": "Fast early-to-mid leveling and Gold farming in /join firewar with Fire Dragon medals.",
   "provenance": {
     "verified": false,

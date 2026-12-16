@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "darkon-astravian-medal",
+  "name": "Darkon — Astravian Medal (Arcana Invoker)",
+  "category": "endgame",
+  "description": "Farm Astravian Medals in /join astraviacastle for Elegy of Madness & Arcana Invoker (Quest 8257 verified from bots/Darkon/Astravian Medal.gbot).",
+  "provenance": {
+    "verified": true,
+    "source": "live-dump",
+    "verifiedAt": "2026-12-16",
+    "notes": "Verified from upstream bots/Darkon/Astravian Medal.gbot (QuestID 8257, astraviacastle r3/r6/r11)."
+  },
+  "role": "farm",
+  "recommendedPreset": "human",
+  "minLevel": 80,
+  "targetItems": [],
+  "map": "astraviacastle",
+  "cell": "r3",
+  "pad": "Left",
+  "quests": [8257],
+  "drops": ["Astravian Medal"],
+  "steps": [
+    { "type": "ensureMap", "map": "astraviacastle", "cell": "r3", "pad": "Left" },
+    { "type": "acceptQuest", "questId": 8257 },
+    { "type": "killFor", "monster": "*", "itemName": "Defaced Portrait", "quantity": "10", "isTemp": true },
+    { "type": "ensureCell", "cell": "r6", "pad": "Left" },
+    { "type": "killFor", "monster": "*", "itemName": "Smashed Sculpture", "quantity": "4", "isTemp": true },
+    { "type": "ensureCell", "cell": "r11", "pad": "Left" },
+    { "type": "killFor", "monster": "*", "itemName": "Burned Banana", "quantity": "1", "isTemp": true },
+    { "type": "completeQuest", "questId": 8257 }
+  ]
+}

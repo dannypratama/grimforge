@@ -1,7 +1,9 @@
 //! Account-tailored `.gbot` mission compiler, universal patcher, and validator.
 
 use crate::CoreError;
-use crate::catalog::{ClassTier, GameCatalog, MissionSpec, MissionStep};
+use crate::catalog::{
+    ClassTier, DailyWeeklyTask, GameCatalog, MissionSpec, MissionStep, TaskCadence,
+};
 use crate::loadout::{GearSlot, LoadoutBundle, PresetKey, RoleKey};
 use crate::types::{
     AccountPreferences, CombatMode, EquipmentSlot, ItemLocation, NormalizedItem, NormalizedSnapshot,
@@ -260,6 +262,7 @@ pub fn validate_gbot(raw_gbot: &Value) -> GbotValidationResult {
                     errors.push(format!("Command at index {idx} is missing a string $type."));
                 }
             }
+            warnings.extend(inspect_cmd_packet_safety(commands));
         }
     }
 
@@ -662,7 +665,7 @@ pub fn patch_gbot(
         .cloned()
         .unwrap_or_default();
     let stripped = strip_existing_preflight(&existing_cmds);
-    let (cleaned, sanitized_replacements) = sanitize_community_commands(
+    let (cleaned, mut sanitized_replacements) = sanitize_community_commands(
         stripped,
         chosen_class.as_deref(),
         context.snapshot,
@@ -703,6 +706,8 @@ pub fn patch_gbot(
         });
         skills_replaced = true;
     }
+
+    sanitized_replacements.extend(sanitize_gbot_lists(&mut cloned));
 
     if !boost_items.is_empty() {
         let boost_values: Vec<Value> = boost_items
@@ -1013,5 +1018,377 @@ pub fn compile_mission_spec(
             .warnings
             .push(format!("Mission target already completed ({reason})."));
     }
+    Ok(result)
+}
+
+/// Inspects raw `CmdPacket` commands for hardcoded room IDs or risky raw `%xt%` payloads
+/// (warning-only; never silently deletes commands from community scripts).
+#[must_use]
+pub fn inspect_cmd_packet_safety(commands: &[Value]) -> Vec<String> {
+    const RISKY_CMDS: &[&str] = &[
+        "buyitem",
+        "sellitem",
+        "buybagslots",
+        "hi",
+        "cmd",
+        "tryquestcomplete",
+    ];
+    let mut warnings = Vec::new();
+    for (idx, cmd) in commands.iter().enumerate() {
+        let Some(obj) = cmd.as_object() else {
+            continue;
+        };
+        let Some(cmd_type) = obj.get("$type").and_then(Value::as_str) else {
+            continue;
+        };
+        if !cmd_type.contains("CmdPacket") {
+            continue;
+        }
+        let packet = obj
+            .get("Packet")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
+        if packet.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = packet.split('%').collect();
+        // Standard SmartFox raw client packet: `%xt%zm%<cmd>%<roomId>%...%` -> parts: ["", "xt", "zm", cmd, roomId, ...]
+        if parts.len() >= 5 && parts[1].eq_ignore_ascii_case("xt") {
+            let xt_cmd = parts[3].trim();
+            let room_token = parts[4].trim();
+            let is_hardcoded_room = !room_token.is_empty()
+                && room_token.chars().all(|c| c.is_ascii_digit())
+                && room_token != "1";
+            if is_hardcoded_room {
+                warnings.push(format!(
+                    "CmdPacket #{idx} ('{xt_cmd}') contains a hardcoded numeric room ID ('{room_token}'); verify before running."
+                ));
+            }
+            if RISKY_CMDS
+                .iter()
+                .any(|risky| xt_cmd.eq_ignore_ascii_case(risky))
+            {
+                warnings.push(format!(
+                    "CmdPacket #{idx} sends raw server command '{xt_cmd}'; review carefully before running."
+                ));
+            }
+        } else {
+            warnings.push(format!(
+                "CmdPacket #{idx} sends non-standard raw packet '{packet}'; review carefully."
+            ));
+        }
+    }
+    warnings
+}
+
+/// Community `.gbot` Sanitizer 2.0 list hygiene (strictly idempotent):
+/// - Deduplicates `Quests.$values` by `QuestID` (preserving first order).
+/// - Deduplicates `Drops.$values` case-insensitively (preserving first order).
+/// - Cleans `Skills.$values` of empty/whitespace/invalid entries ONLY — intentionally
+///   preserves consecutive duplicate skill indices so AQW class rotations are never altered.
+fn sanitize_gbot_lists(gbot: &mut Value) -> Vec<String> {
+    let mut notes = Vec::new();
+
+    if let Some(quests) = gbot
+        .get_mut("Quests")
+        .and_then(|q| q.get_mut("$values"))
+        .and_then(Value::as_array_mut)
+    {
+        let before = quests.len();
+        let mut seen_ids = HashSet::new();
+        quests.retain(|q| {
+            let Some(qid) = q
+                .as_object()
+                .and_then(|o| o.get("QuestID"))
+                .and_then(Value::as_i64)
+            else {
+                return true;
+            };
+            seen_ids.insert(qid)
+        });
+        let removed = before.saturating_sub(quests.len());
+        if removed > 0 {
+            notes.push(format!("Removed {removed} duplicate quest(s)"));
+        }
+    }
+
+    if let Some(drops) = gbot
+        .get_mut("Drops")
+        .and_then(|d| d.get_mut("$values"))
+        .and_then(Value::as_array_mut)
+    {
+        let before = drops.len();
+        let mut seen_drops = HashSet::new();
+        let mut deduped = Vec::with_capacity(before);
+        for item in drops.drain(..) {
+            if let Some(name) = item.as_str() {
+                let trimmed = name.trim();
+                if !trimmed.is_empty() && seen_drops.insert(trimmed.to_ascii_lowercase()) {
+                    deduped.push(Value::String(trimmed.to_string()));
+                }
+            }
+        }
+        let removed = before.saturating_sub(deduped.len());
+        *drops = deduped;
+        if removed > 0 {
+            notes.push(format!("Deduplicated {removed} drop entry(s)"));
+        }
+    }
+
+    if let Some(skills) = gbot
+        .get_mut("Skills")
+        .and_then(|s| s.get_mut("$values"))
+        .and_then(Value::as_array_mut)
+    {
+        let before = skills.len();
+        skills.retain(|sk| {
+            sk.as_object()
+                .and_then(|o| o.get("Index"))
+                .and_then(Value::as_str)
+                .is_some_and(|idx| !idx.trim().is_empty())
+        });
+        let removed = before.saturating_sub(skills.len());
+        if removed > 0 {
+            notes.push(format!("Removed {removed} empty/invalid skill entry(s)"));
+        }
+    }
+
+    notes
+}
+
+/// Reason a daily task is skipped or unavailable for automated `.gbot` execution.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "reason", rename_all = "camelCase")]
+pub enum DailySkipReason {
+    AlreadyOwned { item: String },
+    MaxStacked { item: String, owned: i64, max: i64 },
+    RequiresMember,
+    ManualOnly,
+}
+
+impl DailySkipReason {
+    #[must_use]
+    pub fn display_text(&self) -> String {
+        match self {
+            Self::AlreadyOwned { item } => format!("Owned: {item}"),
+            Self::MaxStacked { item, owned, max } => format!("Maxed: {item} ({owned}/{max})"),
+            Self::RequiresMember => "Member Only".to_string(),
+            Self::ManualOnly => "Manual / Interactive".to_string(),
+        }
+    }
+}
+
+/// Evaluated live status for one daily/weekly task in `data/dailies-weeklies.json`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EvaluatedDailyTask {
+    pub task: DailyWeeklyTask,
+    pub skip_reason: Option<DailySkipReason>,
+    pub owned_stack_qty: Option<i64>,
+    pub bot_eligible: bool,
+}
+
+/// Evaluates all daily/weekly tasks against live account ownership, stack caps, and membership.
+#[must_use]
+pub fn evaluate_daily_tasks(
+    catalog: &GameCatalog,
+    snapshot: &NormalizedSnapshot,
+) -> Vec<EvaluatedDailyTask> {
+    let is_member = snapshot.is_member.unwrap_or(false);
+    let owned_lower: HashSet<String> = snapshot
+        .items
+        .iter()
+        .map(|i| i.name.trim().to_ascii_lowercase())
+        .collect();
+
+    catalog
+        .dailies_weeklies
+        .tasks
+        .iter()
+        .map(|task| {
+            let owned_stack_qty = task.max_stack_item.as_ref().map(|item_name| {
+                snapshot
+                    .items
+                    .iter()
+                    .filter(|i| i.name.eq_ignore_ascii_case(item_name))
+                    .map(|i| i.quantity.max(0))
+                    .sum::<i64>()
+            });
+
+            let skip_reason = if task.requires_member && !is_member {
+                Some(DailySkipReason::RequiresMember)
+            } else if let Some(owned_item) = task
+                .completed_if_any_item
+                .iter()
+                .find(|name| owned_lower.contains(&name.trim().to_ascii_lowercase()))
+            {
+                Some(DailySkipReason::AlreadyOwned {
+                    item: owned_item.clone(),
+                })
+            } else if let (Some(item), Some(max), Some(owned)) = (
+                task.max_stack_item.as_ref(),
+                task.max_stack_qty,
+                owned_stack_qty,
+            ) && owned >= max
+            {
+                Some(DailySkipReason::MaxStacked {
+                    item: item.clone(),
+                    owned,
+                    max,
+                })
+            } else if !task.automatable {
+                Some(DailySkipReason::ManualOnly)
+            } else {
+                None
+            };
+
+            let bot_eligible = task.cadence == TaskCadence::Daily
+                && task.automatable
+                && task.mission_id.is_some()
+                && skip_reason.is_none();
+
+            EvaluatedDailyTask {
+                task: task.clone(),
+                skip_reason,
+                owned_stack_qty,
+                bot_eligible,
+            }
+        })
+        .collect()
+}
+
+/// Compiles a **non-looping** combined daily `.gbot` for the selected verified daily tasks,
+/// automatically skipping completed, maxed-stack, member-locked, or manual/interactive tasks.
+pub fn compile_daily_bundle(
+    selected_task_ids: &[String],
+    context: &BotAdaptContext<'_>,
+) -> Result<CompiledBotResult, CoreError> {
+    let evaluated = evaluate_daily_tasks(context.catalog, context.snapshot);
+    let selected_set: HashSet<String> = selected_task_ids
+        .iter()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let mut body_commands = Vec::new();
+    let mut quests = Vec::new();
+    let mut drops = Vec::new();
+    let mut skipped_steps = Vec::new();
+    let mut included_names = Vec::new();
+
+    for entry in &evaluated {
+        if entry.task.cadence != TaskCadence::Daily {
+            continue;
+        }
+        if !selected_set.is_empty() && !selected_set.contains(&entry.task.id.to_ascii_lowercase()) {
+            continue;
+        }
+        if let Some(reason) = &entry.skip_reason {
+            skipped_steps.push(format!("{}: {}", entry.task.name, reason.display_text()));
+            continue;
+        }
+        let Some(mission_id) = entry.task.mission_id.as_deref() else {
+            skipped_steps.push(format!("{}: Manual / Interactive", entry.task.name));
+            continue;
+        };
+        let Some(spec) = context.catalog.missions.iter().find(|m| m.id == mission_id) else {
+            skipped_steps.push(format!(
+                "{}: Mission '{mission_id}' not found",
+                entry.task.name
+            ));
+            continue;
+        };
+
+        included_names.push(entry.task.name.clone());
+        for step in &spec.steps {
+            body_commands.extend(compile_mission_step(step));
+        }
+        for qid in &spec.quests {
+            quests.push(json!({
+                "$type": "Grimoire.Game.Data.Quest, Grimoire",
+                "QuestID": qid,
+                "Text": qid.to_string(),
+                "IsInProgress": true,
+            }));
+        }
+        drops.extend(spec.drops.iter().cloned());
+    }
+
+    if included_names.is_empty() {
+        return Err(CoreError::InvalidMissionSpec(
+            "No eligible automated dailies selected (all selected dailies are completed, maxed, member-locked, or manual /join only)."
+                .to_string(),
+        ));
+    }
+
+    // Stop cleanly after completing the selected dailies — NEVER emit an infinite loop.
+    body_commands.push(json!({
+        "$type": "Grimoire.Botting.Commands.Misc.CmdStopBot, Grimoire",
+    }));
+
+    let server_name = &context.preferences.preferred_server;
+    let desc = format!(
+        "GrimForge Daily Bundle ({}): {}",
+        included_names.len(),
+        included_names.join(" + ")
+    );
+    let base_gbot = json!({
+        "$type": ROOT_TYPE,
+        "Commands": {
+            "$type": COMMAND_LIST_TYPE,
+            "$values": body_commands,
+        },
+        "Skills": {
+            "$type": SKILL_LIST_TYPE,
+            "$values": [],
+        },
+        "Quests": {
+            "$type": QUEST_LIST_TYPE,
+            "$values": quests,
+        },
+        "Boosts": {
+            "$type": BOOST_LIST_TYPE,
+            "$values": [],
+        },
+        "Drops": {
+            "$type": STRING_LIST_TYPE,
+            "$values": drops,
+        },
+        "Server": {
+            "$type": "Grimoire.Game.Data.Server, Grimoire",
+            "sName": server_name,
+        },
+        "Author": "GrimForge",
+        "Description": desc,
+        "ExitCombatBeforeRest": true,
+        "EnablePickup": !drops.is_empty(),
+        "AutoRelogin": true,
+        "RelogDelay": 5000,
+        "RelogRetryUponFailure": true,
+        "BotDelay": 500,
+        "SkipDelayIndexIf": true,
+        "InfiniteAttackRange": true,
+        "SkipCutscenes": true,
+        "WalkSpeed": 20,
+        "NotifyUponDrop": {
+            "$type": STRING_LIST_TYPE,
+            "$values": [],
+        },
+    });
+
+    let effective_ctx = BotAdaptContext {
+        catalog: context.catalog,
+        snapshot: context.snapshot,
+        preferences: context.preferences,
+        loadouts: context.loadouts,
+        role: Some(context.role.unwrap_or(RoleKey::Farm)),
+        preset_key: Some(context.preset_key.unwrap_or(PresetKey::All)),
+        class_override: context.class_override.clone(),
+        combat_mode: context.combat_mode,
+        auto_attach_boosts: context.auto_attach_boosts,
+    };
+
+    let mut result = patch_gbot(&base_gbot, &effective_ctx)?;
+    result.summary.skipped_steps = skipped_steps;
     Ok(result)
 }

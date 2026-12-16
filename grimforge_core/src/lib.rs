@@ -52,8 +52,8 @@ pub use auditor::{
 pub use catalog::{
     BoostLadderCatalog, CatalogSummary, ClassConsumablesSpec, ConsumableKind,
     DailiesWeekliesCatalog, DailyWeeklyTask, DmgAllLadderEntry, DropRateEntry, DropRatesCatalog,
-    FactionCatalogEntry, FactionsCatalog, GameCatalog, MissionFactionTarget, MissionSpec,
-    MissionStep, PrerequisiteCategory, PrerequisiteCondition, PrerequisiteTarget,
+    FactionCatalogEntry, FactionsCatalog, GameCatalog, MissionCategory, MissionFactionTarget,
+    MissionSpec, MissionStep, PrerequisiteCategory, PrerequisiteCondition, PrerequisiteTarget,
     PrerequisitesCatalog, Provenance, ProvenanceSource, RacialLadderEntry, TaskCadence,
     TauntCueKind, UltraBossEntry, UltraBossSlot, UltraConsumableSpec, UltraTauntChart,
     UltraTauntRow, UltrasCatalog, embedded_catalog, load_embedded_catalog,
@@ -70,9 +70,11 @@ pub use events::{
     parse_artix_calendar_html,
 };
 pub use gbot::{
-    AdaptiveCombatTier, BotAdaptContext, CompiledBotResult, CompiledBotSummary,
-    GbotValidationResult, MissionReadiness, compile_mission_spec, detect_adaptive_combat_tier,
-    evaluate_mission_readiness, find_matching_server_boosts, patch_gbot, validate_gbot,
+    AdaptiveCombatTier, BotAdaptContext, CompiledBotResult, CompiledBotSummary, DailySkipReason,
+    EvaluatedDailyTask, GbotValidationResult, MissionReadiness, compile_daily_bundle,
+    compile_mission_spec, detect_adaptive_combat_tier, evaluate_daily_tasks,
+    evaluate_mission_readiness, find_matching_server_boosts, inspect_cmd_packet_safety, patch_gbot,
+    validate_gbot,
 };
 pub use loadout::{
     BagBreakdown, EffectiveMultipliers, EnhancementCandidate, GearReadiness, GearSlot,

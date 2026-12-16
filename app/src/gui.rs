@@ -44,10 +44,6 @@ use winit::event_loop::EventLoopProxy;
 pub const MENU_HEIGHT: u32 =
     (grimlite_egui::TAB_BAR_HEIGHT + grimlite_egui::NAV_BAR_HEIGHT) as u32;
 
-/// Fixed width of the GrimForge left navigation rail in logical pixels.
-/// Reserved on the left side of the Flash viewport so the game stage is never covered.
-pub const LEFT_RAIL_WIDTH: u32 = grimforge_ui::RAIL_WIDTH as u32;
-
 fn build_grimlite_ui(bot: Arc<grimlite_bot::Bot>) -> grimlite_egui::GrimliteUi {
     grimlite_egui::GrimliteUi::new(
         bot,
@@ -557,6 +553,21 @@ impl RuffleGui {
         if let Some((_, bot)) = self.tab_bots.iter().find(|(id, _)| *id == tab_id) {
             let cur = bot.options.is_low_resource_mode();
             bot.options.set_low_resource_mode(!cur);
+        }
+    }
+
+    /// Single source of truth for the active tab's left rail width (`0.0` in Zen Mode).
+    pub fn effective_left_rail_width(&self) -> f32 {
+        self.tab_shells
+            .get(&self.active_tab_id)
+            .map(grimforge_ui::GrimForgeShell::effective_left_rail_width)
+            .unwrap_or(grimforge_ui::RAIL_WIDTH)
+    }
+
+    /// Toggles Zen / Screenshot Mode (`Ctrl+F12`) on the active account tab.
+    pub fn toggle_active_zen_mode(&mut self) {
+        if let Some(shell) = self.tab_shells.get_mut(&self.active_tab_id) {
+            shell.toggle_zen_mode();
         }
     }
 

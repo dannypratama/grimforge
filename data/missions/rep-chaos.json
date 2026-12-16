@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "rep-chaos",
   "name": "Chaos Rep (Chaos Slayer Berserker / Mystic)",
+  "category": "reputation",
   "description": "Rapid Chaos Reputation farming in /join mountdoomskull ('Embrace Your Chaos').",
   "provenance": {
     "verified": false,

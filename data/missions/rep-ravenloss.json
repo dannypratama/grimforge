@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "rep-ravenloss",
   "name": "Ravenloss Rep (Arachnomancer Support)",
+  "category": "reputation",
   "description": "Farm Ravenloss Reputation in /join weaverwar to unlock Arachnomancer (+100% DoT / party debuff support).",
   "provenance": {
     "verified": false,

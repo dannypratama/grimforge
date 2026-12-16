@@ -69,7 +69,7 @@ fn validates_all_tracked_data_json_catalogs_into_typed_game_catalog() {
 #[test]
 fn validates_and_compiles_every_embedded_mission_spec() {
     let catalog = load_embedded_catalog().unwrap();
-    assert_eq!(catalog.missions.len(), 20);
+    assert_eq!(catalog.missions.len(), 26);
 
     let v: Value = serde_json::from_str(VETERAN_FIXTURE).unwrap();
     let bundle: RawTelemetryBundle = serde_json::from_value(v.clone()).unwrap();

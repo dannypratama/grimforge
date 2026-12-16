@@ -1,4 +1,4 @@
-use crate::gui::{LEFT_RAIL_WIDTH, MENU_HEIGHT};
+use crate::gui::MENU_HEIGHT;
 use ruffle_render_wgpu::descriptors::Descriptors;
 use ruffle_render_wgpu::target::{RenderTarget, RenderTargetFrame};
 use std::borrow::Cow;
@@ -15,6 +15,7 @@ pub struct MovieViewRenderer {
 
 fn get_vertices(
     has_chrome: bool,
+    left_rail_width: f64,
     width: u32,
     height: u32,
     scale_factor: f64,
@@ -26,7 +27,7 @@ fn get_vertices(
         1.0
     };
     let left = if has_chrome {
-        let rail_width = LEFT_RAIL_WIDTH as f64 * scale_factor;
+        let rail_width = left_rail_width * scale_factor;
         -1.0 + ((rail_width / width.max(1) as f64) * 2.0) as f32
     } else {
         -1.0
@@ -47,6 +48,7 @@ impl MovieViewRenderer {
         device: &wgpu::Device,
         surface_format: wgpu::TextureFormat,
         has_chrome: bool,
+        left_rail_width: f64,
         width: u32,
         height: u32,
         scale_factor: f64,
@@ -136,7 +138,13 @@ impl MovieViewRenderer {
         });
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
-            contents: bytemuck::cast_slice(&get_vertices(has_chrome, width, height, scale_factor)),
+            contents: bytemuck::cast_slice(&get_vertices(
+                has_chrome,
+                left_rail_width,
+                width,
+                height,
+                scale_factor,
+            )),
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         });
 
@@ -152,6 +160,7 @@ impl MovieViewRenderer {
         &self,
         descriptors: &Descriptors,
         has_chrome: bool,
+        left_rail_width: f64,
         width: u32,
         height: u32,
         scale_factor: f64,
@@ -159,7 +168,13 @@ impl MovieViewRenderer {
         descriptors.queue.write_buffer(
             &self.vertices,
             0,
-            bytemuck::cast_slice(&get_vertices(has_chrome, width, height, scale_factor)),
+            bytemuck::cast_slice(&get_vertices(
+                has_chrome,
+                left_rail_width,
+                width,
+                height,
+                scale_factor,
+            )),
         );
     }
 }

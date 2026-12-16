@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "rep-blacksmithing",
   "name": "Blacksmithing Rep (Forge Rank 4 -> 10)",
+  "category": "reputation",
   "description": "Farm Blacksmithing Reputation in /join hydrachallenge ('For Science!', Quest 8736) to unlock all Forge Helm, Cape, and Weapon quests.",
   "provenance": {
     "verified": false,

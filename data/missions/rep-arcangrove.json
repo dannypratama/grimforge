@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "rep-arcangrove",
   "name": "Arcangrove Rep (Shaman & StoneCrusher)",
+  "category": "reputation",
   "description": "Farm Arcangrove Reputation in /join arcangrove using Rayst's repeatable Gorillaphant & Seed Spitter quests.",
   "provenance": {
     "verified": false,

@@ -3,7 +3,7 @@
 //! Progress Diff, IoDA Advisor, and strict text wrapping with zero overflow.
 
 use crate::actions;
-use crate::bridge::{AccountAnalysis, FlashBridge};
+use crate::bridge::{AccountAnalysis, FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{AuditTab, PanelState};
 use crate::rail::RailPanel;
@@ -19,13 +19,15 @@ use egui::{
 };
 use grimforge_core::catalog::{ClassTier, MissionStep};
 use grimforge_core::{
-    AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, DropRateEntry, EnhanceableSlot,
-    EquipmentSlot, EvaluatedPrereqNode, GameCatalog, ItemLocation, MissionReadiness,
-    PrerequisiteCategory, PresetKey, Priority, SnapshotDiff, TipAction, TriState, YearsSource,
-    active_seasonal_reminders, compile_mission_spec, compute_bag_breakdown, compute_est_resets,
-    evaluate_boost_stack_opportunities, evaluate_mission_readiness, evaluate_near_cap_alerts,
-    evaluate_prerequisite_tree, export_ai_context_prompt_with_goal, format_active_duration,
-    format_countdown, format_rate_per_hour, parse_and_compile_ai_plan, set_story_completed,
+    AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, DailySkipReason, DropRateEntry,
+    EnhanceableSlot, EquipmentSlot, EvaluatedPrereqNode, GameCatalog, ItemLocation,
+    MissionCategory, MissionReadiness, PrerequisiteCategory, PresetKey, Priority, SnapshotDiff,
+    TaskCadence, TipAction, TriState, YearsSource, active_seasonal_reminders, compile_daily_bundle,
+    compile_mission_spec, compute_bag_breakdown, compute_est_resets,
+    evaluate_boost_stack_opportunities, evaluate_daily_tasks, evaluate_mission_readiness,
+    evaluate_near_cap_alerts, evaluate_prerequisite_tree, export_ai_context_prompt_with_goal,
+    format_active_duration, format_countdown, format_rate_per_hour, parse_and_compile_ai_plan,
+    set_story_completed,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -380,6 +382,197 @@ fn show_today_in_aqw_strip(
     });
 }
 
+fn show_daily_hub_card(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    cat: &Arc<GameCatalog>,
+    bridge: &FlashBridge,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+) {
+    let evaluated = evaluate_daily_tasks(cat, &data.snapshot);
+    let dailies: Vec<_> = evaluated
+        .into_iter()
+        .filter(|d| d.task.cadence == TaskCadence::Daily)
+        .collect();
+    if dailies.is_empty() {
+        return;
+    }
+
+    if !state.daily_ids_initialized {
+        state.daily_ids_initialized = true;
+        state.selected_daily_ids.clear();
+        for d in &dailies {
+            if d.bot_eligible {
+                state.selected_daily_ids.insert(d.task.id.clone());
+            }
+        }
+    }
+
+    let pending_count = dailies
+        .iter()
+        .filter(|d| {
+            !matches!(
+                d.skip_reason,
+                Some(
+                    DailySkipReason::AlreadyOwned { .. }
+                        | DailySkipReason::MaxStacked { .. }
+                        | DailySkipReason::RequiresMember
+                )
+            )
+        })
+        .count();
+    let eligible_selected: Vec<String> = dailies
+        .iter()
+        .filter(|d| d.bot_eligible && state.selected_daily_ids.contains(&d.task.id))
+        .map(|d| d.task.id.clone())
+        .collect();
+
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+            let toggle_lbl = if state.daily_hub_expanded {
+                format!("v Daily Hub ({pending_count} pending)")
+            } else {
+                format!("> Daily Hub ({pending_count} pending)")
+            };
+            if aqw_secondary_button(
+                ui,
+                &toggle_lbl,
+                state.daily_hub_expanded,
+                vec2(178.0, 21.0),
+            )
+            .clicked()
+            {
+                state.daily_hub_expanded = !state.daily_hub_expanded;
+            }
+
+            let build_lbl = format!("Build Daily .gbot ({})", eligible_selected.len());
+            ui.add_enabled_ui(!eligible_selected.is_empty(), |ui| {
+                if aqw_primary_button(ui, &build_lbl, vec2(148.0, 21.0))
+                    .on_hover_text(
+                        "Compiles a non-looping .gbot for checked verified dailies (stops cleanly via CmdStopBot; auto-skips owned, maxed, member-locked, and manual dailies).",
+                    )
+                    .clicked()
+                {
+                    let adapt_ctx = BotAdaptContext {
+                        catalog: cat.as_ref(),
+                        snapshot: &data.snapshot,
+                        preferences: &state.preferences,
+                        loadouts: &data.loadouts,
+                        role: Some(grimforge_core::RoleKey::Farm),
+                        preset_key: state.builder_preset_override,
+                        class_override: state.builder_class_override.clone(),
+                        combat_mode: state.builder_mode_override.or(Some(state.preferences.combat_mode)),
+                        auto_attach_boosts: state.builder_auto_attach_boosts,
+                    };
+                    match compile_daily_bundle(&eligible_selected, &adapt_ctx) {
+                        Ok(compiled) => {
+                            let pretty = serde_json::to_string_pretty(&compiled.gbot)
+                                .unwrap_or_else(|_| "{}".to_string());
+                            match bot.load_gbot_str("grimforge_daily_bundle.gbot", &pretty) {
+                                Ok(()) => {
+                                    bridge.push_toast(
+                                        ToastLevel::Success,
+                                        format!(
+                                            "Built & loaded Daily .gbot ({} daily task(s), non-looping) into Bot Manager.",
+                                            eligible_selected.len()
+                                        ),
+                                    );
+                                }
+                                Err(err) => {
+                                    bridge.push_toast(ToastLevel::Error, format!("Daily load failed: {err}"));
+                                }
+                            }
+                            state.compiled_gbot = Some(compiled);
+                            state.compiled_gbot_pretty = Some(pretty);
+                        }
+                        Err(err) => {
+                            bridge.push_toast(ToastLevel::Warning, err.to_string());
+                        }
+                    }
+                }
+            });
+        });
+
+        if !state.daily_hub_expanded {
+            return;
+        }
+
+        ScrollArea::vertical()
+            .id_salt("gf_daily_hub_scroll")
+            .max_height(185.0)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                for entry in &dailies {
+                    let (badge_txt, badge_col) = match &entry.skip_reason {
+                        None => ("BOT READY".to_string(), AqwPalette::ONLINE_GREEN),
+                        Some(DailySkipReason::AlreadyOwned { .. }) => {
+                            ("OWNED".to_string(), AqwPalette::CLASS_CYAN)
+                        }
+                        Some(DailySkipReason::MaxStacked { owned, max, .. }) => {
+                            (format!("MAX {owned}/{max}"), AqwPalette::CLASS_CYAN)
+                        }
+                        Some(DailySkipReason::RequiresMember) => {
+                            ("MEMBER".to_string(), AqwPalette::TEXT_MUTED)
+                        }
+                        Some(DailySkipReason::ManualOnly) => {
+                            ("MANUAL".to_string(), AqwPalette::LATENCY_YELLOW)
+                        }
+                    };
+
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+                        if entry.bot_eligible {
+                            let mut checked = state.selected_daily_ids.contains(&entry.task.id);
+                            if aqw_checkbox(ui, &mut checked, "").changed() {
+                                if checked {
+                                    state.selected_daily_ids.insert(entry.task.id.clone());
+                                } else {
+                                    state.selected_daily_ids.remove(&entry.task.id);
+                                }
+                            }
+                        }
+                        pill(ui, &badge_txt, badge_col);
+                        ui.label(RichText::new(&entry.task.name).size(11.0).color(
+                            if entry.bot_eligible {
+                                AqwPalette::TEXT_PRIMARY
+                            } else {
+                                AqwPalette::TEXT_SECONDARY
+                            },
+                        ))
+                        .on_hover_text(&entry.task.summary);
+
+                        if let (Some(owned), Some(max)) =
+                            (entry.owned_stack_qty, entry.task.max_stack_qty)
+                            && entry.skip_reason.is_none()
+                        {
+                            ui.label(
+                                RichText::new(format!("{owned}/{max}"))
+                                    .size(10.0)
+                                    .color(AqwPalette::TEXT_MUTED),
+                            );
+                        }
+
+                        let join_lbl = format!("/join {}", entry.task.map);
+                        let w = ((join_lbl.len() as f32) * 6.0 + 12.0).clamp(62.0, 128.0);
+                        if aqw_secondary_button(ui, &join_lbl, false, vec2(w, 19.0)).clicked() {
+                            bot.spawn_flash_action(
+                                "joinMap",
+                                vec![
+                                    FlashArg::from(entry.task.map.as_str()),
+                                    FlashArg::from("Enter"),
+                                    FlashArg::from("Spawn"),
+                                ],
+                            );
+                        }
+                    });
+                }
+            });
+    });
+}
+
 #[allow(clippy::too_many_arguments)]
 fn show_overview_tab(
     ctx: &Context,
@@ -396,6 +589,10 @@ fn show_overview_tab(
     let enh_gap_count = actions::enhancement_gaps(data);
 
     // First-Run Quickstart Checklist (3 contextual steps, auto-checks & dismissable to storage.rs)
+    if let Some(cat) = catalog {
+        show_daily_hub_card(ui, bot, cat, bridge, data, state);
+    }
+
     if !state.preferences.quickstart_dismissed {
         let step1_done = true;
         let step2_done = bridge.last_applied_preset().is_some() || enh_gap_count == 0;
@@ -1718,13 +1915,55 @@ fn show_builder_tab(
     aqw_card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 5.0;
 
-        // Scrollable 20-mission picker with live readiness badges (Ready | Need Lv X | Done).
+        // Category filter pills for categorized mission library (`OSS-23`).
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
+            if aqw_secondary_button(
+                ui,
+                "All",
+                state.builder_category_filter.is_none(),
+                vec2(38.0, 20.0),
+            )
+            .clicked()
+            {
+                state.builder_category_filter = None;
+            }
+            for cat_filter in MissionCategory::ALL {
+                let count = cat
+                    .missions
+                    .iter()
+                    .filter(|m| m.category == cat_filter)
+                    .count();
+                if count == 0 {
+                    continue;
+                }
+                let lbl = format!("{} ({count})", cat_filter.label());
+                let w = ((lbl.len() as f32) * 6.0 + 14.0).clamp(58.0, 108.0);
+                if aqw_secondary_button(
+                    ui,
+                    &lbl,
+                    state.builder_category_filter == Some(cat_filter),
+                    vec2(w, 20.0),
+                )
+                .clicked()
+                {
+                    state.builder_category_filter = Some(cat_filter);
+                }
+            }
+        });
+
+        // Scrollable categorized mission picker with live readiness badges (Ready | Need Lv X | Done).
         ScrollArea::vertical()
             .id_salt("grimforge_mission_picker_scroll")
             .max_height(168.0)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 for mission in &cat.missions {
+                    if let Some(filter) = state.builder_category_filter
+                        && mission.category != filter
+                    {
+                        continue;
+                    }
                     let active = state.selected_mission_id == mission.id;
                     let readiness = evaluate_mission_readiness(
                         mission,

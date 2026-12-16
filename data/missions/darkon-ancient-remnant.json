@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "darkon-ancient-remnant",
+  "name": "Darkon — Ancient Remnant (First Observatory)",
+  "category": "endgame",
+  "description": "Farm Ancient Remnants in /join firstobservatory for Darkon / Arcana Invoker merges (Quest 8641 verified from bots/Darkon/Ancient Remnant.gbot).",
+  "provenance": {
+    "verified": true,
+    "source": "live-dump",
+    "verifiedAt": "2026-12-16",
+    "notes": "Verified from upstream bots/Darkon/Ancient Remnant.gbot (QuestID 8641, firstobservatory r7/r6/r10a)."
+  },
+  "role": "farm",
+  "recommendedPreset": "all",
+  "minLevel": 80,
+  "targetItems": [],
+  "map": "firstobservatory",
+  "cell": "r7",
+  "pad": "Left",
+  "quests": [8641],
+  "drops": ["Ancient Remnant"],
+  "steps": [
+    { "type": "ensureMap", "map": "firstobservatory", "cell": "r7", "pad": "Left" },
+    { "type": "acceptQuest", "questId": 8641 },
+    { "type": "killFor", "monster": "*", "itemName": "Creature Samples", "quantity": "6", "isTemp": true },
+    { "type": "ensureCell", "cell": "r6", "pad": "Left" },
+    { "type": "killFor", "monster": "*", "itemName": "Turret Pieces", "quantity": "12", "isTemp": true },
+    { "type": "ensureCell", "cell": "r10a", "pad": "Left" },
+    { "type": "killFor", "monster": "*", "itemName": "Alprecha Observed", "quantity": "1", "isTemp": true },
+    { "type": "completeQuest", "questId": 8641 }
+  ]
+}

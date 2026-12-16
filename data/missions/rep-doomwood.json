@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "rep-doomwood",
   "name": "DoomWood Rep (Necromancer -> Blaze Binder)",
+  "category": "reputation",
   "description": "Farm DoomWood Reputation in /join battleunderb while stacking Bone Dust & Undead Essence.",
   "provenance": {
     "verified": false,

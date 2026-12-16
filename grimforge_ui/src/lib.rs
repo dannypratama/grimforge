@@ -17,7 +17,10 @@ pub use bridge::{
 pub use i18n::{Locale, Strings, strings};
 pub use panels::{DOCK_WIDTH_COMPACT, DOCK_WIDTH_WIDE};
 pub use rail::{RAIL_WIDTH, RailPanel};
-pub use storage::{CHARPAGE_CACHE_TTL_HOURS, StorageRoot, account_key};
+pub use storage::{
+    BotRecoveryMetadata, CHARPAGE_CACHE_TTL_HOURS, QuickLoadBotEntry, StorageRoot, account_key,
+    scan_quick_load_bots,
+};
 
 use crate::theme::{AqwPalette, aqw_primary_button, aqw_secondary_button};
 use egui::{
@@ -135,10 +138,14 @@ pub struct GrimForgeShell {
     dock_open: bool,
     dock_pinned: bool,
     wide_mode: bool,
+    zen_mode: bool,
+    dock_open_before_zen: bool,
     show_about: bool,
     locale: Locale,
     visuals_applied: bool,
     auto_synced_user: Option<String>,
+    active_recovery_user: Option<String>,
+    last_bot_running: bool,
     last_race_map: String,
     dialog_tx: mpsc::Sender<GbotDialogEvent>,
     dialog_rx: mpsc::Receiver<GbotDialogEvent>,
@@ -153,6 +160,10 @@ pub struct GrimForgeShell {
 
 impl Drop for GrimForgeShell {
     fn drop(&mut self) {
+        // Mark per-account bot recovery clean on normal window/tab close so manual/clean exits never false-alarm.
+        if let Some(user) = self.active_recovery_user.as_deref() {
+            self.bridge.storage().mark_bot_recovery_clean(user);
+        }
         // Unregister our packet interceptor so multi-tab close never leaks hooks.
         self.bot
             .capture
@@ -184,10 +195,14 @@ impl GrimForgeShell {
             dock_open: false,
             dock_pinned: false,
             wide_mode: false,
+            zen_mode: false,
+            dock_open_before_zen: false,
             show_about: false,
             locale: Locale::EnUs,
             visuals_applied: false,
             auto_synced_user: None,
+            active_recovery_user: None,
+            last_bot_running: false,
             last_race_map: String::new(),
             dialog_tx,
             dialog_rx,
@@ -229,6 +244,28 @@ impl GrimForgeShell {
 
     pub const fn is_dock_pinned(&self) -> bool {
         self.dock_pinned
+    }
+
+    pub const fn is_zen_mode(&self) -> bool {
+        self.zen_mode
+    }
+
+    /// Single source of truth for the left rail width reserved beside the Flash viewport (`0.0` in Zen Mode).
+    pub const fn effective_left_rail_width(&self) -> f32 {
+        if self.zen_mode { 0.0 } else { RAIL_WIDTH }
+    }
+
+    /// Toggles Zen / Screenshot Mode (`Ctrl+F12`), preserving and restoring the prior dock state
+    /// without interrupting the live Flash session or resetting panel state.
+    pub fn toggle_zen_mode(&mut self) {
+        if self.zen_mode {
+            self.zen_mode = false;
+            self.dock_open = self.dock_open_before_zen;
+        } else {
+            self.dock_open_before_zen = self.dock_open;
+            self.dock_open = false;
+            self.zen_mode = true;
+        }
     }
 
     pub const fn is_about_open(&self) -> bool {
@@ -285,6 +322,9 @@ impl GrimForgeShell {
 
     /// Total logical width currently occupied by the left rail + open slide-over dock.
     pub fn occupied_left_width(&self) -> f32 {
+        if self.zen_mode {
+            return 0.0;
+        }
         if !self.dock_open {
             RAIL_WIDTH
         } else if self.wide_mode && self.active_panel.supports_wide_dock() {
@@ -461,10 +501,16 @@ impl GrimForgeShell {
 
         let snap = self.bot.player_snapshot();
         if !snap.logged_in {
+            if let Some(prev_user) = self.active_recovery_user.take() {
+                self.bridge.storage().mark_bot_recovery_clean(&prev_user);
+            }
+            self.last_bot_running = false;
             if self.auto_synced_user.is_some() || self.bridge.analysis().is_some() {
                 self.bridge.cancel_and_reset_session();
                 self.state.cached_synergy = None;
                 self.state.session_monitor.reset();
+                self.state.pending_bot_recovery = None;
+                self.state.daily_ids_initialized = false;
                 self.notified_gold_near_cap = false;
                 self.notified_inv_near_cap.clear();
             }
@@ -474,12 +520,54 @@ impl GrimForgeShell {
         }
 
         let user = snap.username.trim().to_ascii_lowercase();
+        if !user.is_empty() && self.active_recovery_user.as_deref() != Some(user.as_str()) {
+            if let Some(prev_user) = self.active_recovery_user.take() {
+                self.bridge.storage().mark_bot_recovery_clean(&prev_user);
+            }
+            self.active_recovery_user = Some(user.clone());
+            self.last_bot_running = self.bot.runner.is_running();
+            // Load per-account crash recovery metadata if the previous session did not close cleanly.
+            self.state.pending_bot_recovery = self
+                .bridge
+                .storage()
+                .load_bot_recovery(&user)
+                .filter(|m| !m.clean_shutdown);
+        }
+
+        // Track per-account bot run/stop transitions for crash recovery (never modifies original .gbot).
+        let bot_running_now = self.bot.runner.is_running();
+        if !user.is_empty() && bot_running_now != self.last_bot_running {
+            if bot_running_now {
+                let loaded_name = self.bot.runner.loaded_name();
+                let bot_name = if loaded_name.trim().is_empty() {
+                    "Active Bot".to_string()
+                } else {
+                    loaded_name
+                };
+                let fallback_json = self.bot.runner.config().to_gbot_json().ok();
+                let meta = BotRecoveryMetadata {
+                    schema_version: crate::storage::STORAGE_SCHEMA_VERSION,
+                    bot_name,
+                    file_path: self.state.last_loaded_bot_path.clone(),
+                    fallback_gbot_json: fallback_json,
+                    saved_at: chrono::Utc::now().to_rfc3339(),
+                    clean_shutdown: false,
+                };
+                let _ = self.bridge.storage().save_bot_recovery(&user, &meta);
+            } else {
+                // Normal stop by user -> mark clean so playing manually afterwards never false-alarms.
+                self.bridge.storage().mark_bot_recovery_clean(&user);
+            }
+            self.last_bot_running = bot_running_now;
+        }
+
         if !user.is_empty() && self.auto_synced_user.as_deref() != Some(user.as_str()) {
             // Invalidate any previous account generation before starting the new account's sync.
             if self.auto_synced_user.is_some() {
                 self.bridge.cancel_and_reset_session();
                 self.state.cached_synergy = None;
                 self.state.session_monitor.reset();
+                self.state.daily_ids_initialized = false;
                 self.notified_gold_near_cap = false;
                 self.notified_inv_near_cap.clear();
                 self.last_race_map.clear();
@@ -539,10 +627,53 @@ impl GrimForgeShell {
 
         let mut output = ShellOutput::default();
         let s = strings(self.locale);
+
+        if self.zen_mode {
+            // Zen Mode (`OSS-18`): Left Rail & Dock hidden; render semi-transparent foreground exit pill
+            // so the player can never get trapped even without remembering Ctrl+F12.
+            let pill_y = egui_ui.available_rect_before_wrap().top() + 8.0;
+            Area::new(Id::new("grimforge_zen_exit_pill"))
+                .order(Order::Foreground)
+                .fixed_pos(egui::pos2(8.0, pill_y))
+                .show(ctx, |ui| {
+                    let frame = egui::Frame::new()
+                        .fill(Color32::from_rgba_unmultiplied(16, 13, 12, 175))
+                        .stroke(Stroke::new(1.0, AqwPalette::GOLD_TRIM))
+                        .corner_radius(CornerRadius::same(4))
+                        .inner_margin(Margin::symmetric(8, 3));
+                    frame.show(ui, |ui| {
+                        let btn = ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new("Exit Zen (Ctrl+F12)")
+                                        .size(10.5)
+                                        .strong()
+                                        .color(AqwPalette::GOLD_SOFT),
+                                )
+                                .frame(false),
+                            )
+                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                        if btn.clicked() {
+                            self.toggle_zen_mode();
+                        }
+                    });
+                });
+            brand::show_about_modal(ctx, &mut self.show_about, &mut self.brand_textures, s);
+            self.drain_and_show_toasts(ctx);
+            return output;
+        }
+
         let was_open = self.dock_open;
 
         let rail_event =
             rail::show_left_rail(egui_ui, self.active_panel, self.dock_open, self.locale, s);
+
+        if rail_event.toggle_zen {
+            self.toggle_zen_mode();
+            brand::show_about_modal(ctx, &mut self.show_about, &mut self.brand_textures, s);
+            self.drain_and_show_toasts(ctx);
+            return output;
+        }
 
         if let Some(panel) = rail_event.clicked_panel {
             self.select_panel(panel);
@@ -1332,5 +1463,41 @@ mod tests {
         );
         out.textures_delta.clear();
         assert!(shell.is_dock_open());
+    }
+
+    #[test]
+    fn zen_mode_hides_rail_zeroes_left_width_and_restores_dock_state_on_exit() {
+        let mut shell = GrimForgeShell::new(Bot::new());
+        shell.select_panel(RailPanel::Loadout);
+        assert!(shell.is_dock_open());
+        assert_eq!(shell.effective_left_rail_width(), RAIL_WIDTH);
+
+        // Enter Zen Mode: rail width drops to 0.0, dock closes, active panel & state preserved.
+        shell.toggle_zen_mode();
+        assert!(shell.is_zen_mode());
+        assert!(!shell.is_dock_open());
+        assert_eq!(shell.effective_left_rail_width(), 0.0);
+        assert_eq!(shell.occupied_left_width(), 0.0);
+
+        let ctx = egui::Context::default();
+        let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1024.0, 620.0));
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                ..Default::default()
+            },
+            |ui| {
+                shell.show(&ctx, ui, &[]);
+            },
+        );
+        out.textures_delta.clear();
+        assert!(shell.is_zen_mode());
+
+        // Exit Zen Mode: rail width returns to RAIL_WIDTH and previous open dock is restored!
+        shell.toggle_zen_mode();
+        assert!(!shell.is_zen_mode());
+        assert!(shell.is_dock_open());
+        assert_eq!(shell.active_panel(), RailPanel::Loadout);
+        assert_eq!(shell.effective_left_rail_width(), RAIL_WIDTH);
     }
 }

@@ -73,6 +73,7 @@ impl RailPanel {
 pub struct RailInteraction {
     pub clicked_panel: Option<RailPanel>,
     pub toggle_dock: bool,
+    pub toggle_zen: bool,
     pub open_codex: bool,
     pub switch_locale: Option<Locale>,
     pub rail_rect: Rect,
@@ -83,6 +84,7 @@ impl Default for RailInteraction {
         Self {
             clicked_panel: None,
             toggle_dock: false,
+            toggle_zen: false,
             open_codex: false,
             switch_locale: None,
             rail_rect: Rect::NOTHING,
@@ -157,6 +159,15 @@ pub fn show_left_rail(
 
                 if rail_utility_button(ui, "? Guide", false, s.rail_codex_tip) {
                     interaction.open_codex = true;
+                }
+
+                if rail_utility_button(
+                    ui,
+                    "Zen",
+                    false,
+                    "Zen / Screenshot Mode (Ctrl+F12): hide Left Rail & Dock cleanly",
+                ) {
+                    interaction.toggle_zen = true;
                 }
             });
         });

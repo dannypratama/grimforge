@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "lae-vindicator-crest",
+  "name": "Hollowborn — Vindicator Crest (NeoTower)",
+  "category": "classes",
+  "description": "Farm Vindicator Crests in /join neotower for Hollowborn Vindicator class merges (Quest 9865 verified from bots/Lae/Vindicator Crest.gbot).",
+  "provenance": {
+    "verified": true,
+    "source": "live-dump",
+    "verifiedAt": "2026-12-16",
+    "notes": "Verified from upstream bots/Lae/Vindicator Crest.gbot (QuestID 9865, neotower r6/r7/r10)."
+  },
+  "role": "solo",
+  "recommendedPreset": "human",
+  "minLevel": 80,
+  "targetItems": [],
+  "map": "neotower",
+  "cell": "r6",
+  "pad": "Left",
+  "quests": [9865],
+  "drops": ["Vindicator Crest"],
+  "steps": [
+    { "type": "ensureMap", "map": "neotower", "cell": "r6", "pad": "Left" },
+    { "type": "acceptQuest", "questId": 9865 },
+    { "type": "killFor", "monster": "Vindicator Assassin", "itemName": "Vindicated Blades", "quantity": "1", "isTemp": true },
+    { "type": "ensureCell", "cell": "r7", "pad": "Left" },
+    { "type": "killFor", "monster": "Vindicator BeastTamer", "itemName": "Vindicated Chain", "quantity": "1", "isTemp": true },
+    { "type": "ensureCell", "cell": "r10", "pad": "Right" },
+    { "type": "killFor", "monster": "Vindicator Priest", "itemName": "Vindicated Scripture", "quantity": "1", "isTemp": true },
+    { "type": "completeQuest", "questId": 9865 }
+  ]
+}

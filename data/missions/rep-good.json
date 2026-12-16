@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "rep-good",
   "name": "Good Rep (ArchPaladin Prerequisite)",
+  "category": "reputation",
   "description": "Farm Good Reputation in /join castleundead for ArchPaladin Rank 10 requirement.",
   "provenance": {
     "verified": false,

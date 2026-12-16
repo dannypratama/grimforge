@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "malgor-prismatic-seams",
+  "name": "Malgor — Prismatic Seams (Streamwar)",
+  "category": "endgame",
+  "description": "Farm Prismatic Seams for Dauntless / RGoW / Shadows of War merges in /join streamwar (Quests 8814 & 8815 verified from bots/Malgor/Prismatic Seams.gbot).",
+  "provenance": {
+    "verified": true,
+    "source": "live-dump",
+    "verifiedAt": "2026-12-16",
+    "notes": "Verified from upstream bots/Malgor/Prismatic Seams.gbot (QuestIDs 8814, 8815, streamwar r3a/Spawn)."
+  },
+  "role": "farm",
+  "recommendedPreset": "all",
+  "minLevel": 80,
+  "targetItems": [],
+  "map": "streamwar",
+  "cell": "r3a",
+  "pad": "Spawn",
+  "quests": [8814, 8815],
+  "drops": ["Prismatic Seams"],
+  "steps": [
+    { "type": "ensureMap", "map": "streamwar", "cell": "r3a", "pad": "Spawn" },
+    { "type": "acceptQuest", "questId": 8814 },
+    { "type": "acceptQuest", "questId": 8815 },
+    { "type": "killFor", "monster": "*", "itemName": "Timestream Medal", "quantity": "25", "isTemp": true },
+    { "type": "completeQuest", "questId": 8814 },
+    { "type": "killFor", "monster": "*", "itemName": "Mega Timestream Medal", "quantity": "15", "isTemp": true },
+    { "type": "completeQuest", "questId": 8815 }
+  ]
+}

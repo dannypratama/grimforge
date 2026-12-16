@@ -16,6 +16,7 @@ use crate::actions;
 use crate::bridge::{BridgeStatus, FlashBridge};
 use crate::i18n::Strings;
 use crate::rail::RailPanel;
+use crate::storage::{BotRecoveryMetadata, QuickLoadBotEntry};
 use crate::theme::{
     AqwPalette, aqw_primary_button, aqw_secondary_button, display_font, paint_vertical_gradient,
 };
@@ -24,8 +25,8 @@ use egui::{
     Stroke, Ui, pos2, vec2,
 };
 use grimforge_core::{
-    AccountPreferences, CombatMode, CompiledBotResult, GameCatalog, NormalizedSnapshot,
-    PrerequisiteCategory, PresetKey, RoleKey, SessionMonitor, SynergyPlan,
+    AccountPreferences, CombatMode, CompiledBotResult, GameCatalog, MissionCategory,
+    NormalizedSnapshot, PrerequisiteCategory, PresetKey, RoleKey, SessionMonitor, SynergyPlan,
 };
 use grimlite_bot::Bot;
 use std::collections::{HashMap, HashSet};
@@ -159,6 +160,10 @@ pub struct PanelState {
     pub audit_tab: AuditTab,
     pub preferences: AccountPreferences,
     pub selected_mission_id: String,
+    pub builder_category_filter: Option<MissionCategory>,
+    pub daily_hub_expanded: bool,
+    pub selected_daily_ids: HashSet<String>,
+    pub daily_ids_initialized: bool,
     pub builder_class_override: Option<String>,
     pub builder_preset_override: Option<PresetKey>,
     pub builder_mode_override: Option<CombatMode>,
@@ -188,6 +193,12 @@ pub struct PanelState {
     pub session_monitor: SessionMonitor,
     pub session_now_secs: f64,
     pub farm_monitor_expanded: bool,
+    pub quick_load_expanded: bool,
+    pub quick_load_search: String,
+    pub quick_load_bots: Vec<QuickLoadBotEntry>,
+    pub quick_load_scanned: bool,
+    pub last_loaded_bot_path: Option<String>,
+    pub pending_bot_recovery: Option<BotRecoveryMetadata>,
     pub prereq_category_filter: Option<PrerequisiteCategory>,
     pub prereq_hide_completed: bool,
     pub prereq_expanded_targets: HashSet<String>,
@@ -208,6 +219,10 @@ impl Default for PanelState {
             audit_tab: AuditTab::Overview,
             preferences: AccountPreferences::for_username("unknown"),
             selected_mission_id: "bboa-aranx".to_string(),
+            builder_category_filter: None,
+            daily_hub_expanded: false,
+            selected_daily_ids: HashSet::new(),
+            daily_ids_initialized: false,
             builder_class_override: None,
             builder_preset_override: None,
             builder_mode_override: None,
@@ -235,6 +250,12 @@ impl Default for PanelState {
             session_monitor: SessionMonitor::new(),
             session_now_secs: 0.0,
             farm_monitor_expanded: false,
+            quick_load_expanded: false,
+            quick_load_search: String::new(),
+            quick_load_bots: Vec::new(),
+            quick_load_scanned: false,
+            last_loaded_bot_path: None,
+            pending_bot_recovery: None,
             prereq_category_filter: None,
             prereq_hide_completed: false,
             prereq_expanded_targets: HashSet::new(),
@@ -357,7 +378,7 @@ pub fn show_dock_panel(
                                 ui.spacing_mut().item_spacing.y = 6.0;
                                 match active_panel {
                                     RailPanel::Bot => {
-                                        bot_panel::show(ui, bot, catalog, state, s, output);
+                                        bot_panel::show(ui, bot, catalog, bridge, state, s, output);
                                     }
                                     RailPanel::Packets => {
                                         packets::show(ui, bridge, state, s, output);

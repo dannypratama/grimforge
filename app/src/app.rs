@@ -1,5 +1,5 @@
 use crate::custom_event::{OpenType, RuffleEvent};
-use crate::gui::{GuiController, LEFT_RAIL_WIDTH, MENU_HEIGHT};
+use crate::gui::{GuiController, MENU_HEIGHT};
 use crate::player::{LaunchOptions, PlayerController};
 use crate::preferences::GlobalPreferences;
 use crate::util::{
@@ -1042,7 +1042,26 @@ impl MainWindow {
             WindowEvent::Focused(focused) => {
                 self.player.set_window_focused(*focused);
             }
+            WindowEvent::ModifiersChanged(new_modifiers) => {
+                self.modifiers = *new_modifiers;
+            }
             _ => {}
+        }
+        // Global Zen Mode shortcut (`Ctrl+F12`): fires even when focus is on the Flash/Ruffle canvas.
+        if let WindowEvent::KeyboardInput {
+            event:
+                KeyEvent {
+                    state: ElementState::Pressed,
+                    logical_key: Key::Named(NamedKey::F12),
+                    repeat: false,
+                    ..
+                },
+            ..
+        } = &event
+            && self.modifiers.state().control_key()
+        {
+            self.gui.toggle_zen_mode(&self.player);
+            return;
         }
         if self.gui.handle_event(&event) {
             if let WindowEvent::CursorMoved { position, .. } = event
@@ -1429,7 +1448,10 @@ impl MainWindow {
         let (width_offset, height_offset) = if self.gui.window().fullscreen().is_some() {
             (0.0, 0.0)
         } else {
-            (LEFT_RAIL_WIDTH as f64, MENU_HEIGHT as f64)
+            (
+                self.gui.effective_left_rail_width() as f64,
+                MENU_HEIGHT as f64,
+            )
         };
 
         // To prevent issues like waiting on resize indefinitely (#11364) or desyncing the window state on Windows,

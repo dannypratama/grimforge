@@ -4,7 +4,7 @@ use crate::backends::DesktopUiBackend;
 use crate::custom_event::RuffleEvent;
 use crate::gui::movie::{MovieView, MovieViewRenderer};
 use crate::gui::theme::ThemeController;
-use crate::gui::{LEFT_RAIL_WIDTH, MENU_HEIGHT, RuffleGui};
+use crate::gui::{MENU_HEIGHT, RuffleGui};
 use crate::player::{LaunchOptions, PlayerController};
 use crate::preferences::GlobalPreferences;
 use anyhow::anyhow;
@@ -56,6 +56,7 @@ pub struct GuiController {
     gui: RuffleGui,
     window: Arc<Window>,
     last_update: Instant,
+    last_left_rail_width: f32,
     repaint_after: Duration,
     surface: Arc<Mutex<SurfaceSlot>>,
     movie_view_renderer: Arc<MovieViewRenderer>,
@@ -241,10 +242,22 @@ impl GuiController {
         );
         egui_winit.set_max_texture_side(descriptors.limits.max_texture_dimension_2d as usize);
 
+        let gui = RuffleGui::new(
+            Arc::downgrade(&window),
+            event_loop,
+            initial_movie_url.map(|url| ContentDescriptor {
+                url,
+                root_content_path: None,
+            }),
+            LaunchOptions::from(&preferences),
+            preferences.clone(),
+        );
+        let initial_rail_w = gui.effective_left_rail_width();
         let movie_view_renderer = Arc::new(MovieViewRenderer::new(
             &descriptors.device,
             surface_format,
             window.fullscreen().is_none(),
+            initial_rail_w as f64,
             size.width,
             size.height,
             window.scale_factor(),
@@ -260,16 +273,6 @@ impl GuiController {
             },
         )));
         let descriptors = Arc::new(descriptors);
-        let gui = RuffleGui::new(
-            Arc::downgrade(&window),
-            event_loop,
-            initial_movie_url.map(|url| ContentDescriptor {
-                url,
-                root_content_path: None,
-            }),
-            LaunchOptions::from(&preferences),
-            preferences.clone(),
-        );
         let system_fonts = load_system_fonts(font_database, preferences.language());
         egui_winit.egui_ctx().set_fonts(system_fonts);
 
@@ -285,6 +288,7 @@ impl GuiController {
             gui,
             window,
             last_update: Instant::now(),
+            last_left_rail_width: initial_rail_w,
             repaint_after: Duration::ZERO,
             surface: Arc::new(Mutex::new(SurfaceSlot {
                 surface,
@@ -382,6 +386,7 @@ impl GuiController {
         self.movie_view_renderer.update_resolution(
             &self.descriptors,
             self.window.fullscreen().is_none(),
+            self.gui.effective_left_rail_width() as f64,
             self.size.width,
             self.size.height,
             self.window.scale_factor(),
@@ -600,12 +605,33 @@ impl GuiController {
         }
     }
 
+    pub fn effective_left_rail_width(&self) -> f32 {
+        self.gui.effective_left_rail_width()
+    }
+
     pub fn left_offset(&self) -> f64 {
         if self.window.fullscreen().is_some() {
             0.0
         } else {
-            LEFT_RAIL_WIDTH as f64 * self.window.scale_factor()
+            self.gui.effective_left_rail_width() as f64 * self.window.scale_factor()
         }
+    }
+
+    /// Toggles Zen Mode (`Ctrl+F12`) and resizes the Flash viewport & blit quad immediately.
+    pub fn toggle_zen_mode(&mut self, player: &PlayerController) {
+        self.gui.toggle_active_zen_mode();
+        let rail_w = self.gui.effective_left_rail_width();
+        self.last_left_rail_width = rail_w;
+        self.movie_view_renderer.update_resolution(
+            &self.descriptors,
+            self.window.fullscreen().is_none(),
+            rail_w as f64,
+            self.size.width,
+            self.size.height,
+            self.window.scale_factor(),
+        );
+        self.sync_active_viewport_dimensions(player);
+        self.window.request_redraw();
     }
 
     pub fn window_to_movie_position(&self, position: PhysicalPosition<f64>) -> (f64, f64) {
@@ -657,6 +683,35 @@ impl GuiController {
                 let _ = fps_counter(ui.ctx(), counter_top);
             }
         });
+        let current_rail_w = self.gui.effective_left_rail_width();
+        if (current_rail_w - self.last_left_rail_width).abs() > 0.5 {
+            self.last_left_rail_width = current_rail_w;
+            self.movie_view_renderer.update_resolution(
+                &self.descriptors,
+                self.window.fullscreen().is_none(),
+                current_rail_w as f64,
+                self.size.width,
+                self.size.height,
+                self.window.scale_factor(),
+            );
+            if let Some(p) = player.as_deref_mut() {
+                let scale = self.window.scale_factor();
+                let h_offset = self.height_offset() as u32;
+                let w_offset = self.left_offset() as u32;
+                let avail_w = self.size.width.saturating_sub(w_offset);
+                let avail_h = self.size.height.saturating_sub(h_offset);
+                let max_fit_scale = (f64::from(avail_w.max(1)) / 960.0)
+                    .min(f64::from(avail_h.max(1)) / 550.0)
+                    .max(0.5);
+                let effective_scale = scale.min(max_fit_scale);
+                p.set_viewport_dimensions(ruffle_render::backend::ViewportDimensions {
+                    width: crate::mugetsu::drawn_len(avail_w),
+                    height: crate::mugetsu::drawn_len(avail_h),
+                    scale_factor: effective_scale * crate::mugetsu::render_scale(),
+                });
+            }
+        }
+
         // Static top chrome (`TabBar` + `NavBar`) is always present; only request standalone GUI
         // repaints between SWF frames when an interactive window, popup, or text input is active.
         self.ui_visible = !self.no_gui

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "stonecrusher-prep",
   "name": "StoneCrusher — Brightoak Guardian Spirit",
+  "category": "classes",
   "description": "Fast Brightoak Rep farm in /join elfhame to finish the final prerequisite for StoneCrusher (with Arcangrove R10 & Mythsong R10).",
   "provenance": {
     "verified": false,

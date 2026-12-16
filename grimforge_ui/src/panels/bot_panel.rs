@@ -1,15 +1,20 @@
-//! Bot panel: AQW runner status strip, collapsible Live Farm Monitor (`OSS-12`),
-//! and full native Bot Manager hosted inline inside the dock.
+//! Bot panel: AQW runner status strip, Crash Recovery banner (`OSS-15`), collapsible Live Farm
+//! Monitor (`OSS-12`), collapsible Quick-Load `.gbot` browser (`OSS-15`), and full native Bot
+//! Manager hosted inline inside the dock.
 
 use crate::ShellOutput;
+use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{PanelState, host_inline_tool};
+use crate::storage::{BotRecoveryMetadata, scan_quick_load_bots};
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_inset_box, aqw_primary_button, aqw_secondary_button, aqw_steel_button,
+    AqwPalette, aqw_card, aqw_inset_box, aqw_primary_button, aqw_secondary_button,
+    aqw_steel_button, aqw_text_input,
 };
 use egui::{Color32, CornerRadius, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
 use grimforge_core::{DropRateEntry, GameCatalog, format_active_duration, format_rate_per_hour};
 use grimlite_bot::Bot;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 fn drop_rate_badge_color(entry: &DropRateEntry) -> Color32 {
@@ -52,10 +57,26 @@ fn format_compact_int(val: i64) -> String {
     }
 }
 
+fn refresh_quick_load_index(bridge: &FlashBridge, state: &mut PanelState) {
+    let mut roots: Vec<(&str, PathBuf)> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        roots.push(("Local", cwd.join("bots")));
+    }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(exe_dir) = exe.parent()
+    {
+        roots.push(("App", exe_dir.join("bots")));
+    }
+    roots.push(("Saved", bridge.storage().saved_bots_dir()));
+    state.quick_load_bots = scan_quick_load_bots(&roots);
+    state.quick_load_scanned = true;
+}
+
 pub fn show(
     ui: &mut Ui,
     bot: &Arc<Bot>,
     catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
     state: &mut PanelState,
     s: &Strings,
     output: &mut ShellOutput,
@@ -128,9 +149,246 @@ pub fn show(
         });
     });
 
+    show_crash_recovery_banner(ui, bot, bridge, state);
     show_live_farm_monitor_card(ui, catalog, state);
+    show_quick_load_bots_card(ui, bot, bridge, state);
 
     host_inline_tool(ui, "bot_manager", output);
+}
+
+fn show_crash_recovery_banner(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    bridge: &FlashBridge,
+    state: &mut PanelState,
+) {
+    let Some(meta) = state.pending_bot_recovery.clone() else {
+        return;
+    };
+
+    let banner = egui::Frame::new()
+        .fill(Color32::from_rgba_unmultiplied(110, 78, 12, 42))
+        .stroke(Stroke::new(1.1, AqwPalette::LATENCY_YELLOW))
+        .corner_radius(CornerRadius::same(3))
+        .inner_margin(Margin::symmetric(8, 5));
+    banner.show(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+            rate_pill(ui, "RECOVERY", AqwPalette::LATENCY_YELLOW);
+            ui.label(
+                RichText::new(format!(
+                    "Previous session did not close cleanly: {}",
+                    meta.bot_name
+                ))
+                .size(11.0)
+                .color(AqwPalette::TEXT_PRIMARY),
+            );
+
+            if aqw_primary_button(ui, "Reload for Review", vec2(128.0, 21.0))
+                .on_hover_text(
+                    "Loads the previous bot into Bot Manager for review only (never auto-starts).",
+                )
+                .clicked()
+            {
+                reload_recovered_bot(bot, bridge, state, &meta);
+            }
+
+            if aqw_secondary_button(ui, "Dismiss", false, vec2(64.0, 21.0)).clicked() {
+                let user = state.preferences.username.clone();
+                if !user.trim().is_empty() {
+                    bridge.storage().mark_bot_recovery_clean(&user);
+                }
+                state.pending_bot_recovery = None;
+            }
+        });
+    });
+}
+
+fn reload_recovered_bot(
+    bot: &Arc<Bot>,
+    bridge: &FlashBridge,
+    state: &mut PanelState,
+    meta: &BotRecoveryMetadata,
+) {
+    let loaded_from_disk = meta
+        .file_path
+        .as_deref()
+        .and_then(|p| std::fs::read_to_string(p).ok());
+
+    let (contents, source_note) = if let Some(disk_text) = loaded_from_disk {
+        (disk_text, "disk file")
+    } else if let Some(snapshot_json) = meta.fallback_gbot_json.clone() {
+        (
+            snapshot_json,
+            "recovery snapshot (original file was moved or deleted)",
+        )
+    } else {
+        bridge.push_toast(
+            ToastLevel::Warning,
+            format!(
+                "Could not reload '{}': original file was moved or deleted.",
+                meta.bot_name
+            ),
+        );
+        let user = state.preferences.username.clone();
+        if !user.trim().is_empty() {
+            bridge.storage().mark_bot_recovery_clean(&user);
+        }
+        state.pending_bot_recovery = None;
+        return;
+    };
+
+    match bot.load_gbot_str(&meta.bot_name, &contents) {
+        Ok(()) => {
+            state.last_loaded_bot_path = meta.file_path.clone();
+            bridge.push_toast(
+                ToastLevel::Info,
+                format!(
+                    "Reloaded '{}' from {source_note} for review (not started).",
+                    meta.bot_name
+                ),
+            );
+        }
+        Err(err) => {
+            bridge.push_toast(
+                ToastLevel::Error,
+                format!("Recovery reload failed for '{}': {err}", meta.bot_name),
+            );
+        }
+    }
+    let user = state.preferences.username.clone();
+    if !user.trim().is_empty() {
+        bridge.storage().mark_bot_recovery_clean(&user);
+    }
+    state.pending_bot_recovery = None;
+}
+
+fn show_quick_load_bots_card(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    bridge: &FlashBridge,
+    state: &mut PanelState,
+) {
+    if !state.quick_load_scanned {
+        refresh_quick_load_index(bridge, state);
+    }
+
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+            let count = state.quick_load_bots.len();
+            let toggle_lbl = if state.quick_load_expanded {
+                format!("v Quick-Load Bots ({count})")
+            } else {
+                format!("> Quick-Load Bots ({count})")
+            };
+            if aqw_secondary_button(
+                ui,
+                &toggle_lbl,
+                state.quick_load_expanded,
+                vec2(158.0, 21.0),
+            )
+            .clicked()
+            {
+                state.quick_load_expanded = !state.quick_load_expanded;
+            }
+            if aqw_secondary_button(ui, "Refresh", false, vec2(62.0, 21.0))
+                .on_hover_text(
+                    "Re-scan local bots/ and GrimForge saved bots folders (max depth 2).",
+                )
+                .clicked()
+            {
+                refresh_quick_load_index(bridge, state);
+            }
+            if !state.quick_load_expanded {
+                ui.label(
+                    RichText::new("Search & 1-click load .gbot (never auto-starts)")
+                        .size(10.5)
+                        .color(AqwPalette::TEXT_MUTED),
+                );
+            }
+        });
+
+        if !state.quick_load_expanded {
+            return;
+        }
+
+        aqw_text_input(
+            ui,
+            &mut state.quick_load_search,
+            "Filter .gbot by name or folder...",
+            ui.available_width().max(160.0),
+        );
+
+        let query = state.quick_load_search.trim().to_ascii_lowercase();
+        let matches: Vec<_> = state
+            .quick_load_bots
+            .iter()
+            .filter(|e| {
+                query.is_empty()
+                    || e.display_name.to_ascii_lowercase().contains(&query)
+                    || e.source_label.to_ascii_lowercase().contains(&query)
+            })
+            .cloned()
+            .collect();
+
+        if matches.is_empty() {
+            ui.label(
+                RichText::new("No .gbot files matched in bots/ or saved folder.")
+                    .size(10.5)
+                    .color(AqwPalette::TEXT_MUTED),
+            );
+            return;
+        }
+
+        ScrollArea::vertical()
+            .id_salt("gf_quick_load_bots_scroll")
+            .max_height(150.0)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                for entry in matches {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
+                        if aqw_secondary_button(ui, "Load", false, vec2(46.0, 20.0)).clicked() {
+                            match std::fs::read_to_string(&entry.path) {
+                                Ok(raw) => match bot.load_gbot_str(&entry.display_name, &raw) {
+                                    Ok(()) => {
+                                        state.last_loaded_bot_path =
+                                            Some(entry.path.to_string_lossy().to_string());
+                                        bridge.push_toast(
+                                            ToastLevel::Success,
+                                            format!(
+                                                "Loaded '{}' into Bot Manager (ready to review/start).",
+                                                entry.display_name
+                                            ),
+                                        );
+                                    }
+                                    Err(err) => {
+                                        bridge.push_toast(
+                                            ToastLevel::Error,
+                                            format!("Failed to parse '{}': {err}", entry.display_name),
+                                        );
+                                    }
+                                },
+                                Err(err) => {
+                                    bridge.push_toast(
+                                        ToastLevel::Error,
+                                        format!("Could not read '{}': {err}", entry.display_name),
+                                    );
+                                }
+                            }
+                        }
+                        rate_pill(ui, &entry.source_label, AqwPalette::TEXT_SECONDARY);
+                        ui.label(
+                            RichText::new(&entry.display_name)
+                                .size(11.0)
+                                .color(AqwPalette::TEXT_PRIMARY),
+                        );
+                    });
+                }
+            });
+    });
 }
 
 fn show_live_farm_monitor_card(

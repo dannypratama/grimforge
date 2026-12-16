@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "shadowbattleon-exp",
   "name": "ShadowBattleon EXP & Class Points",
+  "category": "boosts",
   "description": "Fast Level 75-100 EXP and Class Points farming in /join shadowbattleon using repeatable quests 9421, 9422, and 9426.",
   "provenance": {
     "verified": true,

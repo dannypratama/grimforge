@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "legion-dark-token",
+  "name": "Legion — Dark Token & Seraphic Medals",
+  "category": "endgame",
+  "description": "Farm Dark Tokens and Seraphic Medals in /join seraphicwardage (Quests 6248 & 6249 verified from upstream bots/LR/DarkToken.gbot).",
+  "provenance": {
+    "verified": true,
+    "source": "live-dump",
+    "verifiedAt": "2026-12-16",
+    "notes": "Verified from upstream bots/LR/DarkToken.gbot (QuestIDs 6248 & 6249, map seraphicwardage)."
+  },
+  "role": "farm",
+  "recommendedPreset": "all",
+  "minLevel": 50,
+  "targetItems": [],
+  "map": "seraphicwardage",
+  "cell": "Enter",
+  "pad": "Spawn",
+  "quests": [6248, 6249],
+  "drops": ["Dark Token", "Seraphic Medals", "Mega Seraphic Medals"],
+  "steps": [
+    { "type": "ensureMap", "map": "seraphicwardage", "cell": "Enter", "pad": "Spawn" },
+    { "type": "acceptQuest", "questId": 6248 },
+    { "type": "acceptQuest", "questId": 6249 },
+    { "type": "kill", "monster": "*" },
+    { "type": "completeQuest", "questId": 6248 },
+    { "type": "completeQuest", "questId": 6249 }
+  ]
+}
