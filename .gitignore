@@ -6,7 +6,6 @@
 .idea/
 .vscode/
 *.log
-
 # GrimForge local account data, build staging, and reference-only UI screenshots
 /accounts/
 /dist/

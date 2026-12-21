@@ -10,6 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub const LAG_KILLER_WIDTH: u32 = 960;
 pub const LAG_KILLER_HEIGHT: u32 = 550;
 
+/// Stage FPS cap automatically enforced on logged-in background tabs and Low Resource Mode tabs
+/// (4 FPS = 250 ms/frame: 6x-7.5x less AVM2 CPU while keeping bot/Maid/socket latency snappy).
+pub const LOW_RESOURCE_FPS: i32 = 4;
+
 static CUSTOM_CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 /// Overrides the base cache directory on platforms where `dirs::cache_dir()` is unavailable (Android).
@@ -129,6 +133,7 @@ impl Default for BotOptions {
 pub struct OptionsStore {
     inner: RwLock<BotOptions>,
     low_resource_mode: AtomicBool,
+    inactive_tab: AtomicBool,
 }
 
 impl OptionsStore {
@@ -153,6 +158,35 @@ impl OptionsStore {
 
     pub fn set_low_resource_mode(&self, enabled: bool) {
         self.low_resource_mode.store(enabled, Ordering::Release);
+    }
+
+    /// Whether this tab is currently unfocused/backgrounded behind another active tab.
+    pub fn is_inactive_tab(&self) -> bool {
+        self.inactive_tab.load(Ordering::Acquire)
+    }
+
+    pub fn set_inactive_tab(&self, inactive: bool) {
+        self.inactive_tab.store(inactive, Ordering::Release);
+    }
+
+    /// Returns whether Lag Killer should be active in Flash: either explicitly toggled by the
+    /// user or forced on while Low Resource Mode or inactive-tab suspension is active and the
+    /// player is logged in.
+    pub fn effective_lag_killer(&self, logged_in: bool) -> bool {
+        self.inner.read().lag_killer
+            || ((self.is_low_resource_mode() || self.is_inactive_tab()) && logged_in)
+    }
+
+    /// Returns the stage FPS to enforce in Flash: automatically throttled to [`LOW_RESOURCE_FPS`]
+    /// while Low Resource Mode or inactive-tab suspension is active and the player is logged in,
+    /// restoring the user's configured FPS as soon as the tab is focused or exits Low Resource.
+    pub fn effective_fps(&self, logged_in: bool) -> i32 {
+        let user_fps = self.inner.read().fps.clamp(1, 60);
+        if (self.is_low_resource_mode() || self.is_inactive_tab()) && logged_in {
+            user_fps.min(LOW_RESOURCE_FPS)
+        } else {
+            user_fps
+        }
     }
 
     /// Returns `true` if any active runtime gameplay toggle is enabled (for UI badge dot).
@@ -260,5 +294,60 @@ mod tests {
         assert!(!updated.provoke_monsters);
         assert!(!updated.walk_speed_enabled);
         assert_eq!(updated.walk_speed, 8);
+    }
+
+    #[test]
+    fn effective_lag_killer_enables_during_low_resource_and_restores_user_pref() {
+        let store = OptionsStore::default();
+        assert!(!store.effective_lag_killer(true));
+
+        store.set_low_resource_mode(true);
+        assert!(store.effective_lag_killer(true));
+        // Keep login/relogin screens visible while logged out.
+        assert!(!store.effective_lag_killer(false));
+
+        // Disabling Low Resource restores the user's explicit Lag Killer toggle.
+        store.set_low_resource_mode(false);
+        assert!(!store.effective_lag_killer(true));
+
+        // Explicit Lag Killer remains active even when Low Resource is off.
+        store.update(|o| o.lag_killer = true);
+        assert!(store.effective_lag_killer(true));
+        assert!(store.effective_lag_killer(false));
+    }
+
+    #[test]
+    fn effective_lag_killer_enables_for_inactive_tab_when_logged_in() {
+        let store = OptionsStore::default();
+        assert!(!store.effective_lag_killer(true));
+
+        store.set_inactive_tab(true);
+        assert!(store.effective_lag_killer(true));
+        assert!(!store.effective_lag_killer(false));
+
+        store.set_inactive_tab(false);
+        assert!(!store.effective_lag_killer(true));
+    }
+
+    #[test]
+    fn effective_fps_throttles_low_resource_and_inactive_tabs_when_logged_in() {
+        let store = OptionsStore::default();
+        store.update(|o| o.fps = 30);
+        assert_eq!(store.effective_fps(true), 30);
+
+        store.set_low_resource_mode(true);
+        assert_eq!(store.effective_fps(true), LOW_RESOURCE_FPS);
+        // Login/relogin screen stays responsive before logging in.
+        assert_eq!(store.effective_fps(false), 30);
+
+        store.set_low_resource_mode(false);
+        assert_eq!(store.effective_fps(true), 30);
+
+        store.set_inactive_tab(true);
+        assert_eq!(store.effective_fps(true), LOW_RESOURCE_FPS);
+        assert_eq!(store.effective_fps(false), 30);
+
+        store.set_inactive_tab(false);
+        assert_eq!(store.effective_fps(true), 30);
     }
 }

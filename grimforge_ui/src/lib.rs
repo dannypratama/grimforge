@@ -1301,30 +1301,26 @@ mod tests {
         );
 
         // Outbound packet must be skipped immediately.
-        let mut outbound = MessageInfo {
-            content: r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"addGoldExp","intGold":999,"intExp":999,"typ":"m"}}}"#.to_string(),
-            send: true,
-        };
+        let mut outbound = MessageInfo::new(
+            r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"addGoldExp","intGold":999,"intExp":999,"typ":"m"}}}"#,
+        );
         shell.session_interceptor.intercept(&mut outbound, true);
         assert!(shell.session_rx.try_recv().is_err());
 
         // Non-matching inbound packet must be skipped before JSON deserialization.
-        let mut unrelated = MessageInfo {
-            content: r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"mv","x":100,"y":200}}}"#.to_string(),
-            send: true,
-        };
+        let mut unrelated = MessageInfo::new(
+            r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"mv","x":100,"y":200}}}"#,
+        );
         shell.session_interceptor.intercept(&mut unrelated, false);
         assert!(shell.session_rx.try_recv().is_err());
 
         // Matching inbound addGoldExp + dropItem packets must flow into SessionMonitor.
-        let mut kill_msg = MessageInfo {
-            content: r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"addGoldExp","intGold":2500,"intExp":4000,"iRep":300,"typ":"m"}}}"#.to_string(),
-            send: true,
-        };
-        let mut drop_msg = MessageInfo {
-            content: r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"dropItem","items":{"4771":{"ItemID":4771,"sName":"Tainted Gem","iQty":2}}}}}"#.to_string(),
-            send: true,
-        };
+        let mut kill_msg = MessageInfo::new(
+            r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"addGoldExp","intGold":2500,"intExp":4000,"iRep":300,"typ":"m"}}}"#,
+        );
+        let mut drop_msg = MessageInfo::new(
+            r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"dropItem","items":{"4771":{"ItemID":4771,"sName":"Tainted Gem","iQty":2}}}}}"#,
+        );
         shell.session_interceptor.intercept(&mut kill_msg, false);
         shell.session_interceptor.intercept(&mut drop_msg, false);
 

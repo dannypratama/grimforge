@@ -5,7 +5,7 @@ use crate::backends::{
 use crate::cli::FilesystemAccessMode;
 use crate::cli::GameModePreference;
 use crate::custom_event::RuffleEvent;
-use crate::gui::{FilePicker, MovieView};
+use crate::gui::{FilePicker, MovieView, MovieViewSoftwareTarget};
 use crate::preferences::GlobalPreferences;
 use crate::{CALLSTACK, RENDER_INFO, SWF_INFO};
 use anyhow::anyhow;
@@ -22,10 +22,10 @@ use ruffle_frontend_utils::content::{ContentDescriptor, PlayingContent};
 use ruffle_frontend_utils::player_options::PlayerOptions;
 use ruffle_frontend_utils::recents::Recent;
 use ruffle_render::backend::RenderBackend;
-use ruffle_render::quality::StageQuality;
 use ruffle_render_wgpu::backend::WgpuRenderBackend;
 use ruffle_render_wgpu::clap::PowerPreference;
 use ruffle_render_wgpu::descriptors::Descriptors;
+use ruffle_render_wgpu::target::RenderTarget as _;
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -281,18 +281,35 @@ impl ActivePlayer {
             GameModePreference::Off => false,
         };
 
-        let renderer = WgpuRenderBackend::new(descriptors, movie_view)
-            .map_err(|e| anyhow!(e.to_string()))
-            .expect("Couldn't create wgpu rendering backend");
-        RENDER_INFO.with(|i| *i.borrow_mut() = Some(renderer.debug_info().to_string()));
-        // AQW build: with the render thread on, pictures are recorded there (see
-        // `ruffle_render_wgpu::render_thread`).
-        let renderer: Box<dyn RenderBackend> = if ruffle_render_wgpu::render_thread::enabled() {
-            Box::new(ruffle_render_wgpu::render_thread::ThreadedBackend::new(
-                renderer,
-            ))
-        } else {
+        let renderer: Box<dyn RenderBackend> = if crate::mugetsu::use_software_renderer() {
+            // `vello_cpu` rasterizes exact curves with analytic AA at any scale/stretch, so
+            // Lyon soft-edge skirts (`flash_aa`) are unnecessary and would otherwise multiply
+            // `TessellationCache` entries and glyph re-registrations.
+            ruffle_render::tessellator::set_flash_aa(false);
+            ruffle_render::tessellator::set_edge_mode(ruffle_render::tessellator::EdgeMode::Off);
+            let dims = ruffle_render::backend::ViewportDimensions {
+                width: movie_view.width(),
+                height: movie_view.height(),
+                scale_factor: window.scale_factor(),
+            };
+            let target = MovieViewSoftwareTarget::new(movie_view, descriptors);
+            let renderer = ruffle_render_software::SoftwareRenderBackend::new(target, dims);
+            RENDER_INFO.with(|i| *i.borrow_mut() = Some(renderer.debug_info().to_string()));
             Box::new(renderer)
+        } else {
+            let renderer = WgpuRenderBackend::new(descriptors, movie_view)
+                .map_err(|e| anyhow!(e.to_string()))
+                .expect("Couldn't create wgpu rendering backend");
+            RENDER_INFO.with(|i| *i.borrow_mut() = Some(renderer.debug_info().to_string()));
+            // AQW build: with the render thread on, pictures are recorded there (see
+            // `ruffle_render_wgpu::render_thread`).
+            if ruffle_render_wgpu::render_thread::enabled() {
+                Box::new(ruffle_render_wgpu::render_thread::ThreadedBackend::new(
+                    renderer,
+                ))
+            } else {
+                Box::new(renderer)
+            }
         };
 
         if opt.player.dummy_external_interface.unwrap_or_default() {
@@ -349,7 +366,11 @@ impl ActivePlayer {
             .with_autoplay(true)
             .with_letterbox(opt.player.letterbox.unwrap_or(Letterbox::On))
             .with_max_execution_duration(opt.player.max_execution_duration.unwrap_or(Duration::MAX))
-            .with_quality(opt.player.quality.unwrap_or(StageQuality::High))
+            .with_quality(
+                opt.player
+                    .quality
+                    .unwrap_or_else(crate::mugetsu::default_stage_quality),
+            )
             .with_align(
                 opt.player.align.unwrap_or_default(),
                 opt.player.force_align.unwrap_or_default(),
@@ -482,6 +503,7 @@ struct TabSession {
 pub struct PlayerController {
     tabs: Vec<TabSession>,
     active_index: usize,
+    bg_cursor: Cell<usize>,
     next_tab_id: u64,
     last_opt: Option<LaunchOptions>,
     last_content: Option<ContentDescriptor>,
@@ -507,6 +529,7 @@ impl PlayerController {
         Self {
             tabs: Vec::new(),
             active_index: 0,
+            bg_cursor: Cell::new(0),
             next_tab_id: 1,
             last_opt: None,
             last_content: None,
@@ -673,25 +696,51 @@ impl PlayerController {
     /// Advances non-active account tabs at a throttled cadence (~12.5 FPS while loading or running
     /// Bot/AutoAttack/Maid, ~4 FPS when idle) with per-tab `SEGMENTS` isolation and zero GPU rendering.
     pub fn tick_background_tabs(&self, dt: ruffle_core::FloatDuration) {
+        let len = self.tabs.len();
+        if len <= 1 {
+            return;
+        }
         let delta_ms = dt.as_millis();
         for (idx, tab) in self.tabs.iter().enumerate() {
+            if idx != self.active_index {
+                tab.bg_accum_ms.set(tab.bg_accum_ms.get() + delta_ms);
+            }
+        }
+
+        // Round-robin: tick at most ONE due background tab per frame so multiple background
+        // bots never pile up on the same main-thread frame. Logged-in background tabs run at
+        // `LOW_RESOURCE_FPS` (4 FPS = 250 ms/frame), so a single <=260 ms step advances at most
+        // one AVM2 frame without multi-frame catch-up bursts.
+        let start = self.bg_cursor.get() % len;
+        for offset in 0..len {
+            let idx = (start + offset) % len;
             if idx == self.active_index {
                 continue;
             }
-            let busy = !tab.bot.is_game_loaded()
-                || tab.bot.runner.is_running()
+            let tab = &self.tabs[idx];
+            let target_ms = if !tab.bot.is_logged_in() {
+                80.0
+            } else if tab.bot.runner.is_running()
                 || tab.bot.auto_attack.is_running()
-                || tab.bot.maid.is_running();
-            let target_ms = if busy { 80.0 } else { 250.0 };
-            let accum = tab.bg_accum_ms.get() + delta_ms;
+                || tab.bot.maid.is_running()
+            {
+                250.0
+            } else {
+                500.0
+            };
+            let accum = tab.bg_accum_ms.get();
             if accum < target_ms {
-                tab.bg_accum_ms.set(accum);
                 continue;
             }
             tab.bg_accum_ms.set(0.0);
+            self.bg_cursor.set((idx + 1) % len);
             if let Some(mut player) = TabPlayerGuard::try_lock(&tab.active.player, &tab.segments) {
-                player.tick(ruffle_core::FloatDuration::from_millis(accum.min(250.0)));
+                let one_frame_cap = (1000.0 / player.frame_rate().max(1.0) + 10.0).min(260.0);
+                player.tick(ruffle_core::FloatDuration::from_millis(
+                    accum.min(one_frame_cap),
+                ));
             }
+            break;
         }
     }
 

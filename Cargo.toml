@@ -11,7 +11,7 @@ members = [
     "android",
 ]
 default-members = ["app"]
-# `ruffle/` is the muktiarafi/ruffle-aqw submodule (Ruffle + Mugetsu 2.0.0 + Turu patches).
+# `ruffle/` is our Froztt13/ruffle-aqw submodule (synced directly from ruffle-rs/ruffle + AQW patches).
 exclude = ["ruffle"]
 resolver = "2"
 
@@ -19,7 +19,7 @@ resolver = "2"
 authors = ["Danny Pratama", "Grimlite Ri contributors"]
 edition = "2024"
 license = "GPL-3.0-or-later"
-version = "0.5.2"
+version = "0.7.2"
 
 # Versions kept in sync with `ruffle/Cargo.toml` so our crates share egui, wgpu, tokio, etc.
 [workspace.dependencies]
@@ -53,7 +53,7 @@ tokio = "1.52.3"
 toml_edit = "0.25.4"
 tracing = "0.1.43"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-url = "2.5.8"
+url = "2.5.9"
 walkdir = "2.5.0"
 wgpu = "30.0.1"
 zip = { version = "9.0.5", default-features = false }
@@ -84,6 +84,7 @@ gc-arena = { path = "ruffle/patches/gc-arena" }
 lyon_path = { path = "ruffle/patches/lyon_path" }
 lyon_algorithms = { path = "ruffle/patches/lyon_algorithms" }
 egui-wgpu = { path = "ruffle/patches/egui-wgpu" }
+vello_cpu = { path = "ruffle/patches/vello_cpu" }
 
 [profile.release.build-override]
 opt-level = 0

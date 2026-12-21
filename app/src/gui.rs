@@ -4,7 +4,7 @@ pub mod dialogs;
 mod locale;
 mod menu_bar;
 mod movie;
-mod mugetsu_menu;
+mod client_menu;
 mod picker;
 mod prompt;
 mod theme;
@@ -17,7 +17,7 @@ pub use locale::available_languages;
 pub use locale::optional_text;
 pub use locale::text;
 pub use locale::text_with_args;
-pub use movie::MovieView;
+pub use movie::{MovieView, MovieViewSoftwareTarget};
 pub use picker::FilePicker;
 use ruffle_frontend_utils::content::ContentDescriptor;
 pub use theme::ThemePreference;
@@ -44,7 +44,60 @@ use winit::event_loop::EventLoopProxy;
 pub const MENU_HEIGHT: u32 =
     (grimlite_egui::TAB_BAR_HEIGHT + grimlite_egui::NAV_BAR_HEIGHT) as u32;
 
-fn build_grimlite_ui(bot: Arc<grimlite_bot::Bot>) -> grimlite_egui::GrimliteUi {
+fn build_desktop_interp_bridge(
+    event_loop: EventLoopProxy<RuffleEvent>,
+) -> Arc<grimlite_egui::DesktopInterpolationBridge> {
+    let tx_enabled = event_loop.clone();
+    let tx_uncapped = event_loop.clone();
+    let tx_limit = event_loop.clone();
+    let tx_fps = event_loop;
+    Arc::new(grimlite_egui::DesktopInterpolationBridge::new(
+        Box::new(|| {
+            let s = crate::mugetsu::MenuSettings::now();
+            let fps_limit = match s.fps_limit {
+                crate::mugetsu::FpsLimit::Off => grimlite_egui::DesktopFpsLimit::Off,
+                crate::mugetsu::FpsLimit::Screen => grimlite_egui::DesktopFpsLimit::Screen,
+                crate::mugetsu::FpsLimit::Fixed(v) => grimlite_egui::DesktopFpsLimit::Fixed(v),
+            };
+            grimlite_egui::DesktopInterpolationSnapshot {
+                enabled: s.interpolation,
+                uncapped: s.uncapped,
+                fps_limit,
+                show_fps: s.show_fps,
+            }
+        }),
+        Box::new(move |on| {
+            let _ = tx_enabled.send_event(RuffleEvent::ClientSetting(
+                crate::mugetsu::Setting::Interpolation(on),
+            ));
+        }),
+        Box::new(move |uncapped| {
+            let _ = tx_uncapped.send_event(RuffleEvent::ClientSetting(
+                crate::mugetsu::Setting::Uncapped(uncapped),
+            ));
+        }),
+        Box::new(move |limit| {
+            let mapped = match limit {
+                grimlite_egui::DesktopFpsLimit::Off => crate::mugetsu::FpsLimit::Off,
+                grimlite_egui::DesktopFpsLimit::Screen => crate::mugetsu::FpsLimit::Screen,
+                grimlite_egui::DesktopFpsLimit::Fixed(v) => crate::mugetsu::FpsLimit::Fixed(v),
+            };
+            let _ = tx_limit.send_event(RuffleEvent::ClientSetting(
+                crate::mugetsu::Setting::FpsLimit(mapped),
+            ));
+        }),
+        Box::new(move |show| {
+            let _ = tx_fps.send_event(RuffleEvent::ClientSetting(
+                crate::mugetsu::Setting::ShowFps(show),
+            ));
+        }),
+    ))
+}
+
+fn build_grimlite_ui(
+    bot: Arc<grimlite_bot::Bot>,
+    event_loop: EventLoopProxy<RuffleEvent>,
+) -> grimlite_egui::GrimliteUi {
     grimlite_egui::GrimliteUi::new(
         bot,
         Some(Box::new(|| {
@@ -83,6 +136,7 @@ fn build_grimlite_ui(bot: Arc<grimlite_bot::Bot>) -> grimlite_egui::GrimliteUi {
             .pick_file()
     })))
     .with_bots_folder_dialog(Some(Box::new(|| rfd::FileDialog::new().pick_folder())))
+    .with_desktop_interp(build_desktop_interp_bridge(event_loop))
     .with_external_theme()
     .with_external_brand(grimlite_egui::ExternalBrand::new(
         grimforge_ui::brand::emblem_color_image(),
@@ -160,8 +214,10 @@ impl RuffleGui {
     }
 
     pub fn register_tab(&mut self, tab_id: u64, bot: Arc<grimlite_bot::Bot>) {
-        self.tab_uis
-            .insert(tab_id, build_grimlite_ui(bot.clone()));
+        self.tab_uis.insert(
+            tab_id,
+            build_grimlite_ui(bot.clone(), self.event_loop.clone()),
+        );
         let mut shell = grimforge_ui::GrimForgeShell::new(bot.clone());
         let lang_tag = self.preferences.language().to_string();
         shell.sync_locale_tag(&lang_tag);
@@ -482,21 +538,18 @@ impl RuffleGui {
         {
             match self.prompts.remove(0).into_action(picked) {
                 Some(Action::RestartWithGraphics(choice)) => {
-                    let _ = self.event_loop.send_event(RuffleEvent::MugetsuSetting(
+                    let _ = self.event_loop.send_event(RuffleEvent::ClientSetting(
                         crate::mugetsu::Setting::RestartWithGraphics(choice),
                     ));
                 }
-                Some(Action::OpenReleasesPage) => crate::mugetsu::open_releases_page(),
                 Some(Action::OpenGraphicsSettings) => crate::mugetsu::open_graphics_settings(),
-                Some(Action::SkipVersion(version)) => crate::mugetsu::skip_update(&version),
-                Some(Action::StopUpdateReminders) => crate::mugetsu::set_update_reminders(false),
                 Some(Action::Restart) => {
-                    let _ = self.event_loop.send_event(RuffleEvent::MugetsuSetting(
+                    let _ = self.event_loop.send_event(RuffleEvent::ClientSetting(
                         crate::mugetsu::Setting::Restart,
                     ));
                 }
                 Some(Action::TurnOnPerformance(level)) => {
-                    let _ = self.event_loop.send_event(RuffleEvent::MugetsuSetting(
+                    let _ = self.event_loop.send_event(RuffleEvent::ClientSetting(
                         crate::mugetsu::Setting::Performance(level),
                     ));
                 }
@@ -564,7 +617,7 @@ impl RuffleGui {
     pub fn toggle_tab_low_resource(&mut self, tab_id: u64) {
         if let Some((_, bot)) = self.tab_bots.iter().find(|(id, _)| *id == tab_id) {
             let cur = bot.options.is_low_resource_mode();
-            bot.options.set_low_resource_mode(!cur);
+            bot.set_low_resource_mode(!cur);
         }
     }
 

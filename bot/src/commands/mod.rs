@@ -47,8 +47,8 @@ impl<'a> CommandContext<'a> {
         if !self.is_running() || !self.bot.is_logged_in() {
             return false;
         }
-        let snap = self.bot.player_snapshot();
-        if snap.max_hp > 0 && (!snap.alive || snap.hp <= 0) {
+        let alive = self.bot.read_player(|p| p.max_hp <= 0 || (p.alive && p.hp > 0));
+        if !alive {
             return false;
         }
         if ((self.config.auto_relogin && self.config.auto_relogin_any)
@@ -71,7 +71,7 @@ impl<'a> CommandContext<'a> {
     }
 
     pub fn handle_drops(&self) {
-        handle_drops(self.bot, self.config);
+        handle_drops_with_runner(self.bot);
     }
 
     /// Polls `pred` every `interval_ms` until it returns `true`, `timeout_ms` elapses, or bot stops.
@@ -92,7 +92,7 @@ impl<'a> CommandContext<'a> {
 
     /// AQW `intState == 2` means the player is currently in combat.
     pub fn is_in_combat(&self) -> bool {
-        self.bot.player_snapshot().state == 2
+        self.bot.read_player(|p| p.state == 2)
     }
 
     /// Exits combat by jumping to the current cell (mirrors Grimlite-Li `Player.ExitCombat` / `refreshCell`).
@@ -138,39 +138,93 @@ pub fn sleep_interruptible(ms: u64, running: &AtomicBool) {
     }
 }
 
-pub fn handle_drops(bot: &Bot, config: &BotConfig) {
+/// Per-item `getDrop` cooldown matching Grimlite-Li `DropStack.cs` (3000ms).
+pub const DROP_PICKUP_COOLDOWN: Duration = Duration::from_millis(3000);
+
+/// Sends `%xt%zm%getDrop%{room_id}%{item_id}%` if `room_id > 0` and the item is not cooling down.
+pub fn send_get_drop(bot: &Bot, item_id: i32) -> bool {
+    let room_id = bot.state.room_id();
+    if room_id <= 0 || item_id <= 0 {
+        return false;
+    }
+    if !bot.state.try_acquire_drop_pickup(item_id, DROP_PICKUP_COOLDOWN) {
+        return false;
+    }
+    let _ = bot
+        .capture
+        .send_to_server(&format!("%xt%zm%getDrop%{room_id}%{item_id}%"));
+    true
+}
+
+enum DropAction {
+    Pickup { id: i32 },
+    Reject { id: i32, name: String },
+}
+
+fn plan_drops(bot: &Bot, config: &BotConfig) -> Vec<DropAction> {
     if !config.enable_pickup
         && !config.enable_pickup_all
         && !config.enable_pickup_ac_tagged
         && !config.enable_rejection
     {
-        return;
+        return Vec::new();
     }
     let room_id = bot.state.room_id();
-    for drop in bot.state.drop_list() {
-        let in_whitelist = config
-            .drops
-            .iter()
-            .any(|d| d.eq_ignore_ascii_case(&drop.name));
-        let want_pickup = config.enable_pickup_all
-            || (config.enable_pickup_ac_tagged && drop.is_ac)
-            || (config.enable_pickup && in_whitelist);
-        if want_pickup {
-            let pkt = format!("%xt%zm%getDrop%{room_id}%{}%", drop.id);
-            let _ = bot.capture.send_to_server(&pkt);
-        } else if config.enable_rejection && !in_whitelist {
-            bot.state.remove_drop(drop.id);
-            if let Some(flash) = bot.flash() {
-                let _ = flash.call_bool(
-                    "rejectDrop",
-                    &[
-                        FlashArg::from(drop.name.as_str()),
-                        FlashArg::from(drop.id.to_string()),
-                    ],
-                );
+    bot.state
+        .drop_list()
+        .into_iter()
+        .filter_map(|drop| {
+            let drop_name = drop.name.trim();
+            let in_whitelist = config
+                .drops
+                .iter()
+                .any(|d| d.trim().eq_ignore_ascii_case(drop_name));
+            let want_pickup = config.enable_pickup_all
+                || (config.enable_pickup_ac_tagged && drop.is_ac)
+                || (config.enable_pickup && in_whitelist);
+            if want_pickup {
+                (room_id > 0).then_some(DropAction::Pickup { id: drop.id })
+            } else if config.enable_rejection && !in_whitelist {
+                Some(DropAction::Reject {
+                    id: drop.id,
+                    name: drop.name,
+                })
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+fn apply_drops(bot: &Bot, actions: Vec<DropAction>) {
+    for action in actions {
+        match action {
+            DropAction::Pickup { id } => {
+                send_get_drop(bot, id);
+            }
+            DropAction::Reject { id, name } => {
+                bot.state.remove_drop(id);
+                if let Some(flash) = bot.flash() {
+                    let _ = flash.call_bool(
+                        "rejectDrop",
+                        &[FlashArg::from(name.as_str()), FlashArg::from(id.to_string())],
+                    );
+                }
             }
         }
     }
+}
+
+/// Runs drop pickup/rejection against the runner's live config without cloning `BotConfig`.
+/// The config read lock is only held while planning packets, never across Flash calls.
+pub fn handle_drops_with_runner(bot: &Bot) {
+    let actions = bot.runner.with_config(|cfg| plan_drops(bot, cfg));
+    apply_drops(bot, actions);
+}
+
+pub fn handle_drops(bot: &Bot, config: &BotConfig) {
+    let actions = plan_drops(bot, config);
+    apply_drops(bot, actions);
 }
 
 /// Dispatches a `BotCommand` to its category module and returns the next command index.
@@ -227,5 +281,41 @@ pub fn execute_command(ctx: &mut CommandContext<'_>, cmd: &BotCommand) -> usize 
 
         // Misc & fallback
         _ => misc::execute(ctx, cmd),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::DropItem;
+
+    #[test]
+    fn plan_drops_trims_whitelist_and_guards_room_id() {
+        let bot = Bot::new();
+        bot.state.drops.write().insert(
+            42,
+            DropItem {
+                id: 42,
+                name: "Diamond of Nulgath".to_string(),
+                qty: 1,
+                is_ac: true,
+                category: "Item".to_string(),
+            },
+        );
+        let mut cfg = BotConfig::default();
+        cfg.enable_pickup = true;
+        cfg.enable_rejection = true;
+        cfg.drops = vec!["  diamond of nulgath  ".to_string()];
+
+        // room_id == 0: must not emit Pickup or Reject for whitelisted item
+        *bot.state.room_id.write() = 0;
+        let actions = plan_drops(&bot, &cfg);
+        assert!(actions.is_empty());
+
+        // room_id > 0: emits Pickup for trimmed case-insensitive match
+        *bot.state.room_id.write() = 1234;
+        let actions = plan_drops(&bot, &cfg);
+        assert_eq!(actions.len(), 1);
+        assert!(matches!(actions[0], DropAction::Pickup { id: 42 }));
     }
 }

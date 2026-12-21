@@ -30,7 +30,8 @@ use crate::spammer::PacketSpammer;
 use crate::state::{GameState, PlayerSnapshot, StatePacketInterceptor};
 use crate::tamper::TamperEngine;
 use parking_lot::{Mutex, RwLock};
-use std::sync::Arc;
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -57,10 +58,13 @@ pub struct Bot {
     pub smart_combat: Mutex<smart_combat::SmartCombatState>,
     pub smart_combat_store: Arc<smart_combat::SmartCombatStore>,
     game_loaded: AtomicBool,
+    auto_login_active: AtomicBool,
     worker_started: AtomicBool,
     inv_syncing: AtomicBool,
     hide_players_from_game: AtomicBool,
     jump_gen: std::sync::atomic::AtomicU64,
+    /// Single persistent worker executing fire-and-forget Flash actions in order.
+    action_tx: Sender<(&'static str, Vec<FlashArg>)>,
 }
 
 impl Bot {
@@ -87,6 +91,8 @@ impl Bot {
         capture.add_interceptor(tamper.clone());
         capture.start();
 
+        let (action_tx, action_rx) = mpsc::channel::<(&'static str, Vec<FlashArg>)>();
+
         let bot = Arc::new(Self {
             host: RwLock::new(None),
             capture,
@@ -106,13 +112,32 @@ impl Bot {
             smart_combat: Mutex::new(smart_combat::SmartCombatState::default()),
             smart_combat_store: Arc::new(smart_combat::SmartCombatStore::default()),
             game_loaded: AtomicBool::new(false),
+            auto_login_active: AtomicBool::new(false),
             worker_started: AtomicBool::new(false),
             inv_syncing: AtomicBool::new(false),
             hide_players_from_game: AtomicBool::new(false),
             jump_gen: std::sync::atomic::AtomicU64::new(0),
+            action_tx,
         });
 
         let weak_bot = Arc::downgrade(&bot);
+        {
+            let worker_bot: Weak<Bot> = weak_bot.clone();
+            let _ = std::thread::Builder::new()
+                .name("grimlite-action".into())
+                .spawn(move || {
+                    while let Ok((name, args)) = action_rx.recv() {
+                        let Some(bot) = worker_bot.upgrade() else {
+                            break;
+                        };
+                        if let Some(flash) = bot.flash()
+                            && let Err(e) = flash.call_str(name, &args)
+                        {
+                            bot.logs.push_debug(format!("[Action {name}] {e}"));
+                        }
+                    }
+                });
+        }
         special_handler.attach_bot(weak_bot.clone());
         maid_router.attach_bot(weak_bot.clone());
         {
@@ -162,8 +187,15 @@ impl Bot {
                     username: username.to_string(),
                     access_level,
                     color,
-                    map,
+                    map: map.clone(),
                     timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                });
+                b.state.push_alert(crate::game::state::BotAlert {
+                    kind: crate::game::state::BotAlertKind::StaffDetected,
+                    title: "Game Staff Detected".to_string(),
+                    body: format!(
+                        "{username} (Access {access_level}) in {map} — bots stopped & logged out"
+                    ),
                 });
             }));
         }
@@ -174,18 +206,13 @@ impl Bot {
         bot
     }
 
-    /// Runs a one-off Flash call on a background thread so the UI thread never blocks.
+    /// Queues a one-off Flash call on the persistent action worker so the UI thread never
+    /// blocks and no OS thread is spawned per action.
     pub fn spawn_flash_action(self: &Arc<Self>, name: &'static str, args: Vec<FlashArg>) {
-        let bot = Arc::clone(self);
-        let _ = std::thread::Builder::new()
-            .name("grimlite-action".into())
-            .spawn(move || {
-                if let Some(flash) = bot.flash() {
-                    if let Err(e) = flash.call_str(name, &args) {
-                        bot.logs.push_debug(format!("[Action {name}] {e}"));
-                    }
-                }
-            });
+        if let Err(e) = self.action_tx.send((name, args)) {
+            self.logs
+                .push_debug(format!("[Action {name}] worker stopped: {e}"));
+        }
     }
 
     /// Spawns a background auto-login sequence for this tab's Flash player:
@@ -197,10 +224,19 @@ impl Bot {
         password: String,
         server_name: String,
     ) {
+        struct AutoLoginGuard(Arc<Bot>);
+        impl Drop for AutoLoginGuard {
+            fn drop(&mut self) {
+                self.0.auto_login_active.store(false, Ordering::Release);
+            }
+        }
+
+        self.auto_login_active.store(true, Ordering::Release);
         let bot = Arc::clone(self);
         let _ = std::thread::Builder::new()
             .name("grimlite-auto-login".into())
             .spawn(move || {
+                let _guard = AutoLoginGuard(Arc::clone(&bot));
                 let start = std::time::Instant::now();
                 while !bot.is_game_loaded() {
                     if start.elapsed() > Duration::from_secs(45) {
@@ -381,8 +417,9 @@ impl Bot {
                     if bot.jump_gen.load(Ordering::Acquire) != jump_id {
                         return;
                     }
-                    let snap = bot.state.snapshot();
-                    if !snap.cell.is_empty() && !snap.cell.eq_ignore_ascii_case(&target_cell) {
+                    let (cell_now, pad_now) =
+                        bot.read_player(|p| (p.cell.clone(), p.pad.clone()));
+                    if !cell_now.is_empty() && !cell_now.eq_ignore_ascii_case(&target_cell) {
                         continue;
                     }
                     let avail = query_available_pads(&flash);
@@ -391,10 +428,10 @@ impl Bot {
                     }
                     *bot.state.available_pads.write() = avail.clone();
 
-                    let cur_pad = if snap.pad.is_empty() {
+                    let cur_pad = if pad_now.is_empty() {
                         initial_pad.as_str()
                     } else {
-                        snap.pad.as_str()
+                        pad_now.as_str()
                     };
                     if !avail.contains(&cur_pad.to_ascii_lowercase()) {
                         let safe_pad = choose_fallback_pad(&avail);
@@ -557,7 +594,36 @@ impl Bot {
     }
 
     pub fn is_logged_in(&self) -> bool {
-        self.state.snapshot().logged_in
+        self.state.is_logged_in()
+    }
+
+    /// Drains queued alert events, resolving dropped items against the live drop whitelist.
+    pub fn drain_alerts(&self) -> Vec<crate::game::state::BotAlert> {
+        let raw = self.state.drain_alerts();
+        if raw.is_empty() {
+            return raw;
+        }
+        let mut out = Vec::with_capacity(raw.len());
+        self.runner.with_config(|cfg| {
+            for alert in raw {
+                if alert.kind == crate::game::state::BotAlertKind::ItemDropped {
+                    let whitelisted = cfg
+                        .drops
+                        .iter()
+                        .any(|d| d.trim().eq_ignore_ascii_case(alert.title.trim()));
+                    if whitelisted {
+                        out.push(crate::game::state::BotAlert {
+                            kind: crate::game::state::BotAlertKind::WhitelistDrop,
+                            title: "Whitelisted Drop".to_string(),
+                            body: alert.body,
+                        });
+                    }
+                } else {
+                    out.push(alert);
+                }
+            }
+        });
+        out
     }
 
     pub fn set_host(self: &Arc<Self>, host: Arc<dyn FlashHost>) {
@@ -573,6 +639,10 @@ impl Bot {
 
     pub fn is_game_loaded(&self) -> bool {
         self.game_loaded.load(Ordering::Acquire)
+    }
+
+    pub fn is_auto_login_active(&self) -> bool {
+        self.auto_login_active.load(Ordering::Acquire)
     }
 
     pub fn set_game_loaded(&self, loaded: bool) {
@@ -598,6 +668,35 @@ impl Bot {
     pub fn apply_live_options(&self, opts: BotOptions) {
         self.runner.sync_game_options_from_live(&opts);
         self.options.set(opts);
+    }
+
+    /// Toggles Low Resource Mode (pauses Flash GPU rendering) and immediately syncs Flash's
+    /// Lag Killer and throttled stage FPS so hidden tabs burn minimal AVM2 CPU and restore
+    /// immediately when disabled.
+    pub fn set_low_resource_mode(&self, enabled: bool) {
+        self.options.set_low_resource_mode(enabled);
+        let logged_in = self.is_logged_in();
+        let effective_lk = self.options.effective_lag_killer(logged_in);
+        let effective_fps = self.options.effective_fps(logged_in);
+        if let Some(flash) = self.flash() {
+            let _ = std::thread::Builder::new()
+                .name("grimlite-low-res-sync".into())
+                .spawn(move || {
+                    let _ = flash.call_bool("setLagKiller", &[FlashArg::Bool(effective_lk)]);
+                    let _ = flash.call_bool("setFPS", &[FlashArg::from(effective_fps)]);
+                });
+        }
+    }
+
+    /// Marks this tab as unfocused behind another tab so Flash Lag Killer and throttled stage FPS
+    /// automatically engage once logged in without modifying the user's persisted preferences.
+    pub fn set_inactive_tab(self: &Arc<Self>, inactive: bool) {
+        self.options.set_inactive_tab(inactive);
+        let logged_in = self.is_logged_in();
+        let effective_lk = self.options.effective_lag_killer(logged_in);
+        let effective_fps = self.options.effective_fps(logged_in);
+        self.spawn_flash_action("setLagKiller", vec![FlashArg::Bool(effective_lk)]);
+        self.spawn_flash_action("setFPS", vec![FlashArg::from(effective_fps)]);
     }
 
     pub fn start_spammer(&self, packets: Vec<String>, delay_ms: u64) {
@@ -680,6 +779,8 @@ impl Bot {
             .name("grimlite-worker".into())
             .spawn(move || {
                 let mut applied: Option<BotOptions> = None;
+                let mut applied_lag_killer: Option<bool> = None;
+                let mut applied_fps: Option<i32> = None;
                 let mut was_logged_in = false;
                 let mut tick: u64 = 0;
                 loop {
@@ -688,12 +789,17 @@ impl Bot {
                     if !bot.is_game_loaded() {
                         continue;
                     }
-                    let logged_in = bot.state.snapshot().logged_in;
+                    let logged_in = bot.state.is_logged_in();
                     let just_logged_in = logged_in && !was_logged_in;
                     was_logged_in = logged_in;
 
                     let desired = bot.options.get();
-                    let options_changed = applied.as_ref() != Some(&desired) || just_logged_in;
+                    let effective_lag_killer = bot.options.effective_lag_killer(logged_in);
+                    let effective_fps = bot.options.effective_fps(logged_in);
+                    let options_changed = applied.as_ref() != Some(&desired)
+                        || applied_lag_killer != Some(effective_lag_killer)
+                        || applied_fps != Some(effective_fps)
+                        || just_logged_in;
                     let need_provoke =
                         desired.provoke_monsters && tick.is_multiple_of(2) && logged_in;
                     let need_follow =
@@ -749,8 +855,11 @@ impl Bot {
                         }
                         let _ = flash
                             .call_bool("setEnemyMagnet", &[FlashArg::Bool(desired.enemy_magnet)]);
-                        let _ =
-                            flash.call_bool("setLagKiller", &[FlashArg::Bool(desired.lag_killer)]);
+                        let _ = flash.call_bool(
+                            "setLagKiller",
+                            &[FlashArg::Bool(effective_lag_killer)],
+                        );
+                        applied_lag_killer = Some(effective_lag_killer);
                         let hide_from_game =
                             bot.hide_players_from_game.swap(false, Ordering::AcqRel);
                         let hide_changed = applied.as_ref().map_or(
@@ -778,7 +887,8 @@ impl Bot {
                                 FlashArg::from(desired.walk_speed.clamp(1, 99)),
                             ],
                         );
-                        let _ = flash.call_bool("setFPS", &[FlashArg::from(desired.fps)]);
+                        let _ = flash.call_bool("setFPS", &[FlashArg::from(effective_fps)]);
+                        applied_fps = Some(effective_fps);
                         applied = Some(desired.clone());
                     }
 

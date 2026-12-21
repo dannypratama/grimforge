@@ -5,8 +5,8 @@ use serde::Deserialize;
 use std::path::Path;
 #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 pub const GITHUB_RELEASES_API: &str =
@@ -47,6 +47,7 @@ pub struct ReleaseInfo {
     pub asset_name: Option<String>,
     pub asset_url: Option<String>,
     pub asset_size: u64,
+    pub checksums_url: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -63,6 +64,9 @@ pub enum UpdateStatus {
         total: u64,
     },
     Installing,
+    /// Android system package installer sheet was launched in-app; keep the app alive while the
+    /// user confirms the OS prompt.
+    InstallerLaunched,
     ReadyToRestart,
     Failed {
         message: String,
@@ -123,6 +127,7 @@ impl AppUpdater {
             UpdateStatus::Available(_)
                 | UpdateStatus::Downloading { .. }
                 | UpdateStatus::Installing
+                | UpdateStatus::InstallerLaunched
                 | UpdateStatus::ReadyToRestart
                 | UpdateStatus::Failed {
                     interactive: true,
@@ -202,7 +207,8 @@ impl AppUpdater {
             });
     }
 
-    /// Downloads and installs the given release artifact on Desktop (Windows/macOS/Linux).
+    /// Downloads and installs the given release artifact (in-place on Desktop, via system
+    /// `PackageInstaller` in-app on Android).
     pub fn install_update(&self, release: ReleaseInfo) {
         let Some(asset_url) = release.asset_url.clone() else {
             *self.status.lock() = UpdateStatus::Failed {
@@ -219,16 +225,29 @@ impl AppUpdater {
             downloaded: 0,
             total: release.asset_size,
         };
+        *active_install_status().lock() = Some(Arc::clone(&self.status));
 
         let flavor = self.flavor;
         let status = Arc::clone(&self.status);
         let busy = Arc::clone(&self.busy);
+        let asset_name = release.asset_name.clone();
+        let checksums_url = release.checksums_url.clone();
         let _ = std::thread::Builder::new()
             .name("grimlite-update-install".into())
             .spawn(move || {
-                match download_and_install(flavor, &asset_url, release.asset_size, &status) {
-                    Ok(()) => {
+                match download_and_install(
+                    flavor,
+                    &asset_url,
+                    asset_name.as_deref(),
+                    checksums_url.as_deref(),
+                    release.asset_size,
+                    &status,
+                ) {
+                    Ok(InstallOutcome::ReadyToRestart) => {
                         *status.lock() = UpdateStatus::ReadyToRestart;
+                    }
+                    Ok(InstallOutcome::InstallerLaunched) => {
+                        *status.lock() = UpdateStatus::InstallerLaunched;
                     }
                     Err(err) => {
                         *status.lock() = UpdateStatus::Failed {
@@ -240,6 +259,49 @@ impl AppUpdater {
                 busy.store(false, Ordering::Release);
             });
     }
+}
+
+type ApkInstallHook = Arc<dyn Fn(&Path) -> Result<(), String> + Send + Sync>;
+
+static APK_INSTALL_HOOK: OnceLock<Mutex<Option<ApkInstallHook>>> = OnceLock::new();
+static ACTIVE_INSTALL_STATUS: OnceLock<Mutex<Option<Arc<Mutex<UpdateStatus>>>>> = OnceLock::new();
+
+fn active_install_status() -> &'static Mutex<Option<Arc<Mutex<UpdateStatus>>>> {
+    ACTIVE_INSTALL_STATUS.get_or_init(|| Mutex::new(None))
+}
+
+/// Registers the platform callback that hands a downloaded `.apk` to Android's `PackageInstaller`.
+pub fn set_apk_install_hook(
+    hook: impl Fn(&Path) -> Result<(), String> + Send + Sync + 'static,
+) {
+    *APK_INSTALL_HOOK.get_or_init(|| Mutex::new(None)).lock() = Some(Arc::new(hook));
+}
+
+/// Reports the asynchronous result of an Android `PackageInstaller` session back to the updater UI.
+/// Passing `success = false` with an empty/missing message treats the action as user-cancelled and
+/// dismisses the modal cleanly.
+pub fn report_external_install_result(success: bool, error_message: Option<String>) {
+    let Some(status) = active_install_status().lock().clone() else {
+        return;
+    };
+    let mut guard = status.lock();
+    if success {
+        *guard = UpdateStatus::Idle;
+    } else if let Some(msg) = error_message.map(|m| m.trim().to_string()).filter(|m| !m.is_empty()) {
+        *guard = UpdateStatus::Failed {
+            message: msg,
+            interactive: true,
+        };
+    } else {
+        *guard = UpdateStatus::Idle;
+    }
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InstallOutcome {
+    ReadyToRestart,
+    InstallerLaunched,
 }
 
 fn current_target_os() -> &'static str {
@@ -317,6 +379,11 @@ fn fetch_latest_release(
         .filter(|u| !u.is_empty())
         .unwrap_or_else(|| GITHUB_RELEASES_PAGE.to_string());
     let matched = select_asset(&rel.assets, flavor, target_os, target_arch);
+    let checksums_url = rel
+        .assets
+        .iter()
+        .find(|a| a.name.eq_ignore_ascii_case("SHA256SUMS.txt"))
+        .map(|a| a.browser_download_url.clone());
 
     Ok(ReleaseInfo {
         version,
@@ -326,6 +393,7 @@ fn fetch_latest_release(
         asset_name: matched.map(|a| a.name.clone()),
         asset_url: matched.map(|a| a.browser_download_url.clone()),
         asset_size: matched.map_or(0, |a| a.size),
+        checksums_url,
     })
 }
 
@@ -351,7 +419,9 @@ fn select_asset<'a>(
 
 fn archive_filename_for_url(asset_url: &str) -> &'static str {
     let path = asset_url.split('?').next().unwrap_or(asset_url);
-    if path.ends_with(".tar.gz") || path.ends_with(".tgz") {
+    if path.ends_with(".apk") {
+        "update.apk"
+    } else if path.ends_with(".tar.gz") || path.ends_with(".tgz") {
         "update.tar.gz"
     } else {
         "update.zip"
@@ -382,12 +452,19 @@ pub fn is_newer_version(latest: &str, current: &str) -> bool {
 fn download_and_install(
     flavor: AppFlavor,
     asset_url: &str,
+    asset_name: Option<&str>,
+    checksums_url: Option<&str>,
     expected_size: u64,
     status: &Mutex<UpdateStatus>,
-) -> Result<(), String> {
+) -> Result<InstallOutcome, String> {
+    use sha2::{Digest, Sha256};
     use std::io::{Read, Write};
 
-    let stage_dir = std::env::temp_dir().join(format!("grimlite-update-{}", std::process::id()));
+    let stage_dir = if cfg!(target_os = "android") {
+        crate::options::app_data_dir().join("updates")
+    } else {
+        std::env::temp_dir().join(format!("grimlite-update-{}", std::process::id()))
+    };
     let _ = std::fs::remove_dir_all(&stage_dir);
     std::fs::create_dir_all(&stage_dir).map_err(|e| format!("Create temp dir failed: {e}"))?;
 
@@ -404,6 +481,7 @@ fn download_and_install(
     let total = resp.content_length().unwrap_or(expected_size);
     let mut file = std::fs::File::create(&archive_path)
         .map_err(|e| format!("Create archive file failed: {e}"))?;
+    let mut hasher = Sha256::new();
     let mut buf = [0u8; 64 * 1024];
     let mut downloaded = 0u64;
     loop {
@@ -411,6 +489,7 @@ fn download_and_install(
         if n == 0 {
             break;
         }
+        hasher.update(&buf[..n]);
         file.write_all(&buf[..n])
             .map_err(|e| format!("Write error: {e}"))?;
         downloaded += n as u64;
@@ -427,11 +506,82 @@ fn download_and_install(
     }
     drop(file);
 
+    if let (Some(sums_url), Some(name)) = (checksums_url, asset_name) {
+        let actual_hex = encode_hex_lower(&hasher.finalize());
+        verify_downloaded_sha256(&client, sums_url, name, &actual_hex).inspect_err(|_| {
+            let _ = std::fs::remove_file(&archive_path);
+        })?;
+    }
+
     *status.lock() = UpdateStatus::Installing;
     let extract_dir = stage_dir.join("extracted");
     std::fs::create_dir_all(&extract_dir).map_err(|e| format!("Create extract dir failed: {e}"))?;
 
     install_extracted_platform(flavor, &archive_path, &extract_dir, &stage_dir)
+}
+
+fn encode_hex_lower(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0F) as usize] as char);
+    }
+    out
+}
+
+/// Parses a standard `sha256sum` manifest (`<64-hex>  <filename>` or `<64-hex> *<filename>`)
+/// and returns the expected lowercase SHA-256 hex digest for `asset_name`.
+pub fn parse_sha256_for_asset(manifest: &str, asset_name: &str) -> Option<String> {
+    for line in manifest.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let hash = parts.next()?;
+        let raw_name = parts.next()?;
+        let normalized_name = raw_name.trim_start_matches('*').trim_start_matches("./");
+        if normalized_name == asset_name
+            && hash.len() == 64
+            && hash.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Some(hash.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+fn verify_downloaded_sha256(
+    client: &reqwest::blocking::Client,
+    checksums_url: &str,
+    asset_name: &str,
+    actual_hex: &str,
+) -> Result<(), String> {
+    let resp = client
+        .get(checksums_url)
+        .send()
+        .map_err(|e| format!("Failed to fetch SHA256SUMS.txt: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "Failed to fetch SHA256SUMS.txt (HTTP {})",
+            resp.status()
+        ));
+    }
+    let text = resp
+        .text()
+        .map_err(|e| format!("Failed to read SHA256SUMS.txt: {e}"))?;
+    let Some(expected) = parse_sha256_for_asset(&text, asset_name) else {
+        return Err(format!(
+            "SHA256SUMS.txt does not contain an entry for {asset_name}"
+        ));
+    };
+    if actual_hex != expected {
+        return Err(format!(
+            "Integrity check failed for {asset_name}: SHA-256 mismatch (expected {expected}, got {actual_hex})"
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "windows")]
@@ -440,7 +590,7 @@ fn install_extracted_platform(
     archive_path: &Path,
     extract_dir: &Path,
     stage_dir: &Path,
-) -> Result<(), String> {
+) -> Result<InstallOutcome, String> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -483,7 +633,7 @@ fn install_extracted_platform(
         .spawn()
         .map_err(|e| format!("Failed to launch updater script: {e}"))?;
 
-    Ok(())
+    Ok(InstallOutcome::ReadyToRestart)
 }
 
 #[cfg(any(target_os = "windows", test))]
@@ -541,12 +691,23 @@ fn spawn_delayed_relaunch(command: &str, target: &Path) {
 }
 
 #[cfg(target_os = "macos")]
+fn format_macos_bundle_err(action: &str, err: &std::io::Error) -> String {
+    if err.kind() == std::io::ErrorKind::PermissionDenied {
+        format!(
+            "{action}: {err}. Check System Settings > Privacy & Security > App Management, or update manually from Releases."
+        )
+    } else {
+        format!("{action}: {err}")
+    }
+}
+
+#[cfg(target_os = "macos")]
 fn install_extracted_platform(
     flavor: AppFlavor,
     archive_path: &Path,
     extract_dir: &Path,
     stage_dir: &Path,
-) -> Result<(), String> {
+) -> Result<InstallOutcome, String> {
     let out = std::process::Command::new("ditto")
         .arg("-xk")
         .arg(archive_path)
@@ -572,27 +733,71 @@ fn install_extracted_platform(
         .map(Path::to_path_buf);
 
     if let Some(bundle_dst) = current_bundle {
-        let backup = bundle_dst.with_extension("app.bak");
-        let _ = std::fs::remove_dir_all(&backup);
-        std::fs::rename(&bundle_dst, &backup)
-            .map_err(|e| format!("Failed to stage old app bundle: {e}"))?;
-        let copy_res = std::process::Command::new("ditto")
-            .arg(&new_bundle)
-            .arg(&bundle_dst)
-            .status();
-        match copy_res {
-            Ok(s) if s.success() => {
-                let _ = std::fs::remove_dir_all(&backup);
-                let _ = std::fs::remove_dir_all(stage_dir);
-                spawn_delayed_relaunch("sleep 1; open -n \"$1\"", &bundle_dst);
-                Ok(())
-            }
-            other => {
-                let _ = std::fs::remove_dir_all(&bundle_dst);
-                let _ = std::fs::rename(&backup, &bundle_dst);
-                Err(format!("Failed to install app bundle: {other:?}"))
+        let name = bundle_dst
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let incoming = bundle_dst.with_file_name(format!(".{name}.update"));
+        let backup = bundle_dst.with_file_name(format!(".{name}.old"));
+        for leftover in [&incoming, &backup] {
+            if leftover.exists() {
+                std::fs::remove_dir_all(leftover).map_err(|e| {
+                    format_macos_bundle_err("Failed to clean previous update staging", &e)
+                })?;
             }
         }
+
+        // Copy the extracted bundle beside the installed app first so the swap is atomic
+        // and the existing app stays intact if staging fails or is denied by macOS TCC.
+        let stage_out = std::process::Command::new("ditto")
+            .arg(&new_bundle)
+            .arg(&incoming)
+            .output()
+            .map_err(|e| format!("Failed to run ditto: {e}"))?;
+        if !stage_out.status.success() {
+            let _ = std::fs::remove_dir_all(&incoming);
+            let stderr = String::from_utf8_lossy(&stage_out.stderr);
+            let hint = if stderr.contains("Operation not permitted")
+                || stderr.contains("Permission denied")
+            {
+                " (Check System Settings > Privacy & Security > App Management, or install manually from Releases.)"
+            } else {
+                ""
+            };
+            return Err(format!(
+                "Failed to stage updated app bundle: {}{hint}",
+                stderr.trim()
+            ));
+        }
+
+        // Clear quarantine attribute on the freshly downloaded bundle so Gatekeeper
+        // does not block relaunch.
+        let _ = std::process::Command::new("xattr")
+            .args(["-dr", "com.apple.quarantine"])
+            .arg(&incoming)
+            .status();
+
+        if let Err(e) = std::fs::rename(&bundle_dst, &backup) {
+            let _ = std::fs::remove_dir_all(&incoming);
+            return Err(format_macos_bundle_err(
+                "Failed to stage old app bundle",
+                &e,
+            ));
+        }
+        if let Err(e) = std::fs::rename(&incoming, &bundle_dst) {
+            let _ = std::fs::rename(&backup, &bundle_dst);
+            let _ = std::fs::remove_dir_all(&incoming);
+            return Err(format_macos_bundle_err(
+                "Failed to install updated app bundle",
+                &e,
+            ));
+        }
+
+        let _ = std::fs::remove_dir_all(&backup);
+        let _ = std::fs::remove_dir_all(stage_dir);
+        spawn_delayed_relaunch("sleep 1; open -n \"$1\"", &bundle_dst);
+        Ok(InstallOutcome::ReadyToRestart)
     } else {
         let bin_name = match flavor {
             AppFlavor::Desktop => "grimlite-ri",
@@ -613,7 +818,7 @@ fn install_extracted_platform(
         let _ = std::fs::remove_file(&backup);
         let _ = std::fs::remove_dir_all(stage_dir);
         spawn_delayed_relaunch("sleep 1; \"$1\" &", &current_exe);
-        Ok(())
+        Ok(InstallOutcome::ReadyToRestart)
     }
 }
 
@@ -623,7 +828,7 @@ fn install_extracted_platform(
     archive_path: &Path,
     extract_dir: &Path,
     stage_dir: &Path,
-) -> Result<(), String> {
+) -> Result<InstallOutcome, String> {
     use std::os::unix::fs::PermissionsExt;
 
     let out = std::process::Command::new("tar")
@@ -683,7 +888,7 @@ fn install_extracted_platform(
 
     let _ = std::fs::remove_dir_all(stage_dir);
     spawn_delayed_relaunch("sleep 1; \"$1\" >/dev/null 2>&1 &", &current_exe);
-    Ok(())
+    Ok(InstallOutcome::ReadyToRestart)
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -702,16 +907,35 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+#[cfg(target_os = "android")]
+fn install_extracted_platform(
+    _flavor: AppFlavor,
+    archive_path: &Path,
+    _extract_dir: &Path,
+    _stage_dir: &Path,
+) -> Result<InstallOutcome, String> {
+    let hook = APK_INSTALL_HOOK
+        .get()
+        .and_then(|slot| slot.lock().clone())
+        .ok_or_else(|| "Android in-app APK installer is not initialized.".to_string())?;
+    hook(archive_path)?;
+    Ok(InstallOutcome::InstallerLaunched)
+}
+
+#[cfg(not(any(
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "android"
+)))]
 fn install_extracted_platform(
     _flavor: AppFlavor,
     _archive_path: &Path,
     _extract_dir: &Path,
     stage_dir: &Path,
-) -> Result<(), String> {
+) -> Result<InstallOutcome, String> {
     let _ = std::fs::remove_dir_all(stage_dir);
-    Err("Automatic in-place install is only supported on desktop platforms (Windows, macOS, Linux)."
-        .into())
+    Err("Automatic in-place install is not supported on this platform.".into())
 }
 
 #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
@@ -850,6 +1074,12 @@ mod tests {
             archive_filename_for_url("https://example/grimlite-ri-v0.5.2-windows-x64.zip"),
             "update.zip"
         );
+        assert_eq!(
+            archive_filename_for_url(
+                "https://github.com/Froztt13/Grimlite-Ri/releases/download/v0.5.3/grimlite-ri-v0.5.3-android-arm64-v8a.apk"
+            ),
+            "update.apk"
+        );
     }
 
     #[test]
@@ -897,5 +1127,24 @@ mod tests {
         assert!(script.contains("/FO CSV /NH"));
         assert!(script.contains(":copy_loop"));
         assert!(script.contains("xcopy /E /I /Y"));
+    }
+
+    #[test]
+    fn parse_sha256_for_asset_handles_standard_and_binary_manifests() {
+        let hash_win = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let hash_apk = "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789";
+        let manifest = format!(
+            "# Official checksums\n{hash_win}  grimlite-ri-v0.7.0-windows-x64.zip\n{hash_apk} *./grimlite-ri-v0.7.0-android-arm64-v8a.apk\nnotahash  broken.zip\n"
+        );
+        assert_eq!(
+            parse_sha256_for_asset(&manifest, "grimlite-ri-v0.7.0-windows-x64.zip").as_deref(),
+            Some(hash_win)
+        );
+        assert_eq!(
+            parse_sha256_for_asset(&manifest, "grimlite-ri-v0.7.0-android-arm64-v8a.apk").as_deref(),
+            Some(hash_apk.to_ascii_lowercase().as_str())
+        );
+        assert_eq!(parse_sha256_for_asset(&manifest, "broken.zip"), None);
+        assert_eq!(parse_sha256_for_asset(&manifest, "missing.zip"), None);
     }
 }

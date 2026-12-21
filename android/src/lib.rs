@@ -14,17 +14,18 @@
 //!   eviction so mobile GPUs never thrash system swap RAM.
 
 #[cfg(target_os = "android")]
+mod audio;
+
+#[cfg(target_os = "android")]
 mod runtime {
-    use android_activity::input::{
-        ImeOptions, InputEvent, InputType, KeyAction, KeyMapChar, Keycode, MotionAction,
-        TextInputAction, TextInputState,
-    };
+    use android_activity::input::{InputEvent, KeyAction, KeyMapChar, Keycode, MotionAction};
     use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
     use egui::{Context, Pos2, RawInput, Rect};
     use grimlite_bot::Bot;
+    use grimlite_bot::game::state::BotAlertKind;
     use grimlite_egui::{
         GrimliteUi, MOBILE_RAIL_WIDTH, MobileGraphicsApi, MobilePerfState, MobileRenderPreset,
-        TabBarAction, TabDescriptor,
+        MobileVectorQuality, TabBarAction, TabDescriptor,
     };
     use grimlite_frontend::capture::CaptureNavigator;
     use grimlite_frontend::external::GrimliteExternalInterface;
@@ -71,34 +72,76 @@ mod runtime {
     const DOC_PICK_BOTS_FOLDER: i32 = 7;
 
     static GLOBAL_ENGINE_TX: OnceLock<Mutex<Option<mpsc::Sender<EngineMsg>>>> = OnceLock::new();
+    static PENDING_SHARED_FILES: OnceLock<Mutex<Vec<PathBuf>>> = OnceLock::new();
     pub(super) static SAFE_LEFT_PX: AtomicI32 = AtomicI32::new(0);
     pub(super) static REFRESH_MILLIHERTZ: AtomicU32 = AtomicU32::new(60_000);
+    pub(super) static POWER_SAVE_ACTIVE: AtomicBool = AtomicBool::new(false);
+    pub(super) static THERMAL_STATUS: AtomicI32 = AtomicI32::new(0);
+
+    /// Android `PowerManager.THERMAL_STATUS_MODERATE` (API 29+).
+    const THERMAL_STATUS_MODERATE: i32 = 2;
+
+    /// Returns `true` when Android Battery Saver / Game Mode Battery or thermal pressure
+    /// (`THERMAL_STATUS_MODERATE` or higher) should temporarily pause Frame Interpolation
+    /// in-between frames while keeping real SWF frames running smoothly.
+    pub(super) fn interpolation_paused_for_power_thermal(
+        power_save: bool,
+        thermal_status: i32,
+    ) -> bool {
+        power_save || thermal_status >= THERMAL_STATUS_MODERATE
+    }
+
+    pub(super) fn enqueue_shared_file(path: PathBuf) {
+        if !send_global_engine_msg(EngineMsg::SharedFile(path.clone()))
+            && let Ok(mut guard) = PENDING_SHARED_FILES.get_or_init(|| Mutex::new(Vec::new())).lock()
+        {
+            guard.push(path);
+        }
+    }
+
+    fn drain_pending_shared_files() -> Vec<PathBuf> {
+        PENDING_SHARED_FILES
+            .get()
+            .and_then(|slot| slot.lock().ok())
+            .map(|mut guard| std::mem::take(&mut *guard))
+            .unwrap_or_default()
+    }
 
     fn safe_left_dp(ppp: f32) -> f32 {
         (SAFE_LEFT_PX.load(Ordering::Relaxed).max(0) as f32) / ppp.max(1.0)
     }
 
-    pub(super) fn send_global_engine_msg(msg: EngineMsg) {
+    pub(super) fn send_global_engine_msg(msg: EngineMsg) -> bool {
         if let Some(slot) = GLOBAL_ENGINE_TX.get()
             && let Ok(guard) = slot.lock()
             && let Some(tx) = guard.as_ref()
         {
-            let _ = tx.send(msg);
+            return tx.send(msg).is_ok();
         }
+        false
     }
 
-    /// Performance switches enabled before any worker threads start.
-    const DEFAULT_ON_SWITCHES: [&str; 9] = [
+    /// Backend-agnostic performance switches enabled before any worker threads start.
+    ///
+    /// Note: `RUFFLE_RENDER_THREAD`, `RUFFLE_SHAPE_UPLOADS`, and `RUFFLE_GL_WARM_UP` are configured
+    /// AFTER GPU initialization in `configure_backend_switches()` so OpenGL ES stays strictly
+    /// single-threaded (zero EGL context thrashing) while Vulkan uses threaded command recording.
+    const DEFAULT_ON_SWITCHES: [&str; 7] = [
         "RUFFLE_LEAN_SCRIPTS",
         "RUFFLE_LEAN_FRAMES",
         "RUFFLE_LEAN_RENDER",
         "RUFFLE_PAGE_BLENDS",
-        "RUFFLE_SHAPE_UPLOADS",
         "RUFFLE_PICK_BOUNDS",
         "RUFFLE_SHARP_SNAPSHOTS",
         "RUFFLE_EARLY_SCRIPTS",
-        "RUFFLE_RENDER_THREAD",
     ];
+
+    /// Mobile-friendly `vello_cpu` strip cache cap (24 MB vs desktop's 64 MB).
+    const ANDROID_STRIP_CACHE_BYTES: usize = 24 * 1024 * 1024;
+    /// Healthy rendered frames required before clearing the Vulkan boot-trial sentinel.
+    const VK_TRIAL_HEALTHY_FRAMES: u64 = 30;
+    /// Rendered frames before performing the first disk flush of compiled Vulkan pipelines.
+    const PIPELINE_CACHE_SAVE_AFTER_FRAMES: u64 = 120;
 
     /// Longest gap between drawn pictures when skipping behind frames.
     const MAX_DRAW_GAP: Duration = Duration::from_millis(250);
@@ -121,6 +164,7 @@ mod runtime {
         draw_max_us: AtomicU64,
         acquire_us: AtomicU64,
         present_us: AtomicU64,
+        last_total_us: AtomicU64,
     }
 
     impl AsyncPaintStats {
@@ -131,6 +175,7 @@ mod runtime {
                 draw_max_us: AtomicU64::new(0),
                 acquire_us: AtomicU64::new(0),
                 present_us: AtomicU64::new(0),
+                last_total_us: AtomicU64::new(0),
             }
         }
 
@@ -143,6 +188,12 @@ mod runtime {
                 .fetch_add(acquire.as_micros() as u64, Ordering::Relaxed);
             self.present_us
                 .fetch_add(present.as_micros() as u64, Ordering::Relaxed);
+            self.last_total_us.store(us, Ordering::Relaxed);
+        }
+
+        fn take_last_ms(&self) -> Option<f64> {
+            let us = self.last_total_us.swap(0, Ordering::Relaxed);
+            (us > 0).then(|| us as f64 / 1000.0)
         }
 
         fn take(&self) -> (u64, u64, u64, u64, u64) {
@@ -404,14 +455,17 @@ mod runtime {
         StopAllBots,
         TrimMemory(i32),
         FreeMemoryNow,
+        RestartApp,
         GameFieldEdited {
+            session_id: i32,
             text: String,
             start: usize,
             end: usize,
         },
-        GameFieldEnter,
-        GameFieldClosed,
+        GameFieldEnter(i32),
+        GameFieldClosed(i32),
         SafeLeftInset(i32),
+        SharedFile(PathBuf),
     }
 
     struct AndroidTab {
@@ -421,6 +475,11 @@ mod runtime {
         segments: Mutex<Vec<wgpu::CommandEncoder>>,
         ui: GrimliteUi,
         bg_accum_ms: f64,
+        was_logged_in: bool,
+        was_bot_running: bool,
+        last_username: String,
+        last_bot_name: String,
+        suppress_next_bot_stop_alert: bool,
     }
 
     struct LocalExecutor {
@@ -471,29 +530,15 @@ mod runtime {
         path
     }
 
-    fn show_ime(app: &AndroidApp, reset_state_flag: &AtomicBool) {
-        reset_state_flag.store(true, Ordering::Release);
-        app.set_ime_editor_info(
-            InputType::TYPE_NULL,
-            TextInputAction::None,
-            ImeOptions::IMG_FLAG_NO_EXTRACT_UI | ImeOptions::IME_FLAG_NO_FULLSCREEN,
-        );
-        app.set_text_input_state(TextInputState::default());
-        app.show_soft_input(false);
-    }
-
-    fn hide_ime(app: &AndroidApp, reset_state_flag: &AtomicBool) {
-        reset_state_flag.store(true, Ordering::Release);
-        app.hide_soft_input(false);
-    }
-
     struct AndroidUiBackend {
+        app: AndroidApp,
         inner: NullUiBackend,
     }
 
     impl AndroidUiBackend {
-        fn new() -> Self {
+        fn new(app: AndroidApp) -> Self {
             Self {
+                app,
                 inner: NullUiBackend::new(),
             }
         }
@@ -510,10 +555,10 @@ mod runtime {
             self.inner.set_mouse_cursor(cursor);
         }
         fn clipboard_content(&mut self) -> String {
-            self.inner.clipboard_content()
+            jni_read_clipboard(&self.app)
         }
         fn set_clipboard_content(&mut self, content: String) {
-            self.inner.set_clipboard_content(content);
+            jni_copy_text(&self.app, &content);
         }
         fn set_fullscreen(&mut self, is_full: bool) -> Result<(), FullscreenError> {
             self.inner.set_fullscreen(is_full)
@@ -619,110 +664,373 @@ mod runtime {
         password: bool,
     }
 
-    /// Synchronizes Ruffle's focused Flash `EditText` with Kotlin's native `NativeTextFieldBar`
-    /// docked directly above the soft keyboard (matching Turu's `game_field.rs`).
+    #[derive(Clone, Debug)]
+    enum ActiveInputTarget {
+        Flash(FocusedGameField),
+        Egui {
+            id: egui::Id,
+            text: String,
+            password: bool,
+            user_edited: bool,
+        },
+    }
+
+    /// Synchronizes both Ruffle's focused Flash `EditText` and focused `egui::TextEdit` widgets
+    /// with Kotlin's native `NativeTextFieldBar` docked directly above the soft keyboard.
     #[derive(Default)]
     struct GameField {
-        shown: Option<FocusedGameField>,
+        next_session_id: i32,
+        session_id: i32,
+        shown: Option<ActiveInputTarget>,
     }
 
     impl GameField {
-        fn sync(&mut self, app: &AndroidApp, player: &mut Player, aside: bool) {
-            let focused = if aside {
-                None
-            } else {
-                inspect_focused_flash_field(player)
-            };
+        fn alloc_session(&mut self) -> i32 {
+            self.next_session_id = self.next_session_id.wrapping_add(1).max(1);
+            self.session_id = self.next_session_id;
+            self.session_id
+        }
+
+        fn is_egui_active(&self) -> bool {
+            matches!(self.shown, Some(ActiveInputTarget::Egui { .. }))
+        }
+
+        fn sync_flash(&mut self, app: &AndroidApp, player: &mut Player, aside: bool) {
+            if aside {
+                if matches!(self.shown, Some(ActiveInputTarget::Flash(_))) {
+                    self.hide(app);
+                }
+                return;
+            }
+            let focused = inspect_focused_flash_field(player);
             match (&self.shown, focused) {
                 (None, Some(focused)) => {
-                    jni_show_game_field(app, &focused);
-                    self.shown = Some(focused);
+                    let sid = self.alloc_session();
+                    jni_show_game_field(
+                        app,
+                        sid,
+                        &focused.contents,
+                        focused.password,
+                        MAX_GAME_FIELD_CHARS as i32,
+                        "Type in the game",
+                    );
+                    self.shown = Some(ActiveInputTarget::Flash(focused));
                 }
-                (Some(shown), Some(focused)) if shown.password != focused.password => {
+                (Some(ActiveInputTarget::Flash(shown)), Some(focused))
+                    if shown.password != focused.password =>
+                {
                     // Switched directly between plain text (e.g. username) and password field.
-                    jni_show_game_field(app, &focused);
-                    self.shown = Some(focused);
+                    let sid = self.alloc_session();
+                    jni_show_game_field(
+                        app,
+                        sid,
+                        &focused.contents,
+                        focused.password,
+                        MAX_GAME_FIELD_CHARS as i32,
+                        "Type in the game",
+                    );
+                    self.shown = Some(ActiveInputTarget::Flash(focused));
                 }
-                (Some(shown), Some(focused)) if shown.contents != focused.contents => {
-                    jni_update_game_field(app, &focused.contents);
-                    self.shown = Some(focused);
+                (Some(ActiveInputTarget::Flash(shown)), Some(focused))
+                    if shown.contents != focused.contents =>
+                {
+                    jni_update_game_field(app, self.session_id, &focused.contents);
+                    self.shown = Some(ActiveInputTarget::Flash(focused));
                 }
-                (Some(_), None) => {
-                    jni_hide_game_field(app);
-                    self.shown = None;
+                (Some(ActiveInputTarget::Flash(_)), None) => {
+                    self.hide(app);
                 }
                 _ => {}
             }
         }
 
+        fn sync_egui(
+            &mut self,
+            app: &AndroidApp,
+            egui_ctx: &Context,
+            platform_output: &egui::PlatformOutput,
+        ) {
+            let Some(ime) = platform_output.ime.as_ref() else {
+                if matches!(self.shown, Some(ActiveInputTarget::Egui { .. })) {
+                    self.hide(app);
+                }
+                return;
+            };
+            let Some(focused_id) = egui_ctx.memory(|m| m.focused()) else {
+                if matches!(self.shown, Some(ActiveInputTarget::Egui { .. })) {
+                    self.hide(app);
+                }
+                return;
+            };
+            let password = matches!(ime.purpose, egui::IMEPurpose::Password);
+
+            if let Some(ActiveInputTarget::Egui {
+                id,
+                password: prev_pw,
+                ..
+            }) = &self.shown
+                && *id == focused_id
+                && *prev_pw == password
+            {
+                return;
+            }
+
+            let mut initial_text = String::new();
+            let mut hint = String::new();
+            for ev in &platform_output.events {
+                let info = match ev {
+                    egui::output::OutputEvent::Clicked(i)
+                    | egui::output::OutputEvent::DoubleClicked(i)
+                    | egui::output::OutputEvent::TripleClicked(i)
+                    | egui::output::OutputEvent::FocusGained(i)
+                    | egui::output::OutputEvent::ValueChanged(i)
+                    | egui::output::OutputEvent::TextSelectionChanged(i) => i,
+                };
+                if info.typ == egui::WidgetType::TextEdit {
+                    if let Some(val) = info.current_text_value.as_ref() {
+                        initial_text = val.clone();
+                    }
+                    if let Some(lbl) = info.label.as_ref()
+                        && !lbl.trim().is_empty()
+                    {
+                        hint = lbl.clone();
+                    }
+                }
+            }
+
+            // Password widget_info values are masked with bullets; start empty so tapping without
+            // editing preserves the existing password while typing replaces it cleanly.
+            let bar_text = if password { String::new() } else { initial_text };
+            let utf16_len = bar_text.encode_utf16().count();
+            let contents = GameFieldContents {
+                text: bar_text.clone(),
+                start: utf16_len,
+                end: utf16_len,
+            };
+            let resolved_hint = if hint.is_empty() {
+                if password {
+                    "Enter password"
+                } else {
+                    "Type text"
+                }
+            } else {
+                hint.as_str()
+            };
+            let sid = self.alloc_session();
+            jni_show_game_field(app, sid, &contents, password, 0, resolved_hint);
+            self.shown = Some(ActiveInputTarget::Egui {
+                id: focused_id,
+                text: bar_text,
+                password,
+                user_edited: false,
+            });
+        }
+
         fn hide(&mut self, app: &AndroidApp) {
             if self.shown.take().is_some() {
-                jni_hide_game_field(app);
+                jni_hide_game_field(app, self.session_id);
             }
         }
 
-        fn edited(&mut self, player: &mut Player, text: String, start: usize, end: usize) {
-            player.mutate_with_update_context(|context| {
-                let Some(field) = context.focus_tracker.get_as_edit_text() else {
-                    return;
-                };
-                if !field.is_editable() {
-                    return;
-                }
-                let old: Vec<u16> = field.text().iter().collect();
-                let new: Vec<u16> = text.encode_utf16().collect();
-                if old != new {
-                    let prefix = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
-                    let most = old.len().min(new.len()) - prefix;
-                    let suffix = old
-                        .iter()
-                        .rev()
-                        .zip(new.iter().rev())
-                        .take(most)
-                        .take_while(|(a, b)| a == b)
-                        .count();
-                    field.set_selection(Some(TextSelection::for_range(prefix, old.len() - suffix)));
-                    let typed = String::from_utf16_lossy(&new[prefix..new.len() - suffix]);
-                    if typed.is_empty() {
-                        field.text_control_input(TextControlCode::Backspace, context);
-                    } else {
-                        field.text_input(typed, context);
+        #[allow(clippy::too_many_arguments)]
+        fn edited(
+            &mut self,
+            session_id: i32,
+            text: String,
+            start: usize,
+            end: usize,
+            active_tab: Option<&AndroidTab>,
+            pending_egui_events: &mut Vec<egui::Event>,
+            needs_game_render: &mut bool,
+            ui_dirty: &mut bool,
+        ) {
+            if session_id != self.session_id {
+                return;
+            }
+            match self.shown.as_mut() {
+                Some(ActiveInputTarget::Flash(focused)) => {
+                    if let Some(tab) = active_tab
+                        && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
+                    {
+                        p.mutate_with_update_context(|context| {
+                            let Some(field) = context.focus_tracker.get_as_edit_text() else {
+                                return;
+                            };
+                            if !field.is_editable() {
+                                return;
+                            }
+                            let old: Vec<u16> = field.text().iter().collect();
+                            let new: Vec<u16> = text.encode_utf16().collect();
+                            if old != new {
+                                let prefix =
+                                    old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+                                let most = old.len().min(new.len()) - prefix;
+                                let suffix = old
+                                    .iter()
+                                    .rev()
+                                    .zip(new.iter().rev())
+                                    .take(most)
+                                    .take_while(|(a, b)| a == b)
+                                    .count();
+                                field.set_selection(Some(TextSelection::for_range(
+                                    prefix,
+                                    old.len() - suffix,
+                                )));
+                                let typed =
+                                    String::from_utf16_lossy(&new[prefix..new.len() - suffix]);
+                                if typed.is_empty() {
+                                    field.text_control_input(TextControlCode::Backspace, context);
+                                } else {
+                                    field.text_input(typed, context);
+                                }
+                            }
+                            field.set_selection(Some(TextSelection::for_range(start, end)));
+                        });
+                        focused.contents = GameFieldContents { text, start, end };
+                        *needs_game_render = true;
                     }
                 }
-                field.set_selection(Some(TextSelection::for_range(start, end)));
-            });
-            let password = self.shown.as_ref().is_some_and(|s| s.password);
-            self.shown = Some(FocusedGameField {
-                contents: GameFieldContents { text, start, end },
-                password,
-            });
+                Some(ActiveInputTarget::Egui {
+                    text: prev_text,
+                    password,
+                    user_edited,
+                    ..
+                }) => {
+                    if text == *prev_text && (*user_edited || !*password || text.is_empty()) {
+                        return;
+                    }
+                    *prev_text = text.clone();
+                    *user_edited = true;
+                    pending_egui_events.push(egui::Event::Key {
+                        key: egui::Key::A,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::COMMAND,
+                    });
+                    if text.is_empty() {
+                        pending_egui_events.push(egui::Event::Key {
+                            key: egui::Key::Backspace,
+                            physical_key: None,
+                            pressed: true,
+                            repeat: false,
+                            modifiers: egui::Modifiers::NONE,
+                        });
+                    } else {
+                        pending_egui_events.push(egui::Event::Paste(text));
+                    }
+                    *ui_dirty = true;
+                }
+                None => {}
+            }
         }
 
-        fn closed(&mut self, player: &mut Player) {
-            self.shown = None;
-            player.mutate_with_update_context(|context| {
-                let tracker = context.focus_tracker;
-                tracker.set(None, context);
-            });
+        #[allow(clippy::too_many_arguments)]
+        fn enter(
+            &mut self,
+            app: &AndroidApp,
+            session_id: i32,
+            active_tab: Option<&AndroidTab>,
+            egui_ctx: &Context,
+            pending_egui_events: &mut Vec<egui::Event>,
+            needs_game_render: &mut bool,
+            ui_dirty: &mut bool,
+        ) {
+            if session_id != self.session_id {
+                return;
+            }
+            match &self.shown {
+                Some(ActiveInputTarget::Flash(_)) => {
+                    if let Some(tab) = active_tab
+                        && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
+                    {
+                        send_flash_enter(&mut p);
+                        *needs_game_render = true;
+                    }
+                }
+                Some(ActiveInputTarget::Egui { id, .. }) => {
+                    let target_id = *id;
+                    pending_egui_events.push(egui::Event::Key {
+                        key: egui::Key::Enter,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    });
+                    self.hide(app);
+                    egui_ctx.memory_mut(|mem| {
+                        if mem.focused() == Some(target_id) {
+                            mem.surrender_focus(target_id);
+                        }
+                    });
+                    *ui_dirty = true;
+                }
+                None => {}
+            }
+        }
+
+        fn closed(
+            &mut self,
+            session_id: i32,
+            active_tab: Option<&AndroidTab>,
+            egui_ctx: &Context,
+            needs_game_render: &mut bool,
+            ui_dirty: &mut bool,
+        ) {
+            if session_id != self.session_id {
+                return;
+            }
+            match self.shown.take() {
+                Some(ActiveInputTarget::Flash(_)) => {
+                    if let Some(tab) = active_tab
+                        && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
+                    {
+                        p.mutate_with_update_context(|context| {
+                            let tracker = context.focus_tracker;
+                            tracker.set(None, context);
+                        });
+                        *needs_game_render = true;
+                    }
+                }
+                Some(ActiveInputTarget::Egui { id, .. }) => {
+                    egui_ctx.memory_mut(|mem| {
+                        if mem.focused() == Some(id) {
+                            mem.surrender_focus(id);
+                        }
+                    });
+                    *ui_dirty = true;
+                }
+                None => {}
+            }
         }
     }
 
-    fn jni_show_game_field(app: &AndroidApp, focused: &FocusedGameField) {
+    fn jni_show_game_field(
+        app: &AndroidApp,
+        session_id: i32,
+        contents: &GameFieldContents,
+        password: bool,
+        max_chars: i32,
+        hint: &str,
+    ) {
         let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) };
         let activity_raw = app.activity_as_ptr() as jni::sys::jobject;
         let res = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
             let activity = unsafe { env.as_cast_raw::<jni::objects::JObject>(&activity_raw) }?;
-            let jtext = jni::objects::JString::from_str(env, &focused.contents.text)?;
+            let jtext = jni::objects::JString::from_str(env, &contents.text)?;
+            let jhint = jni::objects::JString::from_str(env, hint)?;
             env.call_method(
                 &*activity,
                 jni::jni_str!("showGameField"),
-                jni::jni_sig!("(Ljava/lang/String;IIZI)V"),
+                jni::jni_sig!("(ILjava/lang/String;IIZILjava/lang/String;)V"),
                 &[
+                    jni::objects::JValue::Int(session_id),
                     jni::objects::JValue::Object(&jtext),
-                    jni::objects::JValue::Int(focused.contents.start as i32),
-                    jni::objects::JValue::Int(focused.contents.end as i32),
-                    jni::objects::JValue::Bool(focused.password),
-                    jni::objects::JValue::Int(MAX_GAME_FIELD_CHARS as i32),
+                    jni::objects::JValue::Int(contents.start as i32),
+                    jni::objects::JValue::Int(contents.end as i32),
+                    jni::objects::JValue::Bool(password),
+                    jni::objects::JValue::Int(max_chars),
+                    jni::objects::JValue::Object(&jhint),
                 ],
             )?;
             Ok(())
@@ -732,7 +1040,7 @@ mod runtime {
         }
     }
 
-    fn jni_update_game_field(app: &AndroidApp, contents: &GameFieldContents) {
+    fn jni_update_game_field(app: &AndroidApp, session_id: i32, contents: &GameFieldContents) {
         let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) };
         let activity_raw = app.activity_as_ptr() as jni::sys::jobject;
         let res = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
@@ -741,8 +1049,9 @@ mod runtime {
             env.call_method(
                 &*activity,
                 jni::jni_str!("updateGameField"),
-                jni::jni_sig!("(Ljava/lang/String;II)V"),
+                jni::jni_sig!("(ILjava/lang/String;II)V"),
                 &[
+                    jni::objects::JValue::Int(session_id),
                     jni::objects::JValue::Object(&jtext),
                     jni::objects::JValue::Int(contents.start as i32),
                     jni::objects::JValue::Int(contents.end as i32),
@@ -755,7 +1064,7 @@ mod runtime {
         }
     }
 
-    fn jni_hide_game_field(app: &AndroidApp) {
+    fn jni_hide_game_field(app: &AndroidApp, session_id: i32) {
         let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) };
         let activity_raw = app.activity_as_ptr() as jni::sys::jobject;
         let res = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
@@ -763,8 +1072,8 @@ mod runtime {
             env.call_method(
                 &*activity,
                 jni::jni_str!("hideGameField"),
-                jni::jni_sig!("()V"),
-                &[],
+                jni::jni_sig!("(I)V"),
+                &[jni::objects::JValue::Int(session_id)],
             )?;
             Ok(())
         });
@@ -785,18 +1094,163 @@ mod runtime {
         Some((field("MemAvailable")?, field("MemTotal")?))
     }
 
-    /// Frees unused shapes (>2 min) and idle pooled GPU textures across all tabs.
-    fn trim_tabs_memory(tabs: &mut [AndroidTab], why: &str) {
-        let shapes = ruffle_core::evict_unused_shapes(120);
-        for tab in tabs.iter_mut() {
-            if let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments) {
-                ruffle_render_wgpu::render_thread::with_wgpu_backend::<GpuTextureTarget, _>(
-                    p.renderer_mut(),
-                    |r| r.aqw_trim_memory(),
-                );
+    fn stage_quality_for_mobile(q: MobileVectorQuality) -> StageQuality {
+        match q {
+            MobileVectorQuality::High => StageQuality::High,
+            MobileVectorQuality::Medium => StageQuality::Medium,
+            MobileVectorQuality::Low => StageQuality::Low,
+        }
+    }
+
+    fn mobile_software_threads() -> u16 {
+        let cpus = std::thread::available_parallelism()
+            .map(std::num::NonZero::get)
+            .unwrap_or(4);
+        // Stay on big/mid cores to maximize throughput without thermal throttling on mobile SoCs.
+        (cpus / 2).clamp(2, 4) as u16
+    }
+
+    /// Presents `ruffle_render_software` dirty row bands into a `wgpu` texture for `GpuBlit`.
+    struct AndroidSoftwareTarget {
+        descriptors: Arc<Descriptors>,
+        blit: Arc<GpuBlit>,
+        texture: wgpu::Texture,
+        bind_group: wgpu::BindGroup,
+        width: u32,
+        height: u32,
+    }
+
+    impl AndroidSoftwareTarget {
+        fn new(
+            descriptors: Arc<Descriptors>,
+            blit: Arc<GpuBlit>,
+            width: u32,
+            height: u32,
+        ) -> Self {
+            let (texture, bind_group) =
+                Self::create_backing(&descriptors.device, &blit, width.max(1), height.max(1));
+            Self {
+                descriptors,
+                blit,
+                texture,
+                bind_group,
+                width: width.max(1),
+                height: height.max(1),
             }
         }
-        log::info!("memory trim ({why}): freed {shapes} unused shapes and spare GPU textures");
+
+        fn create_backing(
+            device: &wgpu::Device,
+            blit: &GpuBlit,
+            width: u32,
+            height: u32,
+        ) -> (wgpu::Texture, wgpu::BindGroup) {
+            let texture = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("grimlite_android_software_fb"),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+            let bind_group = blit.bind_group(device, &view);
+            (texture, bind_group)
+        }
+    }
+
+    impl ruffle_render_software::SoftwareTarget for AndroidSoftwareTarget {
+        fn resize(&mut self, width: u32, height: u32) {
+            let w = width.max(1);
+            let h = height.max(1);
+            if (w, h) != (self.width, self.height) {
+                let (texture, bind_group) =
+                    Self::create_backing(&self.descriptors.device, &self.blit, w, h);
+                self.texture = texture;
+                self.bind_group = bind_group;
+                self.width = w;
+                self.height = h;
+            }
+        }
+
+        fn present_rgba(
+            &mut self,
+            width: u32,
+            height: u32,
+            y_offset: u32,
+            rows_height: u32,
+            rgba_rows: &[u8],
+        ) {
+            if width != self.width || height != self.height {
+                self.resize(width, height);
+            }
+            if rows_height == 0 || rgba_rows.is_empty() {
+                return;
+            }
+            self.descriptors.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d {
+                        x: 0,
+                        y: y_offset,
+                        z: 0,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                rgba_rows,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(width * 4),
+                    rows_per_image: Some(rows_height),
+                },
+                wgpu::Extent3d {
+                    width,
+                    height: rows_height,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+    }
+
+    /// Single Source of Truth for trimming either GPU or CPU renderer caches on a tab.
+    fn trim_tab_renderer(player: &mut Player) {
+        if ruffle_render_wgpu::render_thread::with_wgpu_backend::<GpuTextureTarget, _>(
+            player.renderer_mut(),
+            |r| r.aqw_trim_memory(),
+        )
+        .is_none()
+            && let Some(soft) = (player.renderer_mut() as &mut dyn std::any::Any)
+                .downcast_mut::<ruffle_render_software::SoftwareRenderBackend<AndroidSoftwareTarget>>()
+        {
+            soft.trim_memory();
+        }
+    }
+
+    /// Frees unused shapes (>2 min), idle pooled GPU textures, and optionally unused SWF
+    /// libraries across all tabs. Sweeping unused libraries during low-memory / background trims
+    /// helps prevent Android LMK kills during long room-hopping farming sessions.
+    fn trim_tabs_memory(tabs: &mut [AndroidTab], why: &str, sweep_libraries: bool) {
+        let shapes = ruffle_core::evict_unused_shapes(120);
+        let mut freed_libs = 0usize;
+        for tab in tabs.iter_mut() {
+            if let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments) {
+                if sweep_libraries {
+                    let (libs, _) = p.free_unused_libraries_now();
+                    freed_libs += libs;
+                }
+                trim_tab_renderer(&mut p);
+            }
+        }
+        log::info!(
+            "memory trim ({why}): freed {shapes} unused shapes, {freed_libs} unused SWFs, and spare renderer caches"
+        );
     }
 
     /// On-demand aggressive trim (Game Options -> "Free Memory Now"): unloads unused SWF
@@ -810,14 +1264,11 @@ mod runtime {
                 let (libs, took_ms) = p.free_unused_libraries_now();
                 total_libs += libs;
                 total_ms += took_ms;
-                ruffle_render_wgpu::render_thread::with_wgpu_backend::<GpuTextureTarget, _>(
-                    p.renderer_mut(),
-                    |r| r.aqw_trim_memory(),
-                );
+                trim_tab_renderer(&mut p);
             }
         }
         let msg = format!(
-            "Freed {total_libs} SWFs ({total_ms:.1}ms), {shapes} shapes & spare GPU textures"
+            "Freed {total_libs} SWFs ({total_ms:.1}ms), {shapes} shapes & spare renderer caches"
         );
         log::info!("memory free now: {msg}");
         if let Some(tab) = tabs.first() {
@@ -852,23 +1303,35 @@ mod runtime {
         R: ruffle_render::backend::RenderBackend + 'static,
         N: ruffle_core::backend::navigator::NavigatorBackend + 'static,
     >(
+        app: &AndroidApp,
         renderer: R,
         navigator: N,
         shared_objects_dir: PathBuf,
         bot: &Arc<Bot>,
+        quality: StageQuality,
     ) -> Arc<Mutex<Player>> {
-        PlayerBuilder::new()
+        let mut builder = PlayerBuilder::new()
             .with_renderer(renderer)
             .with_navigator(navigator)
             .with_storage(Box::new(DiskStorageBackend::new(shared_objects_dir)))
-            .with_ui(AndroidUiBackend::new())
+            .with_ui(AndroidUiBackend::new(app.clone()))
             .with_external_interface(Box::new(GrimliteExternalInterface::new(bot.clone())))
             .with_letterbox(ruffle_core::config::Letterbox::On)
-            .with_quality(StageQuality::High)
+            .with_quality(quality)
             .with_max_execution_duration(Duration::MAX)
             .with_load_behavior(LoadBehavior::Streaming)
-            .with_autoplay(true)
-            .build()
+            .with_autoplay(true);
+        match crate::audio::AndroidAudioBackend::new() {
+            Ok(audio) => {
+                builder = builder.with_audio(audio);
+            }
+            Err(err) => {
+                log::error!(
+                    "Failed to initialize Android AAudio backend ({err:?}); falling back to silent audio"
+                );
+            }
+        }
+        builder.build()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -879,6 +1342,8 @@ mod runtime {
         tab_id: u64,
         descriptors: Arc<Descriptors>,
         blit: Arc<GpuBlit>,
+        surface_format: wgpu::TextureFormat,
+        use_software_cpu: bool,
         swf_url: &Url,
         engine_tx: mpsc::Sender<EngineMsg>,
         win_w: u32,
@@ -890,9 +1355,7 @@ mod runtime {
         let max_h = mobile_perf.render_preset().max_render_height();
         let (_, _, _, drawn_w, drawn_h, render_scale) =
             compute_game_layout(win_w, win_h, ppp, rail_collapsed, max_h);
-        let target = GpuTextureTarget::new(blit, &descriptors.device, drawn_w, drawn_h);
-        let renderer = WgpuRenderBackend::new(descriptors, target)
-            .expect("Android WgpuRenderBackend<GpuTextureTarget>");
+        let quality = stage_quality_for_mobile(mobile_perf.vector_quality());
 
         let content = PlayingContent::DirectFile(ContentDescriptor {
             url: swf_url.clone(),
@@ -919,15 +1382,42 @@ mod runtime {
         let navigator = CaptureNavigator::new(raw_nav, Some(bot.capture.clone()));
 
         let shared_objects_dir = data_dir.join("SharedObjects").join(format!("tab_{tab_id}"));
-        let player = if ruffle_render_wgpu::render_thread::enabled() {
-            build_tab_player(
-                ruffle_render_wgpu::render_thread::ThreadedBackend::new(renderer),
-                navigator,
-                shared_objects_dir,
-                &bot,
-            )
+        let player = if use_software_cpu {
+            let target = AndroidSoftwareTarget::new(descriptors, blit, drawn_w, drawn_h);
+            let dims = ViewportDimensions {
+                width: drawn_w,
+                height: drawn_h,
+                scale_factor: f64::from(ppp) * render_scale,
+            };
+            let renderer = ruffle_render_software::SoftwareRenderBackend::new_with_config(
+                target,
+                dims,
+                mobile_software_threads(),
+                ANDROID_STRIP_CACHE_BYTES,
+            );
+            build_tab_player(app, renderer, navigator, shared_objects_dir, &bot, quality)
         } else {
-            build_tab_player(renderer, navigator, shared_objects_dir, &bot)
+            let target = GpuTextureTarget::new_with_format(
+                blit,
+                &descriptors.device,
+                drawn_w,
+                drawn_h,
+                surface_format,
+            );
+            let renderer = WgpuRenderBackend::new(descriptors, target)
+                .expect("Android WgpuRenderBackend<GpuTextureTarget>");
+            if ruffle_render_wgpu::render_thread::enabled() {
+                build_tab_player(
+                    app,
+                    ruffle_render_wgpu::render_thread::ThreadedBackend::new(renderer),
+                    navigator,
+                    shared_objects_dir,
+                    &bot,
+                    quality,
+                )
+            } else {
+                build_tab_player(app, renderer, navigator, shared_objects_dir, &bot, quality)
+            }
         };
 
         let flash_tx = engine_tx;
@@ -961,6 +1451,11 @@ mod runtime {
             segments,
             ui,
             bg_accum_ms: 0.0,
+            was_logged_in: false,
+            was_bot_running: false,
+            last_username: String::new(),
+            last_bot_name: String::new(),
+            suppress_next_bot_stop_alert: false,
         }
     }
 
@@ -1140,7 +1635,21 @@ mod runtime {
         }
     }
 
-    fn jni_update_bot_service(app: &AndroidApp, active: bool, title: &str, text: &str) {
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    struct ServiceNotificationState {
+        active: bool,
+        has_bots: bool,
+        title: String,
+        text: String,
+    }
+
+    fn jni_update_bot_service(
+        app: &AndroidApp,
+        active: bool,
+        has_bots: bool,
+        title: &str,
+        text: &str,
+    ) {
         let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) };
         let activity_raw = app.activity_as_ptr() as jni::sys::jobject;
         let res = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
@@ -1150,9 +1659,10 @@ mod runtime {
             env.call_method(
                 &*activity,
                 jni::jni_str!("updateBotService"),
-                jni::jni_sig!("(ZLjava/lang/String;Ljava/lang/String;)V"),
+                jni::jni_sig!("(ZZLjava/lang/String;Ljava/lang/String;)V"),
                 &[
                     jni::objects::JValue::Bool(active),
+                    jni::objects::JValue::Bool(has_bots),
                     jni::objects::JValue::Object(&jtitle),
                     jni::objects::JValue::Object(&jtext),
                 ],
@@ -1196,51 +1706,290 @@ mod runtime {
         jni_call_string_method(app, jni::jni_str!("copyText"), "copyText", text);
     }
 
-    fn summarize_botting_status(tabs: &[AndroidTab]) -> (bool, String, String) {
-        let mut lines: Vec<String> = Vec::new();
+    fn jni_install_apk(app: &AndroidApp, apk_path: &str) {
+        jni_call_string_method(app, jni::jni_str!("installApk"), "installApk", apk_path);
+    }
+
+    fn jni_read_clipboard(app: &AndroidApp) -> String {
+        let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) };
+        let activity_raw = app.activity_as_ptr() as jni::sys::jobject;
+        let res = vm.attach_current_thread(|env| -> jni::errors::Result<String> {
+            let activity = unsafe { env.as_cast_raw::<jni::objects::JObject>(&activity_raw) }?;
+            let val = env.call_method(
+                &*activity,
+                jni::jni_str!("readClipboardText"),
+                jni::jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?;
+            let obj = val.l()?;
+            if obj.is_null() {
+                return Ok(String::new());
+            }
+            let jstr = unsafe { jni::objects::JString::from_raw(env, obj.into_raw()) };
+            jstr.try_to_string(env)
+        });
+        match res {
+            Ok(s) => s,
+            Err(e) => {
+                log::warn!("JNI readClipboardText call failed: {e}");
+                String::new()
+            }
+        }
+    }
+
+    fn jni_haptic_tap(app: &AndroidApp) {
+        let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) };
+        let activity_raw = app.activity_as_ptr() as jni::sys::jobject;
+        let res = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
+            let activity = unsafe { env.as_cast_raw::<jni::objects::JObject>(&activity_raw) }?;
+            env.call_method(
+                &*activity,
+                jni::jni_str!("performHapticTap"),
+                jni::jni_sig!("()V"),
+                &[],
+            )?;
+            Ok(())
+        });
+        if let Err(e) = res {
+            log::warn!("JNI performHapticTap call failed: {e}");
+        }
+    }
+
+    fn jni_restart_app(app: &AndroidApp) {
+        let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) };
+        let activity_raw = app.activity_as_ptr() as jni::sys::jobject;
+        let res = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
+            let activity = unsafe { env.as_cast_raw::<jni::objects::JObject>(&activity_raw) }?;
+            env.call_method(
+                &*activity,
+                jni::jni_str!("restartApp"),
+                jni::jni_sig!("()V"),
+                &[],
+            )?;
+            Ok(())
+        });
+        if let Err(e) = res {
+            log::warn!("JNI restartApp call failed: {e}");
+        }
+    }
+
+    fn jni_post_alert(app: &AndroidApp, title: &str, text: &str) {
+        let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) };
+        let activity_raw = app.activity_as_ptr() as jni::sys::jobject;
+        let res = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
+            let activity = unsafe { env.as_cast_raw::<jni::objects::JObject>(&activity_raw) }?;
+            let jtitle = jni::objects::JString::from_str(env, title)?;
+            let jtext = jni::objects::JString::from_str(env, text)?;
+            env.call_method(
+                &*activity,
+                jni::jni_str!("postAlertNotification"),
+                jni::jni_sig!("(Ljava/lang/String;Ljava/lang/String;)V"),
+                &[
+                    jni::objects::JValue::Object(&jtitle),
+                    jni::objects::JValue::Object(&jtext),
+                ],
+            )?;
+            Ok(())
+        });
+        if let Err(e) = res {
+            log::warn!("JNI postAlertNotification call failed: {e}");
+        }
+    }
+
+    fn poll_and_dispatch_alerts(
+        app: &AndroidApp,
+        tabs: &mut [AndroidTab],
+        paused: bool,
+        mobile_perf: &MobilePerfState,
+    ) {
+        let qol = mobile_perf.qol_settings();
+        for tab in tabs.iter_mut() {
+            let (logged_in, username) = tab
+                .bot
+                .read_player(|snap| (snap.logged_in, snap.username.clone()));
+            let bot_running = tab.bot.runner.is_running();
+
+            if logged_in && !username.trim().is_empty() {
+                tab.last_username = username;
+            }
+            if bot_running {
+                let loaded = tab.bot.runner.loaded_name();
+                if !loaded.trim().is_empty() {
+                    tab.last_bot_name = loaded;
+                }
+            }
+
+            let who = if !tab.last_username.trim().is_empty() {
+                tab.last_username.clone()
+            } else {
+                format!("Account #{}", tab.id)
+            };
+
+            for alert in tab.bot.drain_alerts() {
+                match alert.kind {
+                    BotAlertKind::StaffDetected if qol.alert_staff_detected => {
+                        jni_post_alert(app, &alert.title, &alert.body);
+                    }
+                    BotAlertKind::Whisper if paused && qol.alert_whisper => {
+                        jni_post_alert(app, &alert.title, &alert.body);
+                    }
+                    BotAlertKind::WhitelistDrop if paused && qol.alert_whitelist_drop => {
+                        jni_post_alert(app, &format!("Drop · {who}"), &alert.body);
+                    }
+                    _ => {}
+                }
+            }
+
+            if tab.was_logged_in && !logged_in && paused && qol.alert_disconnect {
+                jni_post_alert(
+                    app,
+                    "Disconnected",
+                    &format!("{who} disconnected from the game server."),
+                );
+            }
+
+            if tab.was_bot_running && !bot_running {
+                if tab.suppress_next_bot_stop_alert {
+                    tab.suppress_next_bot_stop_alert = false;
+                } else if paused && qol.alert_bot_stopped {
+                    let bot_label = if tab.last_bot_name.trim().is_empty() {
+                        "Bot"
+                    } else {
+                        tab.last_bot_name.as_str()
+                    };
+                    jni_post_alert(app, "Bot Stopped", &format!("{who} · {bot_label} stopped."));
+                }
+            }
+
+            tab.was_logged_in = logged_in;
+            tab.was_bot_running = bot_running;
+        }
+    }
+
+    fn import_shared_file_into_active_tab(
+        tabs: &mut [AndroidTab],
+        active_idx: usize,
+        path: &Path,
+        ui_dirty: &mut bool,
+    ) {
+        if let Some(tab) = tabs.get_mut(active_idx) {
+            tab.ui.apply_imported_file(path);
+            *ui_dirty = true;
+        }
+        let _ = std::fs::remove_file(path);
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::remove_dir(parent);
+        }
+    }
+
+    fn summarize_service_status(tabs: &[AndroidTab]) -> ServiceNotificationState {
+        let mut botting_lines: Vec<String> = Vec::new();
+        let mut connected_entries: Vec<(String, String)> = Vec::new();
+
         for tab in tabs {
             let bot_on = tab.bot.runner.is_running();
             let maid_on = tab.bot.maid.is_running();
             let aa_on = tab.bot.auto_attack.is_running();
-            if !bot_on && !maid_on && !aa_on {
+            let is_botting = bot_on || maid_on || aa_on;
+
+            let (logged_in, username, map) = tab.bot.read_player(|snap| {
+                if !is_botting && !snap.logged_in {
+                    return (false, String::new(), String::new());
+                }
+                (snap.logged_in, snap.username.clone(), snap.map.clone())
+            });
+            if !is_botting && !logged_in {
                 continue;
             }
-            let snap = tab.bot.player_snapshot();
-            let who = if snap.logged_in && !snap.username.trim().is_empty() {
-                snap.username
+
+            let who = if logged_in && !username.trim().is_empty() {
+                username
             } else {
                 format!("Account #{}", tab.id)
             };
-            let mut modes = Vec::new();
-            if bot_on {
-                modes.push("Bot");
-            }
-            if maid_on {
-                modes.push("Maid");
-            }
-            if aa_on {
-                modes.push("Auto");
-            }
-            let mode_str = modes.join(" + ");
-            if !snap.map.is_empty() {
-                lines.push(format!("{who} · {} [{mode_str}]", snap.map));
+
+            if is_botting {
+                let mut modes = Vec::new();
+                if bot_on {
+                    modes.push("Bot");
+                }
+                if maid_on {
+                    modes.push("Maid");
+                }
+                if aa_on {
+                    modes.push("Auto");
+                }
+                let mode_str = modes.join(" + ");
+                if !map.is_empty() {
+                    botting_lines.push(format!("{who} · {map} [{mode_str}]"));
+                } else {
+                    botting_lines.push(format!("{who} [{mode_str}]"));
+                }
             } else {
-                lines.push(format!("{who} [{mode_str}]"));
+                connected_entries.push((who, map));
             }
         }
-        if lines.is_empty() {
-            return (false, String::new(), String::new());
+
+        let botting_count = botting_lines.len();
+        let connected_count = connected_entries.len();
+        if botting_count == 0 && connected_count == 0 {
+            return ServiceNotificationState::default();
         }
-        let title = if lines.len() == 1 {
+
+        let has_bots = botting_count > 0;
+        let title = if botting_count == 1 {
             "Grimlite Ri — Bot Running".to_string()
+        } else if botting_count > 1 {
+            format!("Grimlite Ri — {botting_count} Bots Running")
+        } else if connected_count == 1 {
+            "Grimlite Ri — Connected".to_string()
         } else {
-            format!("Grimlite Ri — {} Bots Running", lines.len())
+            format!("Grimlite Ri — {connected_count} Accounts Connected")
         };
-        (true, title, lines.join("\n"))
+
+        let mut lines = botting_lines;
+        for (who, map) in connected_entries {
+            if has_bots {
+                if !map.is_empty() {
+                    lines.push(format!("{who} · {map} [Connected]"));
+                } else {
+                    lines.push(format!("{who} [Connected]"));
+                }
+            } else if !map.is_empty() {
+                lines.push(format!("{who} · {map}"));
+            } else {
+                lines.push(format!("{who} · Session active"));
+            }
+        }
+
+        ServiceNotificationState {
+            active: true,
+            has_bots,
+            title,
+            text: lines.join("\n"),
+        }
+    }
+
+    fn sync_service_notification(
+        app: &AndroidApp,
+        tabs: &[AndroidTab],
+        last_state: &mut ServiceNotificationState,
+    ) {
+        let desired = summarize_service_status(tabs);
+        if desired != *last_state {
+            jni_update_bot_service(
+                app,
+                desired.active,
+                desired.has_bots,
+                &desired.title,
+                &desired.text,
+            );
+            *last_state = desired;
+        }
     }
 
     fn resize_tab_viewport(
-        tab: &mut AndroidTab,
+        tab: &AndroidTab,
         win_w: u32,
         win_h: u32,
         ppp: f32,
@@ -1255,6 +2004,43 @@ mod runtime {
             height: drawn_h,
             scale_factor: f64::from(ppp) * render_scale,
         });
+    }
+
+    /// Suspends visual/GPU allocations for a tab that just lost focus: enables automatic Flash
+    /// Lag Killer (once logged in), flushes pooled GPU textures, and shrinks its offscreen
+    /// framebuffer + MSAA/depth attachments to a tiny 16x9 placeholder until refocused.
+    fn suspend_inactive_tab(tab: &AndroidTab) {
+        tab.bot.set_inactive_tab(true);
+        if let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments) {
+            p.audio_mut().pause();
+            p.set_mouse_in_stage(false);
+            p.handle_event(PlayerEvent::MouseLeave);
+            p.handle_event(PlayerEvent::FocusLost);
+            trim_tab_renderer(&mut p);
+            p.set_viewport_dimensions(ViewportDimensions {
+                width: 16,
+                height: 9,
+                scale_factor: 1.0,
+            });
+        }
+    }
+
+    /// Restores full-resolution rendering and the user's Lag Killer preference when a tab becomes active.
+    fn activate_tab(
+        tab: &AndroidTab,
+        win_w: u32,
+        win_h: u32,
+        ppp: f32,
+        rail_collapsed: bool,
+        max_render_height: Option<u32>,
+    ) {
+        tab.bot.set_inactive_tab(false);
+        resize_tab_viewport(tab, win_w, win_h, ppp, rail_collapsed, max_render_height);
+        if let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments) {
+            p.audio_mut().play();
+            p.set_mouse_in_stage(true);
+            p.handle_event(PlayerEvent::FocusGained);
+        }
     }
 
     fn init_android_tls(app: &AndroidApp) {
@@ -1287,25 +2073,99 @@ mod runtime {
         unsafe { instance.create_surface_unsafe(target) }
     }
 
+    struct MobileGpuInit {
+        descriptors: Arc<Descriptors>,
+        blit: Arc<GpuBlit>,
+        blit_pipeline: wgpu::RenderPipeline,
+        surface: wgpu::Surface<'static>,
+        surface_config: wgpu::SurfaceConfiguration,
+        backend_name: &'static str,
+        use_software_cpu: bool,
+        vk_trial_active: bool,
+    }
+
+    fn is_modern_vulkan_gpu(info: &wgpu::AdapterInfo) -> bool {
+        if info.device_type == wgpu::DeviceType::Cpu {
+            return false;
+        }
+        let lower = info.name.to_ascii_lowercase();
+        let legacy_or_buggy = lower.contains("powervr")
+            || lower.contains("rogue")
+            || lower.contains("adreno (tm) 5")
+            || lower.contains("adreno 5")
+            || lower.contains("mali-t")
+            || lower.contains("swiftshader")
+            || lower.contains("llvmpipe");
+        !legacy_or_buggy
+    }
+
+    /// Configures Ruffle's backend-specific threading switches right after GPU selection and
+    /// before any `WgpuRenderBackend` / `ThreadedBackend` is instantiated.
+    fn configure_backend_switches(backend: wgpu::Backend, use_software_cpu: bool) {
+        if use_software_cpu {
+            for (var, val) in [
+                ("RUFFLE_RENDER_THREAD", "0"),
+                ("RUFFLE_GL_WARM_UP", "0"),
+            ] {
+                if std::env::var_os(var).is_none() {
+                    unsafe { std::env::set_var(var, val) };
+                }
+            }
+            log::info!(
+                "Backend {:?} (cpu_2d=true): disabling wgpu render thread (vello_cpu uses its own raster pool)",
+                backend
+            );
+        } else {
+            for (var, val) in [("RUFFLE_RENDER_THREAD", "1"), ("RUFFLE_SHAPE_UPLOADS", "1")] {
+                if std::env::var_os(var).is_none() {
+                    unsafe { std::env::set_var(var, val) };
+                }
+            }
+            log::info!(
+                "Backend {:?}: enabling threaded Ruffle command recording & background shape uploads",
+                backend
+            );
+        }
+    }
+
     fn create_mobile_gpu(
         native_win: &ndk::native_window::NativeWindow,
         preferred: MobileGraphicsApi,
-    ) -> Option<(
-        Arc<Descriptors>,
-        Arc<GpuBlit>,
-        wgpu::RenderPipeline,
-        wgpu::Surface<'static>,
-        wgpu::SurfaceConfiguration,
-        &'static str,
-    )> {
+        data_dir: &Path,
+    ) -> Option<MobileGpuInit> {
         let w = native_win.width().max(1) as u32;
         let h = native_win.height().max(1) as u32;
+        let version = env!("CARGO_PKG_VERSION");
+        let trial_path = data_dir.join("vk_trial.flag");
+        let fallback_path = data_dir.join("vk_fallback_gl.flag");
+
+        let mut vk_blocked_by_crash = false;
+        if preferred == MobileGraphicsApi::Auto {
+            if trial_path.exists() {
+                log::warn!(
+                    "Previous Vulkan boot trial did not complete cleanly; falling back to OpenGL ES for v{version}"
+                );
+                let _ = std::fs::remove_file(&trial_path);
+                let _ = std::fs::write(&fallback_path, format!("{version}\n"));
+                vk_blocked_by_crash = true;
+            } else if std::fs::read_to_string(&fallback_path)
+                .is_ok_and(|s| s.trim() == version)
+            {
+                vk_blocked_by_crash = true;
+            }
+        }
+
+        let want_software_cpu = preferred == MobileGraphicsApi::SoftwareCpu;
         let backends = match preferred {
             MobileGraphicsApi::Vulkan => [wgpu::Backends::VULKAN, wgpu::Backends::GL],
-            MobileGraphicsApi::Auto | MobileGraphicsApi::Gl => {
+            MobileGraphicsApi::Auto if !vk_blocked_by_crash => {
+                [wgpu::Backends::VULKAN, wgpu::Backends::GL]
+            }
+            MobileGraphicsApi::Auto | MobileGraphicsApi::Gl | MobileGraphicsApi::SoftwareCpu => {
                 [wgpu::Backends::GL, wgpu::Backends::VULKAN]
             }
         };
+
         for backend in backends {
             let instance = create_wgpu_instance(backend, wgpu::BackendOptions::default(), None);
             let Ok(surf) = make_raw_surface(&instance, native_win) else {
@@ -1322,10 +2182,41 @@ mod runtime {
                 continue;
             };
             let info = adapter.get_info();
-            let backend_name = info.backend.to_str();
+            // In Auto mode, skip Vulkan on legacy/PowerVR/CPU adapters so we fall through to GLES
+            // (or auto-enable vello_cpu on SwiftShader/CPU adapters).
+            if preferred == MobileGraphicsApi::Auto
+                && backend == wgpu::Backends::VULKAN
+                && !is_modern_vulkan_gpu(&info)
+            {
+                log::info!(
+                    "Auto mode skipping Vulkan on '{}' ({:?}); falling back to OpenGL ES",
+                    info.name,
+                    info.device_type
+                );
+                continue;
+            }
+
+            let use_software_cpu = want_software_cpu
+                || (preferred == MobileGraphicsApi::Auto
+                    && info.device_type == wgpu::DeviceType::Cpu);
+            let vk_trial_active = preferred == MobileGraphicsApi::Auto
+                && info.backend == wgpu::Backend::Vulkan
+                && !use_software_cpu;
+            if vk_trial_active {
+                let _ = std::fs::write(&trial_path, format!("{version}\n"));
+            }
+
+            configure_backend_switches(info.backend, use_software_cpu);
+
+            let backend_name = if use_software_cpu {
+                "cpu (vello)"
+            } else {
+                info.backend.to_str()
+            };
             log::info!(
-                "Graphics initialized: {} on {} ({:?}) [preference: {:?}]",
+                "Graphics initialized: {} (wgpu={}) on {} ({:?}) [preference: {:?}]",
                 backend_name,
+                info.backend.to_str(),
                 info.name,
                 info.device_type,
                 preferred
@@ -1357,10 +2248,26 @@ mod runtime {
             surf.configure(&device, &cfg);
             let blit = Arc::new(GpuBlit::new(&device));
             let blit_pipeline = blit.create_pipeline(&device, format);
-            let desc = Arc::new(Descriptors::new(instance, adapter, device, queue));
-            return Some((desc, blit, blit_pipeline, surf, cfg, backend_name));
+            let cache_dir = data_dir.join("cache");
+            let desc = Arc::new(Descriptors::new_with_pipeline_cache(
+                instance,
+                adapter,
+                device,
+                queue,
+                Some(&cache_dir),
+            ));
+            return Some(MobileGpuInit {
+                descriptors: desc,
+                blit,
+                blit_pipeline,
+                surface: surf,
+                surface_config: cfg,
+                backend_name,
+                use_software_cpu,
+                vk_trial_active,
+            });
         }
-        log::error!("Failed to initialize both OpenGL ES and Vulkan backends on Android");
+        log::error!("Failed to initialize both Vulkan and OpenGL ES backends on Android");
         None
     }
 
@@ -1477,6 +2384,69 @@ mod runtime {
         }
     }
 
+    struct CachedEguiFrame {
+        primitives: Arc<Vec<egui::ClippedPrimitive>>,
+        size_in_pixels: [u32; 2],
+        pixels_per_point: f32,
+        generation: u64,
+        last_built: Instant,
+        last_state_hash: u64,
+    }
+
+    struct EguiCacheState {
+        cached: Option<CachedEguiFrame>,
+        next_gen: u64,
+        uploaded_gen: Arc<AtomicU64>,
+    }
+
+    impl EguiCacheState {
+        fn new() -> Self {
+            Self {
+                cached: None,
+                next_gen: 1,
+                uploaded_gen: Arc::new(AtomicU64::new(0)),
+            }
+        }
+
+        fn reset_for_new_renderer(&mut self) {
+            self.cached = None;
+            self.uploaded_gen.store(0, Ordering::Release);
+        }
+    }
+
+    fn compute_ui_state_hash(
+        cfg: &wgpu::SurfaceConfiguration,
+        scale_factor: f32,
+        active_idx: usize,
+        rail_collapsed: bool,
+        mobile_perf: &MobilePerfState,
+        tab_descriptors: &[TabDescriptor],
+        has_staff_alert: bool,
+    ) -> u64 {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        cfg.width.hash(&mut h);
+        cfg.height.hash(&mut h);
+        scale_factor.to_bits().hash(&mut h);
+        active_idx.hash(&mut h);
+        rail_collapsed.hash(&mut h);
+        mobile_perf.show_fps().hash(&mut h);
+        (mobile_perf.render_preset() as u8).hash(&mut h);
+        (mobile_perf.vector_quality() as u8).hash(&mut h);
+        mobile_perf.frame_interpolation().hash(&mut h);
+        has_staff_alert.hash(&mut h);
+        tab_descriptors.len().hash(&mut h);
+        for d in tab_descriptors {
+            d.id.hash(&mut h);
+            d.label.hash(&mut h);
+            d.logged_in.hash(&mut h);
+            d.bot_running.hash(&mut h);
+            d.low_resource.hash(&mut h);
+        }
+        h.finish()
+    }
+
+    /// Swapchain texture acquired ahead of `p.render()` for zero-blit direct-to-swapchain drawing.
     struct Paint {
         descriptors: Arc<Descriptors>,
         surface: Arc<wgpu::Surface<'static>>,
@@ -1485,9 +2455,11 @@ mod runtime {
         blit_pipeline: Arc<wgpu::RenderPipeline>,
         movie: Option<(wgpu::BindGroup, [f32; 4])>,
         size: (u32, u32),
-        primitives: Vec<egui::ClippedPrimitive>,
+        primitives: Arc<Vec<egui::ClippedPrimitive>>,
         screen: egui_wgpu::ScreenDescriptor,
         textures: egui::TexturesDelta,
+        ui_gen: u64,
+        uploaded_ui_gen: Arc<AtomicU64>,
         surface_lost: Arc<AtomicBool>,
         pending: PendingPaint,
         stats: Arc<AsyncPaintStats>,
@@ -1527,20 +2499,26 @@ mod runtime {
                 self.textures.clear();
                 return;
             };
-
             let view = frame
                 .texture
                 .create_view(&wgpu::TextureViewDescriptor::default());
+
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("grimlite_android_present"),
             });
-            let mut cmds = renderer.update_buffers(
-                device,
-                queue,
-                &mut encoder,
-                &self.primitives,
-                &self.screen,
-            );
+            let mut cmds = if self.uploaded_ui_gen.load(Ordering::Acquire) != self.ui_gen {
+                let c = renderer.update_buffers(
+                    device,
+                    queue,
+                    &mut encoder,
+                    &self.primitives,
+                    &self.screen,
+                );
+                self.uploaded_ui_gen.store(self.ui_gen, Ordering::Release);
+                c
+            } else {
+                Vec::new()
+            };
             {
                 let mut pass = encoder
                     .begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -1597,14 +2575,21 @@ mod runtime {
         {
             return Some(bg.clone());
         }
-        let bg = ruffle_render_wgpu::render_thread::with_wgpu_backend::<GpuTextureTarget, _>(
+        if let Some(bg) = ruffle_render_wgpu::render_thread::with_wgpu_backend::<GpuTextureTarget, _>(
             p.renderer_mut(),
             |r| r.target().bind_group.clone(),
-        )?;
-        let new_state =
-            ruffle_render_wgpu::render_thread::target_state::<GpuTextureTarget>(p.renderer());
-        *cached_movie = Some((tab.id, new_state, bg.clone()));
-        Some(bg)
+        ) {
+            let new_state =
+                ruffle_render_wgpu::render_thread::target_state::<GpuTextureTarget>(p.renderer());
+            *cached_movie = Some((tab.id, new_state, bg.clone()));
+            return Some(bg);
+        }
+        if let Some(soft) = (p.renderer() as &dyn std::any::Any)
+            .downcast_ref::<ruffle_render_software::SoftwareRenderBackend<AndroidSoftwareTarget>>()
+        {
+            return Some(soft.target().bind_group.clone());
+        }
+        None
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1620,6 +2605,7 @@ mod runtime {
         desc: &Arc<Descriptors>,
         blit: &Arc<GpuBlit>,
         blit_pipeline: &Arc<wgpu::RenderPipeline>,
+        use_software_cpu: bool,
         surf: &Arc<wgpu::Surface<'static>>,
         cfg: &wgpu::SurfaceConfiguration,
         renderer: &Arc<Mutex<egui_wgpu::Renderer>>,
@@ -1628,6 +2614,8 @@ mod runtime {
         surface_configured: &mut bool,
         retry_configure: &mut Instant,
         cached_movie: &mut Option<(u64, Option<u64>, wgpu::BindGroup)>,
+        egui_cache: &mut EguiCacheState,
+        force_ui_rebuild: bool,
         tabs: &mut Vec<AndroidTab>,
         tab_descriptors: &mut Vec<TabDescriptor>,
         active_idx: &mut usize,
@@ -1663,242 +2651,43 @@ mod runtime {
             }
         }
         let draw_started = Instant::now();
-        let ui_started = draw_started;
-        let prev_collapsed = *rail_collapsed;
-        let mut raw_input = RawInput {
-            screen_rect: Some(Rect::from_min_size(
-                Pos2::ZERO,
-                egui::vec2(
-                    cfg.width as f32 / scale_factor,
-                    cfg.height as f32 / scale_factor,
-                ),
-            )),
-            time: Some(started.elapsed().as_secs_f64()),
-            events: std::mem::take(pending_egui_events),
-            max_texture_side: Some(desc.limits.max_texture_dimension_2d as usize),
-            ..Default::default()
-        };
-        if let Some(vp) = raw_input.viewports.get_mut(&egui::ViewportId::ROOT) {
-            vp.native_pixels_per_point = Some(scale_factor);
-        }
-
-        let mut tab_action = TabBarAction::None;
-        let active_id = tabs.get(*active_idx).map(|t| t.id).unwrap_or(0);
         sync_tab_descriptors(tabs, tab_descriptors);
 
-        // Note: NO `CentralPanel` `ui.image` here — the game texture is blitted directly onto the
-        // surface via `GpuBlit` (`BlendState::REPLACE`) underneath egui's chrome & windows!
-        // Flash text input uses Kotlin's native `NativeTextFieldBar` docked directly above the
-        // soft keyboard (`GameField::sync`), never taking space at the top of the Flash viewport.
-        let mut full_output = egui_ctx.run_ui(raw_input, |ui| {
-            if let Some(tab) = tabs.get_mut(*active_idx) {
-                tab_action = tab.ui.show_mobile(
-                    egui_ctx,
-                    ui,
-                    tab_descriptors,
-                    active_id,
-                    rail_collapsed,
-                );
-            }
+        let (has_open_ui, has_staff_alert) = tabs.get(*active_idx).map_or((false, false), |t| {
+            (
+                t.ui.has_open_window() || t.bot.options.is_low_resource_mode(),
+                t.bot.anti_mod.active_alert().is_some(),
+            )
         });
+        let state_hash = compute_ui_state_hash(
+            cfg,
+            scale_factor,
+            *active_idx,
+            *rail_collapsed,
+            mobile_perf,
+            tab_descriptors,
+            has_staff_alert,
+        );
 
-        let pending_key_actions = tabs
-            .get_mut(*active_idx)
-            .map(|tab| tab.ui.take_pending_key_actions())
-            .unwrap_or_default();
-        if !pending_key_actions.is_empty()
-            && let Some(tab) = tabs.get(*active_idx)
-            && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
-        {
-            for action in pending_key_actions {
-                grimlite_frontend::ruffle_host::dispatch_virtual_key(&mut p, action);
+        let need_egui_rebuild = match &egui_cache.cached {
+            None => true,
+            Some(cached) => {
+                force_ui_rebuild
+                    || !pending_egui_events.is_empty()
+                    || ui_due.is_some_and(|d| draw_started >= d)
+                    || cached.last_state_hash != state_hash
+                    || (has_open_ui && cached.last_built.elapsed() >= Duration::from_millis(250))
+                    || (!has_open_ui
+                        && mobile_perf.show_fps()
+                        && cached.last_built.elapsed() >= Duration::from_millis(500))
+                    || cached.last_built.elapsed() >= Duration::from_secs(1)
             }
-            *needs_game_render = true;
-        }
+        };
 
-        *ui_due = full_output
-            .viewport_output
-            .get(&egui::ViewportId::ROOT)
-            .and_then(|vp| Instant::now().checked_add(vp.repaint_delay));
-
-        let wants_egui_ime = full_output.platform_output.ime.is_some();
-        if wants_egui_ime != *egui_ime_active {
-            *egui_ime_active = wants_egui_ime;
-            if wants_egui_ime {
-                game_field.hide(app);
-                show_ime(app, ime_reset_flag);
-            } else {
-                hide_ime(app, ime_reset_flag);
-            }
-        }
-
-        let max_render_h = mobile_perf.render_preset().max_render_height();
-        if *rail_collapsed != prev_collapsed {
-            *cached_movie = None;
-            for tab in tabs.iter_mut() {
-                resize_tab_viewport(
-                    tab,
-                    cfg.width,
-                    cfg.height,
-                    scale_factor,
-                    *rail_collapsed,
-                    max_render_h,
-                );
-            }
-            *needs_game_render = true;
-        }
-
-        let prev_active_idx = *active_idx;
-        let mut tab_switched = false;
-        match tab_action {
-            TabBarAction::NewTab => {
-                if let Some(old_tab) = tabs.get_mut(prev_active_idx)
-                    && let Some(mut p) = TabPlayerGuard::try_lock(&old_tab.player, &old_tab.segments)
-                {
-                    p.set_mouse_in_stage(false);
-                    p.handle_event(PlayerEvent::MouseLeave);
-                    p.handle_event(PlayerEvent::FocusLost);
-                }
-                let tab = spawn_tab(
-                    app,
-                    data_dir,
-                    mobile_perf.clone(),
-                    *next_tab_id,
-                    desc.clone(),
-                    blit.clone(),
-                    swf_url,
-                    engine_tx.clone(),
-                    cfg.width,
-                    cfg.height,
-                    scale_factor,
-                    *rail_collapsed,
-                );
-                *next_tab_id += 1;
-                tabs.push(tab);
-                *active_idx = tabs.len() - 1;
-                *needs_game_render = true;
-                tab_switched = true;
-            }
-            TabBarAction::Switch(id) => {
-                if let Some(idx) = tabs.iter().position(|t| t.id == id)
-                    && idx != prev_active_idx
-                {
-                    if let Some(old_tab) = tabs.get_mut(prev_active_idx)
-                        && let Some(mut p) =
-                            TabPlayerGuard::try_lock(&old_tab.player, &old_tab.segments)
-                    {
-                        p.set_mouse_in_stage(false);
-                        p.handle_event(PlayerEvent::MouseLeave);
-                        p.handle_event(PlayerEvent::FocusLost);
-                    }
-                    *active_idx = idx;
-                    *needs_game_render = true;
-                    tab_switched = true;
-                }
-            }
-            TabBarAction::Close(id) if tabs.len() > 1 => {
-                if let Some(idx) = tabs.iter().position(|t| t.id == id) {
-                    let removed = tabs.remove(idx);
-                    removed.bot.stop_bot();
-                    removed.bot.auto_attack.stop(removed.bot.clone());
-                    removed.bot.maid.stop(&removed.bot);
-                    if *active_idx >= tabs.len() {
-                        *active_idx = tabs.len() - 1;
-                    }
-                    *needs_game_render = true;
-                    tab_switched = true;
-                }
-            }
-            TabBarAction::ToggleLowResource(id) => {
-                if let Some(tab) = tabs.iter().find(|t| t.id == id) {
-                    let cur = tab.bot.options.is_low_resource_mode();
-                    tab.bot.options.set_low_resource_mode(!cur);
-                    if cur {
-                        *needs_game_render = true;
-                    }
-                }
-            }
-            TabBarAction::LaunchAccounts(specs) => {
-                let mut reused_active = false;
-                for spec in specs {
-                    if !reused_active
-                        && let Some(cur_tab) = tabs.get(*active_idx)
-                        && !cur_tab.bot.is_logged_in()
-                    {
-                        reused_active = true;
-                        cur_tab
-                            .bot
-                            .spawn_auto_login(spec.username, spec.password, spec.server);
-                    } else {
-                        if let Some(old_tab) = tabs.get_mut(*active_idx)
-                            && let Some(mut p) =
-                                TabPlayerGuard::try_lock(&old_tab.player, &old_tab.segments)
-                        {
-                            p.set_mouse_in_stage(false);
-                            p.handle_event(PlayerEvent::MouseLeave);
-                            p.handle_event(PlayerEvent::FocusLost);
-                        }
-                        let tab = spawn_tab(
-                            app,
-                            data_dir,
-                            mobile_perf.clone(),
-                            *next_tab_id,
-                            desc.clone(),
-                            blit.clone(),
-                            swf_url,
-                            engine_tx.clone(),
-                            cfg.width,
-                            cfg.height,
-                            scale_factor,
-                            *rail_collapsed,
-                        );
-                        *next_tab_id += 1;
-                        tab.bot
-                            .spawn_auto_login(spec.username, spec.password, spec.server);
-                        tabs.push(tab);
-                        *active_idx = tabs.len() - 1;
-                        *needs_game_render = true;
-                        tab_switched = true;
-                    }
-                }
-            }
-            _ => {}
-        }
-
-        if tab_switched {
-            *cached_movie = None;
-            egui_ctx.memory_mut(|mem| {
-                if let Some(focused) = mem.focused() {
-                    mem.surrender_focus(focused);
-                }
-            });
-            game_field.hide(app);
-            if *egui_ime_active {
-                *egui_ime_active = false;
-                hide_ime(app, ime_reset_flag);
-            }
-            if let Some(active_tab) = tabs.get_mut(*active_idx) {
-                resize_tab_viewport(
-                    active_tab,
-                    cfg.width,
-                    cfg.height,
-                    scale_factor,
-                    *rail_collapsed,
-                    max_render_h,
-                );
-                if let Some(mut p) =
-                    TabPlayerGuard::try_lock(&active_tab.player, &active_tab.segments)
-                {
-                    p.set_mouse_in_stage(true);
-                    p.handle_event(PlayerEvent::FocusGained);
-                }
-            }
-
-            // Re-run egui immediately for the newly active tab so `egui_ctx.layer_id_at(...)`
-            // drops the previous tab's flyout/window rectangles before the next touch arrives.
-            let new_active_id = tabs.get(*active_idx).map(|t| t.id).unwrap_or(0);
-            sync_tab_descriptors(tabs, tab_descriptors);
-            let mut switched_input = RawInput {
+        let (primitives, screen, textures, ui_gen) = if need_egui_rebuild {
+            let ui_started = draw_started;
+            let prev_collapsed = *rail_collapsed;
+            let mut raw_input = RawInput {
                 screen_rect: Some(Rect::from_min_size(
                     Pos2::ZERO,
                     egui::vec2(
@@ -1907,51 +2696,308 @@ mod runtime {
                     ),
                 )),
                 time: Some(started.elapsed().as_secs_f64()),
+                events: std::mem::take(pending_egui_events),
                 max_texture_side: Some(desc.limits.max_texture_dimension_2d as usize),
                 ..Default::default()
             };
-            if let Some(vp) = switched_input.viewports.get_mut(&egui::ViewportId::ROOT) {
+            if let Some(vp) = raw_input.viewports.get_mut(&egui::ViewportId::ROOT) {
                 vp.native_pixels_per_point = Some(scale_factor);
             }
-            let switched_output = egui_ctx.run_ui(switched_input, |ui| {
+
+            let mut tab_action = TabBarAction::None;
+            let active_id = tabs.get(*active_idx).map(|t| t.id).unwrap_or(0);
+
+            // Note: NO `CentralPanel` `ui.image` here — the game texture is blitted directly onto the
+            // surface via `GpuBlit` (`BlendState::REPLACE`) underneath egui's chrome & windows!
+            // Flash text input uses Kotlin's native `NativeTextFieldBar` docked directly above the
+            // soft keyboard (`GameField::sync`), never taking space at the top of the Flash viewport.
+            let mut full_output = egui_ctx.run_ui(raw_input, |ui| {
                 if let Some(tab) = tabs.get_mut(*active_idx) {
-                    let _ = tab.ui.show_mobile(
+                    tab_action = tab.ui.show_mobile(
                         egui_ctx,
                         ui,
                         tab_descriptors,
-                        new_active_id,
+                        active_id,
                         rail_collapsed,
                     );
                 }
             });
-            full_output.textures_delta.append(switched_output.textures_delta);
-            full_output.shapes = switched_output.shapes;
-            full_output.pixels_per_point = switched_output.pixels_per_point;
-            let mut prev_commands = std::mem::take(&mut full_output.platform_output.commands);
-            full_output.platform_output = switched_output.platform_output;
-            prev_commands.append(&mut full_output.platform_output.commands);
-            full_output.platform_output.commands = prev_commands;
-            full_output.viewport_output = switched_output.viewport_output;
+
+            let pending_key_actions = tabs
+                .get_mut(*active_idx)
+                .map(|tab| tab.ui.take_pending_key_actions())
+                .unwrap_or_default();
+            if !pending_key_actions.is_empty() {
+                if pending_key_actions.iter().any(|a| {
+                    matches!(
+                        a.phase,
+                        grimlite_bot::keys::KeyPressPhase::Down
+                            | grimlite_bot::keys::KeyPressPhase::Tap
+                    )
+                }) {
+                    jni_haptic_tap(app);
+                }
+                if let Some(tab) = tabs.get(*active_idx)
+                    && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
+                {
+                    for action in pending_key_actions {
+                        grimlite_frontend::ruffle_host::dispatch_virtual_key(&mut p, action);
+                    }
+                    *needs_game_render = true;
+                }
+            }
+
             *ui_due = full_output
                 .viewport_output
                 .get(&egui::ViewportId::ROOT)
                 .and_then(|vp| Instant::now().checked_add(vp.repaint_delay));
-        }
 
-        for cmd in &full_output.platform_output.commands {
-            match cmd {
-                egui::OutputCommand::OpenUrl(open_url) => jni_open_url(app, &open_url.url),
-                egui::OutputCommand::CopyText(text) => jni_copy_text(app, text),
-                egui::OutputCommand::CopyImage(_) => {}
+            game_field.sync_egui(app, egui_ctx, &full_output.platform_output);
+            *egui_ime_active = game_field.is_egui_active();
+
+            let max_render_h = mobile_perf.render_preset().max_render_height();
+            if *rail_collapsed != prev_collapsed {
+                *cached_movie = None;
+                if let Some(active_tab) = tabs.get(*active_idx) {
+                    resize_tab_viewport(
+                        active_tab,
+                        cfg.width,
+                        cfg.height,
+                        scale_factor,
+                        *rail_collapsed,
+                        max_render_h,
+                    );
+                }
+                *needs_game_render = true;
             }
-        }
 
-        let clipped = egui_ctx.tessellate(full_output.shapes, full_output.pixels_per_point);
-        let ui_dur = ui_started.elapsed();
-        perf.record_ui(ui_dur);
-        let screen = egui_wgpu::ScreenDescriptor {
-            size_in_pixels: [cfg.width, cfg.height],
-            pixels_per_point: scale_factor,
+            let prev_active_idx = *active_idx;
+            let mut tab_switched = false;
+            match tab_action {
+                TabBarAction::NewTab => {
+                    if let Some(old_tab) = tabs.get(prev_active_idx) {
+                        suspend_inactive_tab(old_tab);
+                    }
+                    let tab = spawn_tab(
+                        app,
+                        data_dir,
+                        mobile_perf.clone(),
+                        *next_tab_id,
+                        desc.clone(),
+                        blit.clone(),
+                        cfg.format,
+                        use_software_cpu,
+                        swf_url,
+                        engine_tx.clone(),
+                        cfg.width,
+                        cfg.height,
+                        scale_factor,
+                        *rail_collapsed,
+                    );
+                    *next_tab_id += 1;
+                    tabs.push(tab);
+                    *active_idx = tabs.len() - 1;
+                    *needs_game_render = true;
+                    tab_switched = true;
+                }
+                TabBarAction::Switch(id) => {
+                    if let Some(idx) = tabs.iter().position(|t| t.id == id)
+                        && idx != prev_active_idx
+                    {
+                        if let Some(old_tab) = tabs.get(prev_active_idx) {
+                            suspend_inactive_tab(old_tab);
+                        }
+                        *active_idx = idx;
+                        *needs_game_render = true;
+                        tab_switched = true;
+                    }
+                }
+                TabBarAction::Close(id) if tabs.len() > 1 => {
+                    if let Some(idx) = tabs.iter().position(|t| t.id == id) {
+                        let removed = tabs.remove(idx);
+                        removed.bot.stop_bot();
+                        removed.bot.auto_attack.stop(removed.bot.clone());
+                        removed.bot.maid.stop(&removed.bot);
+                        if idx < *active_idx {
+                            *active_idx -= 1;
+                        } else if idx == *active_idx {
+                            if *active_idx >= tabs.len() {
+                                *active_idx = tabs.len() - 1;
+                            }
+                            *needs_game_render = true;
+                            tab_switched = true;
+                        }
+                    }
+                }
+                TabBarAction::ToggleLowResource(id) => {
+                    if let Some(tab) = tabs.iter().find(|t| t.id == id) {
+                        let cur = tab.bot.options.is_low_resource_mode();
+                        tab.bot.set_low_resource_mode(!cur);
+                        if cur {
+                            *needs_game_render = true;
+                        }
+                    }
+                }
+                TabBarAction::LaunchAccounts(specs) => {
+                    let mut reused_active = false;
+                    for spec in specs {
+                        if !reused_active
+                            && let Some(cur_tab) = tabs.get(*active_idx)
+                            && !cur_tab.bot.is_logged_in()
+                        {
+                            reused_active = true;
+                            cur_tab
+                                .bot
+                                .spawn_auto_login(spec.username, spec.password, spec.server);
+                        } else {
+                            if let Some(old_tab) = tabs.get(*active_idx) {
+                                suspend_inactive_tab(old_tab);
+                            }
+                            let tab = spawn_tab(
+                                app,
+                                data_dir,
+                                mobile_perf.clone(),
+                                *next_tab_id,
+                                desc.clone(),
+                                blit.clone(),
+                                cfg.format,
+                                use_software_cpu,
+                                swf_url,
+                                engine_tx.clone(),
+                                cfg.width,
+                                cfg.height,
+                                scale_factor,
+                                *rail_collapsed,
+                            );
+                            *next_tab_id += 1;
+                            tab.bot
+                                .spawn_auto_login(spec.username, spec.password, spec.server);
+                            tabs.push(tab);
+                            *active_idx = tabs.len() - 1;
+                            *needs_game_render = true;
+                            tab_switched = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
+
+            if tab_switched {
+                *cached_movie = None;
+                egui_ctx.memory_mut(|mem| {
+                    if let Some(focused) = mem.focused() {
+                        mem.surrender_focus(focused);
+                    }
+                });
+                game_field.hide(app);
+                *egui_ime_active = false;
+                ime_reset_flag.store(true, Ordering::Release);
+                if let Some(active_tab) = tabs.get(*active_idx) {
+                    activate_tab(
+                        active_tab,
+                        cfg.width,
+                        cfg.height,
+                        scale_factor,
+                        *rail_collapsed,
+                        max_render_h,
+                    );
+                }
+
+                // Re-run egui immediately for the newly active tab so `egui_ctx.layer_id_at(...)`
+                // drops the previous tab's flyout/window rectangles before the next touch arrives.
+                let new_active_id = tabs.get(*active_idx).map(|t| t.id).unwrap_or(0);
+                sync_tab_descriptors(tabs, tab_descriptors);
+                let mut switched_input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(
+                        Pos2::ZERO,
+                        egui::vec2(
+                            cfg.width as f32 / scale_factor,
+                            cfg.height as f32 / scale_factor,
+                        ),
+                    )),
+                    time: Some(started.elapsed().as_secs_f64()),
+                    max_texture_side: Some(desc.limits.max_texture_dimension_2d as usize),
+                    ..Default::default()
+                };
+                if let Some(vp) = switched_input.viewports.get_mut(&egui::ViewportId::ROOT) {
+                    vp.native_pixels_per_point = Some(scale_factor);
+                }
+                let switched_output = egui_ctx.run_ui(switched_input, |ui| {
+                    if let Some(tab) = tabs.get_mut(*active_idx) {
+                        let _ = tab.ui.show_mobile(
+                            egui_ctx,
+                            ui,
+                            tab_descriptors,
+                            new_active_id,
+                            rail_collapsed,
+                        );
+                    }
+                });
+                full_output
+                    .textures_delta
+                    .append(switched_output.textures_delta);
+                full_output.shapes = switched_output.shapes;
+                full_output.pixels_per_point = switched_output.pixels_per_point;
+                let mut prev_commands = std::mem::take(&mut full_output.platform_output.commands);
+                full_output.platform_output = switched_output.platform_output;
+                prev_commands.append(&mut full_output.platform_output.commands);
+                full_output.platform_output.commands = prev_commands;
+                full_output.viewport_output = switched_output.viewport_output;
+                *ui_due = full_output
+                    .viewport_output
+                    .get(&egui::ViewportId::ROOT)
+                    .and_then(|vp| Instant::now().checked_add(vp.repaint_delay));
+            }
+
+            for cmd in &full_output.platform_output.commands {
+                match cmd {
+                    egui::OutputCommand::OpenUrl(open_url) => jni_open_url(app, &open_url.url),
+                    egui::OutputCommand::CopyText(text) => jni_copy_text(app, text),
+                    egui::OutputCommand::CopyImage(_) => {}
+                }
+            }
+
+            let clipped = Arc::new(
+                egui_ctx.tessellate(full_output.shapes, full_output.pixels_per_point),
+            );
+            let ui_dur = ui_started.elapsed();
+            perf.record_ui(ui_dur);
+            let screen = egui_wgpu::ScreenDescriptor {
+                size_in_pixels: [cfg.width, cfg.height],
+                pixels_per_point: scale_factor,
+            };
+            let ui_gen = egui_cache.next_gen;
+            egui_cache.next_gen = egui_cache.next_gen.wrapping_add(1).max(1);
+            let post_hash = compute_ui_state_hash(
+                cfg,
+                scale_factor,
+                *active_idx,
+                *rail_collapsed,
+                mobile_perf,
+                tab_descriptors,
+                tabs.get(*active_idx)
+                    .is_some_and(|t| t.bot.anti_mod.active_alert().is_some()),
+            );
+            egui_cache.cached = Some(CachedEguiFrame {
+                primitives: Arc::clone(&clipped),
+                size_in_pixels: [cfg.width, cfg.height],
+                pixels_per_point: scale_factor,
+                generation: ui_gen,
+                last_built: Instant::now(),
+                last_state_hash: post_hash,
+            });
+            (clipped, screen, full_output.textures_delta, ui_gen)
+        } else {
+            let cached = egui_cache.cached.as_ref().expect("cached egui frame");
+            (
+                Arc::clone(&cached.primitives),
+                egui_wgpu::ScreenDescriptor {
+                    size_in_pixels: cached.size_in_pixels,
+                    pixels_per_point: cached.pixels_per_point,
+                },
+                egui::TexturesDelta::default(),
+                cached.generation,
+            )
         };
 
         let movie = if let Some(tab) = tabs.get_mut(*active_idx)
@@ -1979,15 +3025,19 @@ mod runtime {
             blit_pipeline: blit_pipeline.clone(),
             movie,
             size: (cfg.width, cfg.height),
-            primitives: clipped,
+            primitives,
             screen,
-            textures: full_output.textures_delta,
+            textures,
+            ui_gen,
+            uploaded_ui_gen: Arc::clone(&egui_cache.uploaded_gen),
             surface_lost: surface_lost.clone(),
             pending: PendingPaint::new(pending_paints),
             stats: async_stats.clone(),
             started: draw_started,
         };
-        if let Some(tab) = tabs.get_mut(*active_idx)
+        if !use_software_cpu
+            && ruffle_render_wgpu::render_thread::enabled()
+            && let Some(tab) = tabs.get_mut(*active_idx)
             && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
         {
             ruffle_render_wgpu::render_thread::run_after_picture::<GpuTextureTarget>(
@@ -2041,10 +3091,16 @@ mod runtime {
         let mut surface_configured = false;
         let mut retry_configure = Instant::now();
         let mut cached_movie: Option<(u64, Option<u64>, wgpu::BindGroup)> = None;
+        let mut egui_cache = EguiCacheState::new();
+        let mut use_software_cpu = false;
+        let mut vk_trial_active = false;
+        let mut pipeline_cache_dirty = false;
+        let mut presented_frames: u64 = 0;
 
         let mut tabs: Vec<AndroidTab> = Vec::new();
         let mut tab_descriptors: Vec<TabDescriptor> = Vec::new();
         let mut active_idx: usize = 0;
+        let mut bg_cursor: usize = 0;
         let mut next_tab_id: u64 = 1;
         let mut rail_collapsed = false;
         let mut paused = false;
@@ -2059,14 +3115,24 @@ mod runtime {
         let mut pending_egui_events: Vec<egui::Event> = Vec::new();
         let started = Instant::now();
         let free_tx = engine_tx.clone();
+        let restart_tx = engine_tx.clone();
         let mobile_perf = MobilePerfState::load(
             data_dir.clone(),
             Box::new(move || {
                 let _ = free_tx.send(EngineMsg::FreeMemoryNow);
             }),
+            Box::new(move || {
+                let _ = restart_tx.send(EngineMsg::RestartApp);
+            }),
         );
         let mut last_render_preset: MobileRenderPreset = mobile_perf.render_preset();
-        let mut last_interpolation = mobile_perf.frame_interpolation();
+        let mut last_vector_quality: MobileVectorQuality = mobile_perf.vector_quality();
+        let mut last_power_paused = interpolation_paused_for_power_thermal(
+            POWER_SAVE_ACTIVE.load(Ordering::Relaxed),
+            THERMAL_STATUS.load(Ordering::Relaxed),
+        );
+        mobile_perf.set_interpolation_power_paused(last_power_paused);
+        let mut last_interpolation = mobile_perf.frame_interpolation() && !last_power_paused;
         ruffle_core::frame_interpolation::set_enabled(last_interpolation);
 
         let mut last_tick = Instant::now();
@@ -2081,7 +3147,7 @@ mod runtime {
         let mut last_gpu_maint = Instant::now();
         let mut last_low_mem_trim: Option<Instant> = None;
         let mut last_notif_check = Instant::now() - Duration::from_secs(2);
-        let mut last_notif_state: (bool, String, String) = (false, String::new(), String::new());
+        let mut last_notif_state = ServiceNotificationState::default();
         let mut touch_on_ui = false;
         let mut pending_game_move: Option<(f64, f64)> = None;
         let mut perf = FramePerf::new();
@@ -2111,6 +3177,10 @@ mod runtime {
             surface_configured: &mut bool,
             retry_configure: &mut Instant,
             cached_movie: &mut Option<(u64, Option<u64>, wgpu::BindGroup)>,
+            egui_cache: &mut EguiCacheState,
+            use_software_cpu: &mut bool,
+            vk_trial_active: &mut bool,
+            pipeline_cache_dirty: &mut bool,
             tabs: &mut Vec<AndroidTab>,
             active_idx: &mut usize,
             next_tab_id: &mut u64,
@@ -2122,18 +3192,45 @@ mod runtime {
             touch_on_ui: &mut bool,
             pending_game_move: &mut Option<(f64, f64)>,
             perf: &mut FramePerf,
+            last_notif_state: &mut ServiceNotificationState,
         ) -> bool {
             match msg {
                 EngineMsg::Destroy => {
                     wait_for_paints(pending_paints);
+                    if *pipeline_cache_dirty
+                        && let Some(desc) = descriptors.as_ref()
+                    {
+                        desc.save_pipeline_cache();
+                        *pipeline_cache_dirty = false;
+                    }
                     return true;
                 }
                 EngineMsg::Paused(p) => {
                     *paused = p;
                     if p {
+                        for tab in tabs.iter() {
+                            if let Some(mut pl) =
+                                TabPlayerGuard::try_lock(&tab.player, &tab.segments)
+                            {
+                                pl.audio_mut().pause();
+                            }
+                        }
+                        if *pipeline_cache_dirty
+                            && let Some(desc) = descriptors.as_ref()
+                        {
+                            desc.save_pipeline_cache();
+                            *pipeline_cache_dirty = false;
+                        }
                         *pending_game_move = None;
                         game_field.hide(app);
+                        sync_service_notification(app, tabs, last_notif_state);
                     } else {
+                        if let Some(active_tab) = tabs.get(*active_idx)
+                            && let Some(mut pl) =
+                                TabPlayerGuard::try_lock(&active_tab.player, &active_tab.segments)
+                        {
+                            pl.audio_mut().play();
+                        }
                         *needs_game_render = true;
                         *ui_dirty = true;
                     }
@@ -2147,7 +3244,7 @@ mod runtime {
                     *surface = None;
                     *held_window = None;
                     let _ = done.send(());
-                    trim_tabs_memory(tabs, "window detached");
+                    trim_tabs_memory(tabs, "window detached", false);
                 }
                 EngineMsg::InitWindow => {
                     if let Some(native_win) = app.native_window() {
@@ -2169,9 +3266,9 @@ mod runtime {
                                     }
                                     surface_lost.store(false, Ordering::Release);
                                 }
-                                for tab in tabs.iter_mut() {
+                                if let Some(active_tab) = tabs.get(*active_idx) {
                                     resize_tab_viewport(
-                                        tab,
+                                        active_tab,
                                         w,
                                         h,
                                         scale_factor,
@@ -2184,10 +3281,18 @@ mod runtime {
                                 *needs_game_render = true;
                                 *ui_dirty = true;
                             }
-                        } else if let Some((desc, gpu_blit, pipe, surf, cfg, backend_name)) =
-                            create_mobile_gpu(&native_win, mobile_perf.graphics_api())
+                        } else if let Some(gpu_init) =
+                            create_mobile_gpu(&native_win, mobile_perf.graphics_api(), data_dir)
                         {
-                            mobile_perf.set_active_backend(backend_name);
+                            let desc = gpu_init.descriptors;
+                            let gpu_blit = gpu_init.blit;
+                            let pipe = gpu_init.blit_pipeline;
+                            let surf = gpu_init.surface;
+                            let cfg = gpu_init.surface_config;
+                            *use_software_cpu = gpu_init.use_software_cpu;
+                            *vk_trial_active = gpu_init.vk_trial_active;
+                            *pipeline_cache_dirty = desc.pipeline_cache.is_some();
+                            mobile_perf.set_active_backend(gpu_init.backend_name);
                             let renderer = egui_wgpu::Renderer::new(
                                 &desc.device,
                                 cfg.format,
@@ -2198,6 +3303,7 @@ mod runtime {
                                     predictable_texture_filtering: false,
                                 },
                             );
+                            egui_cache.reset_for_new_renderer();
                             if tabs.is_empty() {
                                 let tab = spawn_tab(
                                     app,
@@ -2206,6 +3312,8 @@ mod runtime {
                                     *next_tab_id,
                                     desc.clone(),
                                     gpu_blit.clone(),
+                                    cfg.format,
+                                    *use_software_cpu,
                                     swf_url,
                                     engine_tx.clone(),
                                     w,
@@ -2216,6 +3324,14 @@ mod runtime {
                                 *next_tab_id += 1;
                                 tabs.push(tab);
                                 *active_idx = 0;
+                                for shared_path in drain_pending_shared_files() {
+                                    import_shared_file_into_active_tab(
+                                        tabs,
+                                        *active_idx,
+                                        &shared_path,
+                                        ui_dirty,
+                                    );
+                                }
                             }
                             *descriptors = Some(desc);
                             *blit = Some(gpu_blit);
@@ -2252,9 +3368,9 @@ mod runtime {
                             surface_lost.store(false, Ordering::Release);
                             *cached_movie = None;
                             let max_h = mobile_perf.render_preset().max_render_height();
-                            for tab in tabs.iter_mut() {
+                            if let Some(active_tab) = tabs.get(*active_idx) {
                                 resize_tab_viewport(
-                                    tab,
+                                    active_tab,
                                     w,
                                     h,
                                     scale_factor,
@@ -2426,28 +3542,52 @@ mod runtime {
                         *needs_game_render = true;
                     }
                 }
-                EngineMsg::GameFieldEdited { text, start, end } => {
-                    if let Some(tab) = tabs.get(*active_idx)
-                        && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
-                    {
-                        game_field.edited(&mut p, text, start, end);
-                        *needs_game_render = true;
-                    }
+                EngineMsg::GameFieldEdited {
+                    session_id,
+                    text,
+                    start,
+                    end,
+                } => {
+                    game_field.edited(
+                        session_id,
+                        text,
+                        start,
+                        end,
+                        tabs.get(*active_idx),
+                        pending_egui_events,
+                        needs_game_render,
+                        ui_dirty,
+                    );
                 }
-                EngineMsg::GameFieldEnter => {
-                    if let Some(tab) = tabs.get(*active_idx)
-                        && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
-                    {
-                        send_flash_enter(&mut p);
-                        *needs_game_render = true;
-                    }
+                EngineMsg::GameFieldEnter(session_id) => {
+                    game_field.enter(
+                        app,
+                        session_id,
+                        tabs.get(*active_idx),
+                        egui_ctx,
+                        pending_egui_events,
+                        needs_game_render,
+                        ui_dirty,
+                    );
                 }
-                EngineMsg::GameFieldClosed => {
-                    if let Some(tab) = tabs.get(*active_idx)
-                        && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
-                    {
-                        game_field.closed(&mut p);
-                        *needs_game_render = true;
+                EngineMsg::GameFieldClosed(session_id) => {
+                    game_field.closed(
+                        session_id,
+                        tabs.get(*active_idx),
+                        egui_ctx,
+                        needs_game_render,
+                        ui_dirty,
+                    );
+                }
+                EngineMsg::SharedFile(path) => {
+                    if tabs.is_empty() {
+                        if let Ok(mut guard) =
+                            PENDING_SHARED_FILES.get_or_init(|| Mutex::new(Vec::new())).lock()
+                        {
+                            guard.push(path);
+                        }
+                    } else {
+                        import_shared_file_into_active_tab(tabs, *active_idx, &path, ui_dirty);
                     }
                 }
                 EngineMsg::SafeLeftInset(left_px) => {
@@ -2459,9 +3599,9 @@ mod runtime {
                     }
                     if let Some(cfg) = surface_config.as_ref() {
                         let max_h = mobile_perf.render_preset().max_render_height();
-                        for tab in tabs.iter_mut() {
+                        if let Some(active_tab) = tabs.get(*active_idx) {
                             resize_tab_viewport(
-                                tab,
+                                active_tab,
                                 cfg.width,
                                 cfg.height,
                                 scale_factor,
@@ -2539,20 +3679,32 @@ mod runtime {
                     }
                 }
                 EngineMsg::StopAllBots => {
-                    for tab in tabs.iter() {
+                    for tab in tabs.iter_mut() {
+                        tab.suppress_next_bot_stop_alert = true;
                         tab.bot.stop_bot();
                         tab.bot.auto_attack.stop(tab.bot.clone());
                         tab.bot.maid.stop(&tab.bot);
                     }
-                    jni_update_bot_service(app, false, "", "");
+                    sync_service_notification(app, tabs, last_notif_state);
                     *ui_dirty = true;
                 }
                 EngineMsg::TrimMemory(level) => {
-                    trim_tabs_memory(tabs, &format!("Android onTrimMemory({level})"));
+                    trim_tabs_memory(tabs, &format!("Android onTrimMemory({level})"), true);
                 }
                 EngineMsg::FreeMemoryNow => {
                     free_tabs_memory_now(tabs, mobile_perf);
                     *ui_dirty = true;
+                }
+                EngineMsg::RestartApp => {
+                    log::info!("Restarting Grimlite Ri to apply newly selected Graphics API");
+                    if *pipeline_cache_dirty
+                        && let Some(desc) = descriptors.as_ref()
+                    {
+                        desc.save_pipeline_cache();
+                        *pipeline_cache_dirty = false;
+                    }
+                    jni_restart_app(app);
+                    return true;
                 }
             }
             false
@@ -2585,6 +3737,10 @@ mod runtime {
                     &mut surface_configured,
                     &mut retry_configure,
                     &mut cached_movie,
+                    &mut egui_cache,
+                    &mut use_software_cpu,
+                    &mut vk_trial_active,
+                    &mut pipeline_cache_dirty,
                     &mut tabs,
                     &mut active_idx,
                     &mut next_tab_id,
@@ -2596,6 +3752,7 @@ mod runtime {
                     &mut touch_on_ui,
                     &mut pending_game_move,
                     &mut perf,
+                    &mut last_notif_state,
                 ) {
                     return;
                 }
@@ -2603,7 +3760,29 @@ mod runtime {
             let now = Instant::now();
             perf.maybe_log(now, &async_stats);
 
-            let current_interp = mobile_perf.frame_interpolation();
+            let power_save = POWER_SAVE_ACTIVE.load(Ordering::Relaxed);
+            let thermal_status = THERMAL_STATUS.load(Ordering::Relaxed);
+            let power_paused = interpolation_paused_for_power_thermal(power_save, thermal_status);
+            if power_paused != last_power_paused {
+                last_power_paused = power_paused;
+                mobile_perf.set_interpolation_power_paused(power_paused);
+                ui_dirty = true;
+                if mobile_perf.frame_interpolation() {
+                    if power_paused {
+                        log::info!(
+                            "Frame interpolation: paused in-between frames while saving power \
+                             (power_save={power_save}, thermal_status={thermal_status})"
+                        );
+                    } else {
+                        log::info!(
+                            "Frame interpolation: in-between frames allowed again \
+                             (power_save={power_save}, thermal_status={thermal_status})"
+                        );
+                    }
+                }
+            }
+
+            let current_interp = mobile_perf.frame_interpolation() && !power_paused;
             if current_interp != last_interpolation {
                 last_interpolation = current_interp;
                 ruffle_core::frame_interpolation::set_enabled(current_interp);
@@ -2619,12 +3798,17 @@ mod runtime {
             let mhz = REFRESH_MILLIHERTZ.load(Ordering::Relaxed);
             if mhz != last_refresh_mhz {
                 last_refresh_mhz = mhz;
-                if pacing.set_refresh_rate(mhz) {
+                let target_mhz = Pacing::target_mobile_millihertz(mhz);
+                if pacing.set_refresh_rate(target_mhz) {
                     log::info!(
-                        "Display refresh rate updated to {:.1} Hz",
-                        f64::from(mhz) / 1000.0
+                        "Display refresh {:.1} Hz -> steady mobile target {:.1} Hz",
+                        f64::from(mhz) / 1000.0,
+                        f64::from(target_mhz) / 1000.0,
                     );
                 }
+            }
+            if let Some(paint_ms) = async_stats.take_last_ms() {
+                pacing.record_pipeline(paint_ms);
             }
 
             // Apply live Render Scale preset changes immediately without requiring a restart.
@@ -2633,9 +3817,9 @@ mod runtime {
                 last_render_preset = current_preset;
                 if let Some(cfg) = surface_config.as_ref() {
                     let max_h = current_preset.max_render_height();
-                    for tab in tabs.iter_mut() {
+                    if let Some(active_tab) = tabs.get(active_idx) {
                         resize_tab_viewport(
-                            tab,
+                            active_tab,
                             cfg.width,
                             cfg.height,
                             scale_factor,
@@ -2652,6 +3836,21 @@ mod runtime {
                         max_h
                     );
                 }
+            }
+
+            // Apply live Vector Quality changes immediately across all tabs.
+            let current_quality = mobile_perf.vector_quality();
+            if current_quality != last_vector_quality {
+                last_vector_quality = current_quality;
+                let stage_q = stage_quality_for_mobile(current_quality);
+                for tab in tabs.iter() {
+                    if let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments) {
+                        p.set_quality(stage_q);
+                    }
+                }
+                needs_game_render = true;
+                ui_dirty = true;
+                log::info!("Vector quality switched to {:?}", current_quality);
             }
 
             // Periodic 10s GPU poll (releases finished command buffers even when idle/background)
@@ -2690,17 +3889,15 @@ mod runtime {
                             available >> 20,
                             total >> 20
                         ),
+                        true,
                     );
                 }
             }
 
             if now.duration_since(last_notif_check) >= Duration::from_secs(1) {
                 last_notif_check = now;
-                let desired = summarize_botting_status(&tabs);
-                if desired != last_notif_state {
-                    jni_update_bot_service(&app, desired.0, &desired.1, &desired.2);
-                    last_notif_state = desired;
-                }
+                sync_service_notification(&app, &tabs, &mut last_notif_state);
+                poll_and_dispatch_alerts(&app, &mut tabs, paused, &mobile_perf);
             }
 
             if paused {
@@ -2713,12 +3910,12 @@ mod runtime {
                     let mut changed = false;
                     for tab in tabs.iter() {
                         if !tab.bot.options.is_low_resource_mode() {
-                            tab.bot.options.set_low_resource_mode(true);
+                            tab.bot.set_low_resource_mode(true);
                             changed = true;
                         }
                     }
                     if changed {
-                        trim_tabs_memory(&mut tabs, "background 60s auto-headless");
+                        trim_tabs_memory(&mut tabs, "background 60s auto-headless", true);
                         ui_dirty = true;
                     }
                 }
@@ -2744,51 +3941,84 @@ mod runtime {
                         let _ = ruffle_core::evict_unused_shapes(300);
                     }
 
-                    for (idx, tab) in tabs.iter_mut().enumerate() {
-                        if idx == active_idx {
-                            if let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
-                            {
-                                if let Some((gx, gy)) = pending_game_move.take() {
-                                    p.handle_event(PlayerEvent::MouseMove { x: gx, y: gy });
-                                }
-                                let before = p.frames_run();
-                                let tick_started = Instant::now();
-                                p.tick(dt);
-                                let ran_frames = p.frames_run().saturating_sub(before);
-                                let frame_dur =
-                                    Duration::from_secs_f64(1.0 / p.frame_rate().max(1.0));
-                                if ran_frames > 0 {
-                                    let tick_took = tick_started.elapsed();
-                                    perf.record_frames(ran_frames, tick_took, frame_dur);
-                                    pacing.record_frame(tick_took.as_secs_f64() * 1000.0);
-                                }
-                                tick_ran_frames = ran_frames;
-                                game_field.sync(&app, &mut p, egui_ime_active);
-
-                                // Anchor `next_tick` to `now` (START of tick), NOT post-render time,
-                                // so draw handoff latency never drifts subsequent frame cadence.
-                                next_tick = now + p.time_til_next_frame();
-                            }
+                    if let Some(tab) = tabs.get_mut(active_idx)
+                        && let Some(mut p) = TabPlayerGuard::try_lock(&tab.player, &tab.segments)
+                    {
+                        if let Some((gx, gy)) = pending_game_move.take() {
+                            p.handle_event(PlayerEvent::MouseMove { x: gx, y: gy });
+                        }
+                        let before = p.frames_run();
+                        let tick_started = Instant::now();
+                        let active_dt = if tab.bot.options.is_low_resource_mode() {
+                            let one_frame_cap =
+                                (1000.0 / p.frame_rate().max(1.0) + 10.0).min(260.0);
+                            FloatDuration::from_millis(dt.as_millis().min(one_frame_cap))
                         } else {
-                            let busy = !tab.bot.is_game_loaded()
-                                || tab.bot.runner.is_running()
-                                || tab.bot.auto_attack.is_running()
-                                || tab.bot.maid.is_running();
-                            let target_ms = if busy { 100.0 } else { 250.0 };
-                            tab.bg_accum_ms += tick_dt_ms;
-                            if tab.bg_accum_ms >= target_ms {
-                                let step_ms = tab.bg_accum_ms.min(250.0);
-                                tab.bg_accum_ms = 0.0;
-                                if let Some(mut p) =
-                                    TabPlayerGuard::try_lock(&tab.player, &tab.segments)
-                                {
-                                    if p.mouse_in_stage() {
-                                        p.set_mouse_in_stage(false);
-                                        p.handle_event(PlayerEvent::MouseLeave);
-                                    }
-                                    p.tick(FloatDuration::from_millis(step_ms));
-                                }
+                            dt
+                        };
+                        p.tick(active_dt);
+                        let ran_frames = p.frames_run().saturating_sub(before);
+                        let frame_dur = Duration::from_secs_f64(1.0 / p.frame_rate().max(1.0));
+                        if ran_frames > 0 {
+                            let tick_took = tick_started.elapsed();
+                            perf.record_frames(ran_frames, tick_took, frame_dur);
+                            pacing.record_frame(tick_took.as_secs_f64() * 1000.0);
+                        }
+                        tick_ran_frames = ran_frames;
+                        game_field.sync_flash(&app, &mut p, egui_ime_active);
+
+                        // Anchor `next_tick` to `now` (START of tick), NOT post-render time,
+                        // so draw handoff latency never drifts subsequent frame cadence.
+                        next_tick = now + p.time_til_next_frame();
+                    }
+
+                    // Stagger background tabs (round-robin, at most one due tab per engine tick)
+                    // and cap each step to a single frame so background bots never cause catch-up
+                    // burst freezes.
+                    let tab_len = tabs.len();
+                    if tab_len > 1 {
+                        for (idx, tab) in tabs.iter_mut().enumerate() {
+                            if idx != active_idx {
+                                tab.bg_accum_ms += tick_dt_ms;
                             }
+                        }
+                        let start = bg_cursor % tab_len;
+                        for offset in 0..tab_len {
+                            let idx = (start + offset) % tab_len;
+                            if idx == active_idx {
+                                continue;
+                            }
+                            let tab = &mut tabs[idx];
+                            let target_ms = if !tab.bot.is_logged_in()
+                                || tab.bot.is_auto_login_active()
+                            {
+                                100.0
+                            } else if tab.bot.runner.is_running()
+                                || tab.bot.auto_attack.is_running()
+                                || tab.bot.maid.is_running()
+                            {
+                                250.0
+                            } else {
+                                500.0
+                            };
+                            if tab.bg_accum_ms < target_ms {
+                                continue;
+                            }
+                            let accum = tab.bg_accum_ms;
+                            tab.bg_accum_ms = 0.0;
+                            bg_cursor = (idx + 1) % tab_len;
+                            if let Some(mut p) =
+                                TabPlayerGuard::try_lock(&tab.player, &tab.segments)
+                            {
+                                if p.mouse_in_stage() {
+                                    p.set_mouse_in_stage(false);
+                                    p.handle_event(PlayerEvent::MouseLeave);
+                                }
+                                let one_frame_cap =
+                                    (1000.0 / p.frame_rate().max(1.0) + 10.0).min(260.0);
+                                p.tick(FloatDuration::from_millis(accum.min(one_frame_cap)));
+                            }
+                            break;
                         }
                     }
                 }
@@ -2819,10 +4049,14 @@ mod runtime {
                 let mut rendered_picture_dur: Option<Duration> = None;
 
                 if can_interpolate {
+                    ruffle_core::frame_interpolation::set_turning_cache_redraw(
+                        pacing.picture_interval() <= pacing.refresh_interval(),
+                    );
                     let interp_due = needs_game_render
                         || ui_dirty
                         || next_interp_draw.is_none_or(|due| now >= due);
-                    if interp_due {
+                    let paint_busy = pending_paints.load(Ordering::Acquire) > 0;
+                    if interp_due && (!paint_busy || needs_game_render || ui_dirty) {
                         let new_picture_due = needs_game_render || pacing.new_picture_due(now);
                         if new_picture_due
                             && let Some(tab) = tabs.get(active_idx)
@@ -2845,8 +4079,8 @@ mod runtime {
                             needs_game_render = false;
                             rendered_picture_dur = Some(took);
                         }
-                        should_present = true;
-                        next_interp_draw = Some(now + pacing.refresh_interval() / 2);
+                        should_present = new_picture_due || ui_dirty;
+                        next_interp_draw = Some(now + pacing.picture_interval());
                     }
                 } else {
                     next_interp_draw = None;
@@ -2880,8 +4114,7 @@ mod runtime {
                             if behind {
                                 perf.skipped_behind += 1;
                                 skipped_this_tick = true;
-                            } else if surface.is_some()
-                                && let Some(tab) = tabs.get(active_idx)
+                            } else if let Some(tab) = tabs.get(active_idx)
                                 && let Some(mut p) =
                                     TabPlayerGuard::try_lock(&tab.player, &tab.segments)
                             {
@@ -2927,6 +4160,7 @@ mod runtime {
                     )
                 {
                     let active_before = active_idx;
+                    let force_ui_rebuild = ui_dirty;
                     ui_dirty = false;
                     last_draw = Instant::now();
                     let handoff_started = last_draw;
@@ -2942,6 +4176,7 @@ mod runtime {
                         desc,
                         gpu_blit,
                         pipe,
+                        use_software_cpu,
                         surf,
                         cfg,
                         renderer,
@@ -2950,6 +4185,8 @@ mod runtime {
                         &mut surface_configured,
                         &mut retry_configure,
                         &mut cached_movie,
+                        &mut egui_cache,
+                        force_ui_rebuild,
                         &mut tabs,
                         &mut tab_descriptors,
                         &mut active_idx,
@@ -2964,6 +4201,18 @@ mod runtime {
                         &mut perf,
                         &async_stats,
                     );
+                    presented_frames = presented_frames.saturating_add(1);
+                    if vk_trial_active && presented_frames >= VK_TRIAL_HEALTHY_FRAMES {
+                        vk_trial_active = false;
+                        let _ = std::fs::remove_file(data_dir.join("vk_trial.flag"));
+                        log::info!(
+                            "Vulkan boot trial succeeded ({VK_TRIAL_HEALTHY_FRAMES} healthy frames)"
+                        );
+                    }
+                    if pipeline_cache_dirty && presented_frames == PIPELINE_CACHE_SAVE_AFTER_FRAMES
+                    {
+                        desc.save_pipeline_cache();
+                    }
                     if let Some(pic_dur) = rendered_picture_dur {
                         let cost = pic_dur + handoff_started.elapsed();
                         smooth_draw_cost = (smooth_draw_cost * 3 + cost) / 4;
@@ -2988,6 +4237,7 @@ mod runtime {
                 let mut any_botting = false;
                 for tab in tabs.iter_mut() {
                     let bot_busy = !tab.bot.is_game_loaded()
+                        || tab.bot.is_auto_login_active()
                         || tab.bot.runner.is_running()
                         || tab.bot.auto_attack.is_running()
                         || tab.bot.maid.is_running();
@@ -3072,6 +4322,10 @@ mod runtime {
                             &mut surface_configured,
                             &mut retry_configure,
                             &mut cached_movie,
+                            &mut egui_cache,
+                            &mut use_software_cpu,
+                            &mut vk_trial_active,
+                            &mut pipeline_cache_dirty,
                             &mut tabs,
                             &mut active_idx,
                             &mut next_tab_id,
@@ -3083,6 +4337,7 @@ mod runtime {
                             &mut touch_on_ui,
                             &mut pending_game_move,
                             &mut perf,
+                            &mut last_notif_state,
                         ) {
                             return;
                         }
@@ -3110,6 +4365,10 @@ mod runtime {
                                 &mut surface_configured,
                                 &mut retry_configure,
                                 &mut cached_movie,
+                                &mut egui_cache,
+                                &mut use_software_cpu,
+                                &mut vk_trial_active,
+                                &mut pipeline_cache_dirty,
                                 &mut tabs,
                                 &mut active_idx,
                                 &mut next_tab_id,
@@ -3121,6 +4380,7 @@ mod runtime {
                                 &mut touch_on_ui,
                                 &mut pending_game_move,
                                 &mut perf,
+                                &mut last_notif_state,
                             ) {
                                 return;
                             }
@@ -3170,6 +4430,7 @@ mod runtime {
                     )
                 {
                     let active_before = active_idx;
+                    let force_ui_rebuild = ui_dirty;
                     ui_dirty = false;
                     last_draw = now;
                     draw_screen(
@@ -3184,6 +4445,7 @@ mod runtime {
                         desc,
                         gpu_blit,
                         pipe,
+                        use_software_cpu,
                         surf,
                         cfg,
                         renderer,
@@ -3192,6 +4454,8 @@ mod runtime {
                         &mut surface_configured,
                         &mut retry_configure,
                         &mut cached_movie,
+                        &mut egui_cache,
+                        force_ui_rebuild,
                         &mut tabs,
                         &mut tab_descriptors,
                         &mut active_idx,
@@ -3247,6 +4511,16 @@ mod runtime {
             .internal_data_path()
             .unwrap_or_else(|| PathBuf::from("/data/local/tmp/grimlite-ri"));
         grimlite_bot::options::set_cache_dir(data_dir.join("cache"));
+        {
+            let update_app = app.clone();
+            grimlite_bot::updater::set_apk_install_hook(move |apk_path| {
+                let path_str = apk_path
+                    .to_str()
+                    .ok_or_else(|| "Invalid UTF-8 path for downloaded APK".to_string())?;
+                jni_install_apk(&update_app, path_str);
+                Ok(())
+            });
+        }
         let swf_path = ensure_host_swf(&data_dir);
         let swf_url = Url::from_file_path(&swf_path).expect("host swf file url");
 
@@ -3398,7 +4672,7 @@ mod runtime {
         {
             *guard = None;
         }
-        jni_update_bot_service(&app, false, "", "");
+        jni_update_bot_service(&app, false, false, "", "");
     }
 }
 
@@ -3461,8 +4735,10 @@ pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnDocumentSaved<'local
 pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeStopAllBots(
     _env: jni::EnvUnowned<'_>,
     _class: jni::objects::JClass<'_>,
-) {
-    runtime::send_global_engine_msg(runtime::EngineMsg::StopAllBots);
+) -> jni::sys::jboolean {
+    jni::sys::jboolean::from(runtime::send_global_engine_msg(
+        runtime::EngineMsg::StopAllBots,
+    ))
 }
 
 #[cfg(target_os = "android")]
@@ -3480,6 +4756,7 @@ pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeTrimMemory(
 pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnGameFieldEdited<'local>(
     mut unowned_env: jni::EnvUnowned<'local>,
     _class: jni::objects::JClass<'local>,
+    session_id: jni::sys::jint,
     text: jni::objects::JString<'local>,
     start: jni::sys::jint,
     end: jni::sys::jint,
@@ -3493,6 +4770,7 @@ pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnGameFieldEdited<'loc
         })
         .resolve::<jni::errors::LogErrorAndDefault>();
     runtime::send_global_engine_msg(runtime::EngineMsg::GameFieldEdited {
+        session_id,
         text: resolved,
         start: start.max(0) as usize,
         end: end.max(0) as usize,
@@ -3504,8 +4782,9 @@ pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnGameFieldEdited<'loc
 pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnGameFieldEnter(
     _env: jni::EnvUnowned<'_>,
     _class: jni::objects::JClass<'_>,
+    session_id: jni::sys::jint,
 ) {
-    runtime::send_global_engine_msg(runtime::EngineMsg::GameFieldEnter);
+    runtime::send_global_engine_msg(runtime::EngineMsg::GameFieldEnter(session_id));
 }
 
 #[cfg(target_os = "android")]
@@ -3513,8 +4792,29 @@ pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnGameFieldEnter(
 pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnGameFieldClosed(
     _env: jni::EnvUnowned<'_>,
     _class: jni::objects::JClass<'_>,
+    session_id: jni::sys::jint,
 ) {
-    runtime::send_global_engine_msg(runtime::EngineMsg::GameFieldClosed);
+    runtime::send_global_engine_msg(runtime::EngineMsg::GameFieldClosed(session_id));
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnSharedFile<'local>(
+    mut unowned_env: jni::EnvUnowned<'local>,
+    _class: jni::objects::JClass<'local>,
+    path: jni::objects::JString<'local>,
+) {
+    let resolved = unowned_env
+        .with_env(|env| -> jni::errors::Result<Option<String>> {
+            if path.is_null() {
+                return Ok(None);
+            }
+            Ok(Some(path.try_to_string(env)?))
+        })
+        .resolve::<jni::errors::LogErrorAndDefault>();
+    if let Some(p) = resolved.filter(|s| !s.is_empty()) {
+        runtime::enqueue_shared_file(std::path::PathBuf::from(p));
+    }
 }
 
 #[cfg(target_os = "android")]
@@ -3530,6 +4830,25 @@ pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeSetSafeLeftInset(
 
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
+pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnUpdateInstallResult<'local>(
+    mut unowned_env: jni::EnvUnowned<'local>,
+    _class: jni::objects::JClass<'local>,
+    success: jni::sys::jboolean,
+    error_message: jni::objects::JString<'local>,
+) {
+    let resolved = unowned_env
+        .with_env(|env| -> jni::errors::Result<Option<String>> {
+            if error_message.is_null() {
+                return Ok(None);
+            }
+            Ok(Some(error_message.try_to_string(env)?))
+        })
+        .resolve::<jni::errors::LogErrorAndDefault>();
+    grimlite_bot::updater::report_external_install_result(success, resolved);
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
 pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeSetRefreshMillihertz(
     _env: jni::EnvUnowned<'_>,
     _class: jni::objects::JClass<'_>,
@@ -3541,4 +4860,16 @@ pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeSetRefreshMillihertz(
             std::sync::atomic::Ordering::Relaxed,
         );
     }
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeSetPowerThermalState(
+    _env: jni::EnvUnowned<'_>,
+    _class: jni::objects::JClass<'_>,
+    power_save: jni::sys::jboolean,
+    thermal_status: jni::sys::jint,
+) {
+    runtime::POWER_SAVE_ACTIVE.store(power_save, std::sync::atomic::Ordering::Relaxed);
+    runtime::THERMAL_STATUS.store(thermal_status, std::sync::atomic::Ordering::Relaxed);
 }

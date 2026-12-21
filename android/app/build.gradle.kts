@@ -36,17 +36,28 @@ val hasSharedKeystore = resolvedStoreFile != null
     && resolvedKeyAlias != null
     && resolvedKeyPassword != null
 
+val officialSigningSha256 = (
+    System.getenv("OFFICIAL_SIGNING_SHA256")
+        ?: (project.findProperty("officialSigningSha256") as? String)
+        ?: ""
+).replace(":", "").trim().uppercase()
+
 android {
     namespace = "com.grimlite.ri"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         applicationId = "com.grimlite.ri"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.5.2"
+        versionCode = 13
+        versionName = "0.7.2"
+        buildConfigField("String", "OFFICIAL_SIGNING_SHA256", "\"$officialSigningSha256\"")
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -87,6 +98,54 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+abstract class GenerateLicenseAssetsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val gplLicense: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val thirdPartyNotices: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val ruffleLicense: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val licensesDir = outputDir.get().asFile.resolve("licenses")
+        licensesDir.mkdirs()
+        gplLicense.get().asFile.copyTo(licensesDir.resolve("LICENSE"), overwrite = true)
+        thirdPartyNotices.get().asFile.copyTo(
+            licensesDir.resolve("THIRD-PARTY-NOTICES.md"),
+            overwrite = true,
+        )
+        ruffleLicense.get().asFile.copyTo(
+            licensesDir.resolve("RUFFLE-LICENSE.md"),
+            overwrite = true,
+        )
+    }
+}
+
+androidComponents {
+    val repoRoot = rootProject.projectDir.parentFile
+    onVariants { variant ->
+        val taskName = "generate${variant.name.replaceFirstChar(Char::uppercase)}LicenseAssets"
+        val taskProvider = tasks.register<GenerateLicenseAssetsTask>(taskName) {
+            gplLicense.set(repoRoot.resolve("LICENSE"))
+            thirdPartyNotices.set(repoRoot.resolve("THIRD-PARTY-NOTICES.md"))
+            ruffleLicense.set(repoRoot.resolve("ruffle/LICENSE.md"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            taskProvider,
+            GenerateLicenseAssetsTask::outputDir,
+        )
     }
 }
 

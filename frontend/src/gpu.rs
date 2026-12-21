@@ -272,8 +272,11 @@ impl GpuBlit {
 #[derive(Debug)]
 pub struct GpuTextureTarget {
     blit: Arc<GpuBlit>,
+    #[allow(dead_code)]
     texture: wgpu::Texture,
+    view: wgpu::TextureView,
     pub bind_group: wgpu::BindGroup,
+    format: wgpu::TextureFormat,
     width: u32,
     height: u32,
 }
@@ -293,6 +296,16 @@ impl RenderTargetFrame for GpuTextureFrame {
 
 impl GpuTextureTarget {
     pub fn new(blit: Arc<GpuBlit>, device: &wgpu::Device, width: u32, height: u32) -> Self {
+        Self::new_with_format(blit, device, width, height, wgpu::TextureFormat::Rgba8Unorm)
+    }
+
+    pub fn new_with_format(
+        blit: Arc<GpuBlit>,
+        device: &wgpu::Device,
+        width: u32,
+        height: u32,
+        format: wgpu::TextureFormat,
+    ) -> Self {
         let width = width.max(1);
         let height = height.max(1);
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -305,7 +318,7 @@ impl GpuTextureTarget {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
+            format,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
@@ -314,7 +327,9 @@ impl GpuTextureTarget {
         Self {
             blit,
             texture,
+            view,
             bind_group,
+            format,
             width,
             height,
         }
@@ -330,11 +345,11 @@ impl RenderTarget for GpuTextureTarget {
         if self.width == width && self.height == height {
             return;
         }
-        *self = Self::new(self.blit.clone(), device, width, height);
+        *self = Self::new_with_format(self.blit.clone(), device, width, height, self.format);
     }
 
     fn format(&self) -> wgpu::TextureFormat {
-        wgpu::TextureFormat::Rgba8Unorm
+        self.format
     }
 
     fn width(&self) -> u32 {
@@ -346,10 +361,8 @@ impl RenderTarget for GpuTextureTarget {
     }
 
     fn get_next_texture(&mut self) -> Option<Self::Frame> {
-        Some(GpuTextureFrame(
-            self.texture
-                .create_view(&wgpu::TextureViewDescriptor::default()),
-        ))
+        // `TextureView` is a ref-counted handle; cloning avoids creating a new view every frame.
+        Some(GpuTextureFrame(self.view.clone()))
     }
 
     fn submit<I: IntoIterator<Item = wgpu::CommandBuffer>>(

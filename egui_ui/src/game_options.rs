@@ -1,8 +1,11 @@
 //! Standalone Game Options window.
 
 use crate::bot_managers::FileDialogFn;
-use crate::{MobileGraphicsApi, MobilePerfState, MobileRenderPreset, show_detached_window_sized, theme};
-use egui::{Context, RichText, ScrollArea, Slider};
+use crate::{
+    DesktopFpsLimit, DesktopInterpolationBridge, MobileGraphicsApi, MobilePerfState,
+    MobileRenderPreset, MobileVectorQuality, show_detached_window_sized, theme,
+};
+use egui::{Color32, Context, Margin, RichText, ScrollArea, Slider};
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
 use std::sync::Arc;
@@ -14,6 +17,8 @@ pub struct GameOptionsWindow {
     pub open: bool,
     pick_image: Option<FileDialogFn>,
     mobile_perf: Option<Arc<MobilePerfState>>,
+    desktop_interp: Option<Arc<DesktopInterpolationBridge>>,
+    pending_restart_api: Option<MobileGraphicsApi>,
 }
 
 impl GameOptionsWindow {
@@ -23,7 +28,13 @@ impl GameOptionsWindow {
             open: false,
             pick_image: None,
             mobile_perf: None,
+            desktop_interp: None,
+            pending_restart_api: None,
         }
+    }
+
+    pub fn has_modal_open(&self) -> bool {
+        self.pending_restart_api.is_some()
     }
 
     pub fn set_image_dialog(&mut self, pick_image: Option<FileDialogFn>) {
@@ -34,15 +45,24 @@ impl GameOptionsWindow {
         self.mobile_perf = Some(mobile_perf);
     }
 
+    pub fn set_desktop_interp(&mut self, bridge: Arc<DesktopInterpolationBridge>) {
+        self.desktop_interp = Some(bridge);
+    }
+
     pub fn is_low_resource_mode(&self) -> bool {
         self.bot.options.is_low_resource_mode()
     }
 
-    /// Renders the detached `Game Options` window when `self.open` is `true`.
+    /// Renders the detached `Game Options` window when `self.open` is `true`, plus the
+    /// centered Graphics API restart confirmation modal whenever active.
     pub fn show(&mut self, ctx: &Context) {
-        if !self.open {
-            return;
+        if self.open {
+            self.show_window(ctx);
         }
+        self.show_graphics_restart_dialog(ctx);
+    }
+
+    fn show_window(&mut self, ctx: &Context) {
 
         let mut opts = self.bot.options.get();
         let mut open = self.open;
@@ -131,6 +151,39 @@ impl GameOptionsWindow {
                                 )
                                 .changed();
                             });
+
+                            ui.add_space(4.0);
+                            ui.separator();
+                            ui.add_space(2.0);
+
+                            let cell = self.bot.player_snapshot().cell;
+                            let display_cell = if cell.is_empty() {
+                                "Not in map".to_string()
+                            } else {
+                                format!("Current cell: {cell}")
+                            };
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(display_cell)
+                                        .small()
+                                        .color(theme::Palette::TEXT_MUTED),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if theme::primary_button(
+                                            ui,
+                                            "Set Spawn Point",
+                                            [116.0, 22.0],
+                                        )
+                                        .on_hover_text("Sets the respawn point to the current cell")
+                                        .clicked()
+                                        {
+                                            self.bot.spawn_flash_action("setSpawnPoint", vec![]);
+                                        }
+                                    },
+                                );
+                            });
                         });
 
                         ui.add_space(5.0);
@@ -179,7 +232,7 @@ impl GameOptionsWindow {
                                         )
                                         .clicked()
                                         {
-                                            self.bot.options.set_low_resource_mode(!low_res);
+                                            self.bot.set_low_resource_mode(!low_res);
                                         }
                                     },
                                 );
@@ -199,62 +252,71 @@ impl GameOptionsWindow {
                             theme::card(ui, "Graphics & Memory (Android)", |ui| {
                                 let saved_api = perf.graphics_api();
                                 let active_backend = perf.active_backend();
+                                let mut picked_api: Option<MobileGraphicsApi> = None;
                                 ui.horizontal(|ui| {
                                     ui.label("Graphics API");
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
-                                            if ui
-                                                .selectable_label(
-                                                    saved_api == MobileGraphicsApi::Gl,
-                                                    "OpenGL ES",
-                                                )
-                                                .clicked()
-                                            {
-                                                perf.set_graphics_api(MobileGraphicsApi::Gl);
-                                            }
-                                            if ui
-                                                .selectable_label(
-                                                    saved_api == MobileGraphicsApi::Vulkan,
-                                                    "Vulkan",
-                                                )
-                                                .clicked()
-                                            {
-                                                perf.set_graphics_api(MobileGraphicsApi::Vulkan);
-                                            }
-                                            if ui
-                                                .selectable_label(
-                                                    saved_api == MobileGraphicsApi::Auto,
-                                                    "Auto",
-                                                )
-                                                .clicked()
-                                            {
-                                                perf.set_graphics_api(MobileGraphicsApi::Auto);
+                                            for api in [
+                                                MobileGraphicsApi::SoftwareCpu,
+                                                MobileGraphicsApi::Gl,
+                                                MobileGraphicsApi::Vulkan,
+                                                MobileGraphicsApi::Auto,
+                                            ] {
+                                                if ui
+                                                    .selectable_label(
+                                                        saved_api == api,
+                                                        api.display_name(),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    picked_api = Some(api);
+                                                }
                                             }
                                         },
                                     );
                                 });
-                                let needs_restart = match saved_api {
-                                    MobileGraphicsApi::Vulkan => active_backend != "vulkan",
-                                    MobileGraphicsApi::Gl => active_backend != "gl",
-                                    MobileGraphicsApi::Auto => false,
-                                };
+                                if let Some(new_api) = picked_api
+                                    && new_api != saved_api
+                                {
+                                    perf.set_graphics_api(new_api);
+                                    if perf.graphics_api_needs_restart() {
+                                        self.pending_restart_api = Some(new_api);
+                                    } else {
+                                        self.pending_restart_api = None;
+                                    }
+                                }
+                                let needs_restart = perf.graphics_api_needs_restart();
                                 let backend_note = if active_backend.is_empty() {
                                     "Restart app to apply Graphics API".to_string()
                                 } else if needs_restart {
-                                    format!("Active: {active_backend} · restart app to apply")
+                                    format!("Active: {active_backend} · restart required")
                                 } else {
                                     format!("Active: {active_backend}")
                                 };
-                                ui.label(
-                                    RichText::new(backend_note)
-                                        .small()
-                                        .color(if needs_restart {
-                                            theme::Palette::WARNING
-                                        } else {
-                                            theme::Palette::TEXT_MUTED
-                                        }),
-                                );
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(backend_note)
+                                            .small()
+                                            .color(if needs_restart {
+                                                theme::Palette::WARNING
+                                            } else {
+                                                theme::Palette::TEXT_MUTED
+                                            }),
+                                    );
+                                    if needs_restart {
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                if ui.small_button("Restart").clicked() {
+                                                    self.pending_restart_api =
+                                                        Some(perf.graphics_api());
+                                                }
+                                            },
+                                        );
+                                    }
+                                });
 
                                 ui.add_space(3.0);
                                 let preset = perf.render_preset();
@@ -299,6 +361,46 @@ impl GameOptionsWindow {
                                 });
 
                                 ui.add_space(3.0);
+                                let vq = perf.vector_quality();
+                                ui.horizontal(|ui| {
+                                    ui.label("Vector Quality");
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if ui
+                                                .selectable_label(
+                                                    vq == MobileVectorQuality::Low,
+                                                    "Low",
+                                                )
+                                                .clicked()
+                                            {
+                                                perf.set_vector_quality(MobileVectorQuality::Low);
+                                            }
+                                            if ui
+                                                .selectable_label(
+                                                    vq == MobileVectorQuality::Medium,
+                                                    "Medium",
+                                                )
+                                                .clicked()
+                                            {
+                                                perf.set_vector_quality(
+                                                    MobileVectorQuality::Medium,
+                                                );
+                                            }
+                                            if ui
+                                                .selectable_label(
+                                                    vq == MobileVectorQuality::High,
+                                                    "High",
+                                                )
+                                                .clicked()
+                                            {
+                                                perf.set_vector_quality(MobileVectorQuality::High);
+                                            }
+                                        },
+                                    );
+                                });
+
+                                ui.add_space(3.0);
                                 let mut interp = perf.frame_interpolation();
                                 if theme::checkbox(
                                     ui,
@@ -308,6 +410,15 @@ impl GameOptionsWindow {
                                 .changed()
                                 {
                                     perf.set_frame_interpolation(interp);
+                                }
+                                if interp && perf.interpolation_power_paused() {
+                                    ui.label(
+                                        RichText::new(
+                                            "Auto-paused while Battery Saver or thermal protection is active.",
+                                        )
+                                        .small()
+                                        .color(theme::Palette::WARNING),
+                                    );
                                 }
 
                                 ui.add_space(2.0);
@@ -334,6 +445,123 @@ impl GameOptionsWindow {
                                             .small()
                                             .color(theme::Palette::SUCCESS),
                                     );
+                                }
+                            });
+
+                            ui.add_space(5.0);
+
+                            theme::card(ui, "Background Event Alerts", |ui| {
+                                let mut qol = perf.qol_settings();
+                                let mut changed = false;
+                                changed |= theme::checkbox(
+                                    ui,
+                                    &mut qol.alert_disconnect,
+                                    "Disconnect / Kicked",
+                                )
+                                .changed();
+                                changed |= theme::checkbox(
+                                    ui,
+                                    &mut qol.alert_bot_stopped,
+                                    "Bot Stopped / Finished",
+                                )
+                                .changed();
+                                changed |= theme::checkbox(
+                                    ui,
+                                    &mut qol.alert_whisper,
+                                    "Incoming Whispers",
+                                )
+                                .changed();
+                                changed |= theme::checkbox(
+                                    ui,
+                                    &mut qol.alert_whitelist_drop,
+                                    "Whitelisted Drops",
+                                )
+                                .changed();
+                                if changed {
+                                    perf.update_qol_settings(|s| {
+                                        s.alert_disconnect = qol.alert_disconnect;
+                                        s.alert_bot_stopped = qol.alert_bot_stopped;
+                                        s.alert_whisper = qol.alert_whisper;
+                                        s.alert_whitelist_drop = qol.alert_whitelist_drop;
+                                        s.alert_staff_detected = true;
+                                    });
+                                }
+                            });
+                        }
+
+                        if let Some(ref bridge) = self.desktop_interp {
+                            let snap = bridge.read();
+                            ui.add_space(5.0);
+                            theme::card(ui, "Display & Rendering", |ui| {
+                                let mut interp = snap.enabled;
+                                if theme::checkbox(ui, &mut interp, "Frame Interpolation")
+                                    .on_hover_text(
+                                        "Draw in-between frames at your monitor's refresh rate without changing game logic speed.",
+                                    )
+                                    .changed()
+                                {
+                                    bridge.set_enabled(interp);
+                                }
+                                if snap.enabled {
+                                    ui.add_space(3.0);
+                                    ui.horizontal(|ui| {
+                                        ui.label("Frame Pacing");
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                if ui
+                                                    .selectable_label(snap.uncapped, "Uncapped")
+                                                    .on_hover_text("Best for G-Sync / FreeSync displays")
+                                                    .clicked()
+                                                    && !snap.uncapped
+                                                {
+                                                    bridge.set_uncapped(true);
+                                                }
+                                                if ui
+                                                    .selectable_label(!snap.uncapped, "V-sync")
+                                                    .clicked()
+                                                    && snap.uncapped
+                                                {
+                                                    bridge.set_uncapped(false);
+                                                }
+                                            },
+                                        );
+                                    });
+                                    if snap.uncapped {
+                                        ui.add_space(2.0);
+                                        ui.horizontal(|ui| {
+                                            ui.label("FPS Limit");
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    for (label, val) in [
+                                                        ("240", DesktopFpsLimit::Fixed(240)),
+                                                        ("144", DesktopFpsLimit::Fixed(144)),
+                                                        ("120", DesktopFpsLimit::Fixed(120)),
+                                                        ("Screen", DesktopFpsLimit::Screen),
+                                                        ("Off", DesktopFpsLimit::Off),
+                                                    ] {
+                                                        if ui
+                                                            .selectable_label(
+                                                                snap.fps_limit == val,
+                                                                label,
+                                                            )
+                                                            .clicked()
+                                                            && snap.fps_limit != val
+                                                        {
+                                                            bridge.set_fps_limit(val);
+                                                        }
+                                                    }
+                                                },
+                                            );
+                                        });
+                                    }
+                                }
+                                ui.add_space(2.0);
+                                let mut show_fps = snap.show_fps;
+                                if theme::checkbox(ui, &mut show_fps, "Show FPS Counter").changed()
+                                {
+                                    bridge.set_show_fps(show_fps);
                                 }
                             });
                         }
@@ -397,39 +625,6 @@ impl GameOptionsWindow {
                                 );
                             });
                         });
-
-                        ui.add_space(5.0);
-
-                        theme::card(ui, "Spawn Point", |ui| {
-                            let cell = self.bot.player_snapshot().cell;
-                            let display_cell = if cell.is_empty() {
-                                "Not in map".to_string()
-                            } else {
-                                format!("Current cell: {cell}")
-                            };
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    RichText::new(display_cell)
-                                        .small()
-                                        .color(theme::Palette::TEXT_MUTED),
-                                );
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if theme::primary_button(
-                                            ui,
-                                            "Set Spawn Point",
-                                            [116.0, 22.0],
-                                        )
-                                        .on_hover_text("Sets the respawn point to the current cell")
-                                        .clicked()
-                                        {
-                                            self.bot.spawn_flash_action("setSpawnPoint", vec![]);
-                                        }
-                                    },
-                                );
-                            });
-                        });
                     });
             },
         );
@@ -438,5 +633,96 @@ impl GameOptionsWindow {
             self.bot.apply_live_options(opts);
         }
         self.open = open;
+    }
+
+    fn show_graphics_restart_dialog(&mut self, ctx: &Context) {
+        let Some(target_api) = self.pending_restart_api else {
+            return;
+        };
+        let Some(perf) = self.mobile_perf.clone() else {
+            self.pending_restart_api = None;
+            return;
+        };
+
+        let mut keep_open = true;
+        let mut restart_now = false;
+
+        let modal_resp = egui::Modal::new(egui::Id::new("grimlite_graphics_restart_modal"))
+            .frame(theme::window_frame(ctx))
+            .backdrop_color(Color32::from_black_alpha(150))
+            .show(ctx, |ui| {
+                ui.set_width(320.0);
+                let prev_spacing = ui.spacing().item_spacing;
+                ui.spacing_mut().item_spacing.y = 0.0;
+
+                theme::window_header(
+                    ui,
+                    "Restart Required",
+                    Some(theme::Palette::ACCENT_BRAND),
+                    None,
+                    Some(&mut keep_open),
+                );
+
+                egui::Frame::NONE
+                    .inner_margin(Margin::symmetric(14, 12))
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing = prev_spacing;
+
+                        ui.label(
+                            RichText::new(format!(
+                                "Graphics API set to {}.",
+                                target_api.display_name()
+                            ))
+                            .strong()
+                            .size(13.0)
+                            .color(Color32::WHITE),
+                        );
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(
+                                "Grimlite Ri needs to restart to initialize the new graphics backend.",
+                            )
+                            .color(theme::Palette::TEXT_PRIMARY),
+                        );
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(
+                                "Restarting will disconnect active sessions and stop running bots. Choose Later to apply on next launch.",
+                            )
+                            .small()
+                            .color(theme::Palette::TEXT_MUTED),
+                        );
+
+                        ui.add_space(12.0);
+                        ui.horizontal(|ui| {
+                            if theme::primary_button(ui, "Restart Now", [112.0, 28.0]).clicked() {
+                                restart_now = true;
+                                keep_open = false;
+                            }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui
+                                        .add_sized([80.0, 28.0], egui::Button::new("Later"))
+                                        .clicked()
+                                    {
+                                        keep_open = false;
+                                    }
+                                },
+                            );
+                        });
+                    });
+            });
+
+        if modal_resp.should_close() {
+            keep_open = false;
+        }
+
+        if restart_now {
+            self.pending_restart_api = None;
+            perf.trigger_restart_app();
+        } else if !keep_open {
+            self.pending_restart_api = None;
+        }
     }
 }
