@@ -10,7 +10,7 @@ use crate::types::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const ROOT_TYPE: &str = "Grimoire.Botting.Configuration, Grimoire";
 const COMMAND_LIST_TYPE: &str =
@@ -222,7 +222,14 @@ pub struct CompiledBotResult {
     pub summary: CompiledBotSummary,
 }
 
-/// Validates a Grimlite Ri / Grimoire `.gbot` JSON payload.
+/// Validates a Grimlite Ri / Grimoire `.gbot` JSON payload (Validator 2.0).
+///
+/// Mirrors the upstream command and statement registry in `bot/src/engine/gbot.rs`.
+/// Unknown commands, speculative `PROBE_*` labels, fake `"Blank"` cells, `CmdProvoke(Set:true)`,
+/// ignored `CmdKillFor` fields, `AfterKills > 1`, `CmdStopBot`, and `CmdLoadBot` are surfaced as
+/// explicit warnings so bots still load under Q11 without silent skips. Hard errors are reserved
+/// for malformed JSON/root `$type`, missing/empty `Commands`, missing required fields, duplicate
+/// `CmdLabel` names, and dangling `CmdGotoLabel` targets.
 pub fn validate_gbot(raw_gbot: &Value) -> GbotValidationResult {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
@@ -252,16 +259,7 @@ pub fn validate_gbot(raw_gbot: &Value) -> GbotValidationResult {
             errors.push("Commands.$values must contain at least one command.".to_string());
         }
         Some(commands) => {
-            for (idx, cmd) in commands.iter().enumerate() {
-                let has_type = cmd
-                    .as_object()
-                    .and_then(|o| o.get("$type"))
-                    .and_then(Value::as_str)
-                    .is_some();
-                if !has_type {
-                    errors.push(format!("Command at index {idx} is missing a string $type."));
-                }
-            }
+            validate_commands_v2(commands, &mut errors, &mut warnings);
             warnings.extend(inspect_cmd_packet_safety(commands));
         }
     }
@@ -313,6 +311,1111 @@ pub fn validate_gbot(raw_gbot: &Value) -> GbotValidationResult {
         errors,
         warnings,
     }
+}
+
+fn extract_short_cmd_type(full_type: &str) -> &str {
+    full_type
+        .split(',')
+        .next()
+        .unwrap_or("")
+        .rsplit('.')
+        .next()
+        .unwrap_or(full_type)
+}
+
+fn cmd_str_field(obj: &Map<String, Value>, keys: &[&str]) -> String {
+    for k in keys {
+        if let Some(val) = obj.get(*k) {
+            if let Some(s) = val.as_str() {
+                return s.to_string();
+            }
+            if let Some(n) = val.as_i64() {
+                return n.to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+fn cmd_int_field(obj: &Map<String, Value>, keys: &[&str]) -> Option<i64> {
+    for k in keys {
+        if let Some(val) = obj.get(*k) {
+            if let Some(n) = val.as_i64() {
+                return Some(n);
+            }
+            if let Some(s) = val.as_str()
+                && let Ok(n) = s.trim().parse::<i64>()
+            {
+                return Some(n);
+            }
+        }
+    }
+    None
+}
+
+fn cmd_quest_id(obj: &Map<String, Value>) -> Option<i64> {
+    if let Some(q) = obj.get("Quest").and_then(Value::as_object)
+        && let Some(id) = cmd_int_field(q, &["QuestID", "Id", "QuestId"])
+    {
+        return Some(id);
+    }
+    cmd_int_field(obj, &["QuestID", "QuestId", "Id", "QID"])
+}
+
+fn is_var_expr(s: &str) -> bool {
+    s.contains('[') && s.contains(']')
+}
+
+fn is_known_non_statement_command(short: &str) -> bool {
+    matches!(
+        short,
+        "CmdKill"
+            | "CmdKillFor"
+            | "CmdShortHunt"
+            | "CmdQuestHunt"
+            | "CmdAttack"
+            | "CmdUseSkill"
+            | "CmdSkillSet"
+            | "CmdRest"
+            | "CmdCancelTarget"
+            | "CmdJoin"
+            | "CmdMoveToCell"
+            | "CmdWalk"
+            | "CmdSetSpawn"
+            | "CmdYulgar"
+            | "CmdGetDrop"
+            | "CmdLoad"
+            | "CmdBuy"
+            | "CmdBuyFast"
+            | "CmdSell"
+            | "CmdEquip"
+            | "CmdBankTransfer"
+            | "CmdMapItem"
+            | "CmdWhitelist"
+            | "CmdAcceptQuest"
+            | "CmdCompleteQuest"
+            | "CmdAddQuestList"
+            | "CmdRemoveQuestList"
+            | "CmdDelay"
+            | "CmdLabel"
+            | "CmdGotoLabel"
+            | "CmdIndex"
+            | "CmdPacket"
+            | "CmdInt"
+            | "CmdSetVar"
+            | "CmdLog"
+            | "CmdProvoke"
+            | "CmdToggleProvoke"
+            | "CmdSetFPS"
+            | "CmdLogout"
+            | "CmdBeep"
+            | "CmdGotoPlayer"
+            | "CmdClearTemp"
+            | "CmdClientMessage"
+            | "CmdLoadMap"
+            | "CmdLoadBot"
+            | "CmdReturn"
+            | "CmdSpecialHandler"
+            | "CmdStop"
+            | "CmdRestart"
+            | "CmdBlank"
+            | "CmdBlank2"
+            | "CmdBlank3"
+    )
+}
+
+fn is_known_statement_command(short: &str) -> bool {
+    matches!(
+        short,
+        "CmdInInventory"
+            | "CmdNotInInventory"
+            | "CmdInTemp"
+            | "CmdNotInTemp"
+            | "CmdInBank"
+            | "CmdNotInBank"
+            | "CmdInBankOrInvent"
+            | "CmdNotInBankAndInvent"
+            | "CmdInHouse"
+            | "CmdNotInHouse"
+            | "CmdEquipped"
+            | "CmdNotEquipped"
+            | "CmdIsMaxStack"
+            | "CmdIsNotMaxStack"
+            | "CmdItemPickupable"
+            | "CmdItemNotPickupable"
+            | "CmdListInInv"
+            | "CmdMapIs"
+            | "CmdMapIsNot"
+            | "CmdCellIs"
+            | "CmdCellIsNot"
+            | "CmdQuestInProgress"
+            | "CmdQuestNotInProgress"
+            | "CmdQuestCompleted"
+            | "CmdQuestNotCompleted"
+            | "CmdQuestAvailable"
+            | "CmdQuestNotAvailable"
+            | "CmdMonsterInRoom"
+            | "CmdMonsterNotInRoom"
+            | "CmdMonsterHealthGreaterThan"
+            | "CmdMonsterHealthLessThan"
+            | "CmdMonstersGreaterThan"
+            | "CmdMonstersLessThan"
+            | "CmdSpecialAnims"
+            | "CmdHasTarget"
+            | "CmdNotHasTarget"
+            | "CmdInCombat"
+            | "CmdNotInCombat"
+            | "CmdIsMember"
+            | "CmdIsNotMember"
+            | "CmdHealthLessThan"
+            | "CmdHealthGreaterThan"
+            | "CmdTargetHealthGreaterThan"
+            | "CmdTargetHealthLessThan"
+            | "CmdTargetHealthBetween"
+            | "CmdManaLessThan"
+            | "CmdManaGreaterThan"
+            | "CmdGoldGreaterThan"
+            | "CmdGoldLessThan"
+            | "CmdLevelGreaterThan"
+            | "CmdLevelLessThan"
+            | "CmdLevelIs"
+            | "CmdFactionRankGreaterThan"
+            | "CmdFactionRankLessThan"
+            | "CmdNameEquals"
+            | "CmdPlayerInRoom"
+            | "CmdPlayerNotInRoom"
+            | "CmdPlayerIsInCell"
+            | "CmdPlayerIsNotInCell"
+            | "CmdPlayerIsInMyCell"
+            | "CmdPlayerIsNotInMyCell"
+            | "CmdPlayersGreaterThan"
+            | "CmdPlayersLessThan"
+            | "CmdPlayerInMyCellGreaterThan"
+            | "CmdPlayerInMyCellLessThan"
+            | "CmdPlayerHPGreaterThan"
+            | "CmdPlayersHPGreaterThan"
+            | "CmdPlayerHPLessThan"
+            | "CmdPlayersHPLessThan"
+            | "CmdPlayerAuraEquals"
+            | "CmdPlayerAuraGreaterThan"
+            | "CmdPlayerAuraLessThan"
+            | "CmdTargetAuraEquals"
+            | "CmdTargetAuraGreaterThan"
+            | "CmdTargetAuraLessThan"
+            | "CmdTargetAuraDuration"
+            | "CmdIntIs"
+            | "CmdIntIsNot"
+            | "CmdIntGreaterThan"
+            | "CmdIntLessThan"
+            | "CmdIntEqualInt"
+            | "CmdIntNotEqualInt"
+            | "CmdVarEqualVar"
+            | "CmdVarNotEqualVar"
+            | "CmdUpdateVar"
+    )
+}
+
+fn statement_requires_numeric_value1(short: &str) -> bool {
+    matches!(
+        short,
+        "CmdQuestInProgress"
+            | "CmdQuestNotInProgress"
+            | "CmdQuestCompleted"
+            | "CmdQuestNotCompleted"
+            | "CmdQuestAvailable"
+            | "CmdQuestNotAvailable"
+            | "CmdMonstersGreaterThan"
+            | "CmdMonstersLessThan"
+            | "CmdHealthLessThan"
+            | "CmdHealthGreaterThan"
+            | "CmdTargetHealthGreaterThan"
+            | "CmdTargetHealthLessThan"
+            | "CmdManaLessThan"
+            | "CmdManaGreaterThan"
+            | "CmdGoldGreaterThan"
+            | "CmdGoldLessThan"
+            | "CmdLevelGreaterThan"
+            | "CmdLevelLessThan"
+            | "CmdLevelIs"
+            | "CmdPlayersGreaterThan"
+            | "CmdPlayersLessThan"
+            | "CmdPlayerInMyCellGreaterThan"
+            | "CmdPlayerInMyCellLessThan"
+    )
+}
+
+fn validate_commands_v2(commands: &[Value], errors: &mut Vec<String>, warnings: &mut Vec<String>) {
+    let mut labels: HashMap<String, usize> = HashMap::new();
+    let mut gotos: Vec<(usize, String)> = Vec::new();
+    let mut saw_probe = false;
+
+    for (idx, cmd) in commands.iter().enumerate() {
+        let Some(obj) = cmd.as_object() else {
+            errors.push(format!("Command at index {idx} must be a JSON object."));
+            continue;
+        };
+        let Some(full_type) = obj.get("$type").and_then(Value::as_str) else {
+            errors.push(format!("Command at index {idx} is missing a string $type."));
+            continue;
+        };
+
+        let short = extract_short_cmd_type(full_type);
+
+        if short == "CmdStopBot" {
+            warnings.push(format!(
+                "Command #{idx}: CmdStopBot is not recognized by upstream parser (normalizes to CmdStop)."
+            ));
+            continue;
+        }
+
+        let is_statement = is_known_statement_command(short);
+        if !is_statement && !is_known_non_statement_command(short) {
+            warnings.push(format!(
+                "unsupported_command: Command #{idx} ('{short}') is not supported by upstream engine and will be skipped."
+            ));
+            continue;
+        }
+
+        if is_statement {
+            if statement_requires_numeric_value1(short) {
+                let v1 = cmd_str_field(obj, &["Value1"]);
+                let trimmed = v1.trim();
+                if !trimmed.is_empty() && !is_var_expr(trimmed) && trimmed.parse::<i64>().is_err() {
+                    errors.push(format!(
+                        "Command #{idx} ({short}) has non-numeric Value1 '{trimmed}'."
+                    ));
+                } else if trimmed.is_empty() {
+                    errors.push(format!(
+                        "Command #{idx} ({short}) requires a numeric Value1."
+                    ));
+                }
+            }
+            if idx + 1 >= commands.len() {
+                warnings.push(format!(
+                    "Command #{idx} ({short}) is a trailing conditional statement with no command to guard."
+                ));
+            } else if let Some(next_type) = commands[idx + 1]
+                .as_object()
+                .and_then(|o| o.get("$type"))
+                .and_then(Value::as_str)
+                && extract_short_cmd_type(next_type) == "CmdLabel"
+            {
+                warnings.push(format!(
+                    "Command #{idx} ({short}) is immediately followed by CmdLabel; conditional will only skip the label."
+                ));
+            }
+            continue;
+        }
+
+        match short {
+            "CmdLabel" => {
+                let name = cmd_str_field(obj, &["Name"]);
+                let trimmed = name.trim();
+                if trimmed.is_empty() {
+                    errors.push(format!("CmdLabel at index {idx} has an empty Name."));
+                } else {
+                    let key = trimmed.to_ascii_lowercase();
+                    if let Some(prev) = labels.insert(key, idx) {
+                        errors.push(format!(
+                            "Duplicate CmdLabel '{trimmed}' at indices {prev} and {idx}."
+                        ));
+                    }
+                    if trimmed.to_ascii_uppercase().starts_with("PROBE_") && !saw_probe {
+                        saw_probe = true;
+                        warnings.push(format!(
+                            "Speculative PROBE_* label '{trimmed}' detected (review before running)."
+                        ));
+                    }
+                }
+            }
+            "CmdGotoLabel" => {
+                let target = cmd_str_field(obj, &["Label", "Name"]);
+                let trimmed = target.trim();
+                if trimmed.is_empty() {
+                    errors.push(format!("CmdGotoLabel at index {idx} has an empty Label."));
+                } else {
+                    if obj.get("Label").and_then(Value::as_str).is_none()
+                        && obj.get("Name").and_then(Value::as_str).is_some()
+                    {
+                        warnings.push(format!(
+                            "CmdGotoLabel #{idx} uses 'Name' instead of 'Label' (upstream reads 'Label')."
+                        ));
+                    }
+                    gotos.push((idx, trimmed.to_string()));
+                }
+            }
+            "CmdJoin" => {
+                let map = cmd_str_field(obj, &["Map"]);
+                if map.trim().is_empty() {
+                    errors.push(format!("CmdJoin at index {idx} has an empty Map."));
+                }
+                let cell = cmd_str_field(obj, &["Cell"]);
+                let pad = cmd_str_field(obj, &["Pad"]);
+                if cell.trim().eq_ignore_ascii_case("blank")
+                    || pad.trim().eq_ignore_ascii_case("blank")
+                {
+                    warnings.push(format!(
+                        "CmdJoin #{idx} uses fake cell/pad 'Blank' (normalizes to Enter/Spawn)."
+                    ));
+                }
+            }
+            "CmdMoveToCell" => {
+                let cell = cmd_str_field(obj, &["Cell"]);
+                let pad = cmd_str_field(obj, &["Pad"]);
+                if cell.trim().eq_ignore_ascii_case("blank")
+                    || pad.trim().eq_ignore_ascii_case("blank")
+                {
+                    warnings.push(format!(
+                        "CmdMoveToCell #{idx} uses fake cell/pad 'Blank' (normalizes to Enter/Spawn)."
+                    ));
+                }
+            }
+            "CmdKill" => {
+                let monster = cmd_str_field(obj, &["Monster"]);
+                if monster.trim().is_empty() {
+                    errors.push(format!("CmdKill at index {idx} has an empty Monster."));
+                }
+            }
+            "CmdKillFor" => {
+                let monster = cmd_str_field(obj, &["Monster"]);
+                if monster.trim().is_empty() {
+                    errors.push(format!("CmdKillFor at index {idx} has an empty Monster."));
+                }
+                let item_name = cmd_str_field(obj, &["ItemName"]);
+                let quest_id = cmd_int_field(obj, &["QuestId", "QuestID", "QID"]).unwrap_or(0);
+                let after_kills = cmd_int_field(obj, &["AfterKills"]);
+                let delay_after = cmd_int_field(obj, &["DelayAfterKill"]);
+                if item_name.trim().is_empty() {
+                    if quest_id > 0 {
+                        warnings.push(format!(
+                            "CmdKillFor #{idx} has empty ItemName with QuestId={quest_id} (upstream no-op; normalizes to CmdQuestCompleted loop)."
+                        ));
+                    } else {
+                        warnings.push(format!(
+                            "CmdKillFor #{idx} has empty ItemName and no QuestId (upstream no-op)."
+                        ));
+                    }
+                }
+                if quest_id > 0 || after_kills.is_some() || delay_after.is_some() {
+                    let mut ignored = Vec::new();
+                    if quest_id > 0 {
+                        ignored.push("QuestId");
+                    }
+                    if after_kills.is_some() {
+                        ignored.push("AfterKills");
+                    }
+                    if delay_after.is_some() {
+                        ignored.push("DelayAfterKill");
+                    }
+                    warnings.push(format!(
+                        "CmdKillFor #{idx} specifies field(s) ignored by upstream parser: {}.",
+                        ignored.join(", ")
+                    ));
+                }
+                if let Some(ak) = after_kills
+                    && ak > 1
+                {
+                    warnings.push(format!(
+                        "CmdKillFor #{idx} uses AfterKills={ak} (>1); not emulated silently."
+                    ));
+                }
+            }
+            "CmdAcceptQuest" => {
+                let qid = cmd_quest_id(obj).unwrap_or(0);
+                if qid <= 0 {
+                    errors.push(format!(
+                        "CmdAcceptQuest at index {idx} has missing or invalid QuestID."
+                    ));
+                }
+            }
+            "CmdCompleteQuest" => {
+                let qid = cmd_quest_id(obj).unwrap_or(0);
+                if qid <= 0 {
+                    errors.push(format!(
+                        "CmdCompleteQuest at index {idx} has missing or invalid QuestID."
+                    ));
+                }
+                let in_blank = obj.get("InBlank").and_then(Value::as_bool).unwrap_or(false);
+                let cell = cmd_str_field(obj, &["Cell"]);
+                if in_blank || cell.trim().eq_ignore_ascii_case("blank") {
+                    warnings.push(format!(
+                        "CmdCompleteQuest #{idx} targets fake cell 'Blank' (normalizes to InBlank=false / Enter)."
+                    ));
+                }
+            }
+            "CmdProvoke" | "CmdToggleProvoke" => {
+                let set_val = obj.get("Set").and_then(Value::as_bool).unwrap_or(true);
+                if set_val {
+                    warnings.push(format!(
+                        "{short} #{idx} enables Provoke (Set=true); normalizes to Set=false per Options Guard."
+                    ));
+                }
+            }
+            "CmdLoadBot" => {
+                let target = cmd_str_field(obj, &["BotFileName", "FileName", "BotFilePath"]);
+                warnings.push(format!(
+                    "nested_bot_unguarded: CmdLoadBot #{idx} loads sub-bot '{target}' (guarded at runtime via FlashHost)."
+                ));
+            }
+            _ => {}
+        }
+    }
+
+    for (idx, target) in gotos {
+        if !labels.contains_key(&target.to_ascii_lowercase()) {
+            errors.push(format!(
+                "CmdGotoLabel at index {idx} targets missing label '{target}'."
+            ));
+        }
+    }
+}
+
+/// Classification used for context-aware `SkipCutscenes` (Q2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BotCategory {
+    Story,
+    NonStory,
+}
+
+/// User-owned bot runtime preferences protected from `.gbot` overrides (Q1/Q4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UserBotOptionPrefs {
+    #[serde(default)]
+    pub provoke_monsters: bool,
+    #[serde(default)]
+    pub lag_killer: bool,
+    #[serde(default)]
+    pub hide_players: bool,
+    #[serde(default)]
+    pub disable_animations: bool,
+    #[serde(default)]
+    pub walk_speed_enabled: bool,
+    #[serde(default = "default_walk_speed")]
+    pub walk_speed: i32,
+    #[serde(default)]
+    pub auto_relogin: bool,
+    #[serde(default)]
+    pub auto_relogin_any: bool,
+    #[serde(default = "default_preferred_server")]
+    pub preferred_server: String,
+}
+
+const fn default_walk_speed() -> i32 {
+    8
+}
+
+fn default_preferred_server() -> String {
+    "Artix".to_string()
+}
+
+impl Default for UserBotOptionPrefs {
+    fn default() -> Self {
+        Self {
+            provoke_monsters: false,
+            lag_killer: false,
+            hide_players: false,
+            disable_animations: false,
+            walk_speed_enabled: false,
+            walk_speed: default_walk_speed(),
+            auto_relogin: false,
+            auto_relogin_any: false,
+            preferred_server: default_preferred_server(),
+        }
+    }
+}
+
+/// Summary of the Context-Aware Bot Options Guard applied during load.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppliedOptionsGuard {
+    pub category: BotCategory,
+    pub skip_cutscenes: bool,
+    pub effective_server: String,
+    pub guarded_fields: Vec<String>,
+}
+
+/// Classifies whether a `.gbot` is Story or Non-Story per Q2:
+/// 1. Explicit pack/caller metadata hint (`explicit_story_hint`, or `"isStory"` / `"category"`).
+/// 2. Generated/compiled GrimForge bots (`Author == "GrimForge"`) → always `NonStory`.
+/// 3. Header/tags/`completion_quest_ids` indicating Story.
+/// 4. `CHK_ACTIVE_Q*` label/goto pattern.
+/// 5. Conservative fallback: `Story`.
+#[must_use]
+pub fn classify_bot_story(gbot: &Value, explicit_story_hint: Option<bool>) -> BotCategory {
+    if let Some(is_story) = explicit_story_hint {
+        return if is_story {
+            BotCategory::Story
+        } else {
+            BotCategory::NonStory
+        };
+    }
+
+    let Some(obj) = gbot.as_object() else {
+        return BotCategory::Story;
+    };
+
+    if obj
+        .get("Author")
+        .and_then(Value::as_str)
+        .is_some_and(|a| a.eq_ignore_ascii_case("GrimForge"))
+    {
+        return BotCategory::NonStory;
+    }
+
+    if let Some(flag) = obj.get("isStory").and_then(Value::as_bool) {
+        return if flag {
+            BotCategory::Story
+        } else {
+            BotCategory::NonStory
+        };
+    }
+    if let Some(cat) = obj.get("category").and_then(Value::as_str) {
+        let lower = cat.to_ascii_lowercase();
+        if lower.contains("story") {
+            return BotCategory::Story;
+        }
+        if !lower.trim().is_empty() {
+            return BotCategory::NonStory;
+        }
+    }
+
+    let has_story_tag = obj
+        .get("tags")
+        .or_else(|| obj.get("Tags"))
+        .and_then(Value::as_array)
+        .is_some_and(|tags| {
+            tags.iter()
+                .filter_map(Value::as_str)
+                .any(|t| t.to_ascii_lowercase().contains("story"))
+        });
+    if has_story_tag {
+        return BotCategory::Story;
+    }
+
+    let has_completion_qids = obj
+        .get("completion_quest_ids")
+        .and_then(Value::as_array)
+        .is_some_and(|ids| !ids.is_empty());
+    if has_completion_qids {
+        return BotCategory::Story;
+    }
+
+    let has_non_story_tag = obj
+        .get("tags")
+        .or_else(|| obj.get("Tags"))
+        .and_then(Value::as_array)
+        .is_some_and(|tags| {
+            tags.iter().filter_map(Value::as_str).any(|t| {
+                let l = t.to_ascii_lowercase();
+                l.contains("farm")
+                    || l.contains("daily")
+                    || l.contains("ultra")
+                    || l.contains("boss")
+                    || l.contains("rep")
+                    || l.contains("gold")
+                    || l.contains("merge")
+            })
+        });
+    if has_non_story_tag {
+        return BotCategory::NonStory;
+    }
+
+    if let Some(commands) = obj
+        .get("Commands")
+        .and_then(|c| c.get("$values"))
+        .and_then(Value::as_array)
+    {
+        let has_chk_active_q = commands.iter().any(|cmd| {
+            let Some(co) = cmd.as_object() else {
+                return false;
+            };
+            let short = co
+                .get("$type")
+                .and_then(Value::as_str)
+                .map(extract_short_cmd_type)
+                .unwrap_or("");
+            if !matches!(short, "CmdLabel" | "CmdGotoLabel") {
+                return false;
+            }
+            let name = cmd_str_field(co, &["Name", "Label"]).to_ascii_uppercase();
+            name.starts_with("CHK_ACTIVE_Q")
+        });
+        if has_chk_active_q {
+            return BotCategory::Story;
+        }
+    }
+
+    // Header keyword hint (only when description/name clearly identifies story/saga).
+    let header_text = format!(
+        "{} {}",
+        obj.get("Name").and_then(Value::as_str).unwrap_or(""),
+        obj.get("Description").and_then(Value::as_str).unwrap_or("")
+    )
+    .to_ascii_lowercase();
+    if header_text.contains("story") || header_text.contains("saga") {
+        return BotCategory::Story;
+    }
+
+    // Conservative fallback (Q2): Story so cutscenes are never accidentally skipped.
+    BotCategory::Story
+}
+
+/// Applies the Context-Aware Bot Options Guard in-memory without touching disk (Q1/Q4).
+///
+/// Only guarded fields are rewritten; `InfiniteAttackRange`, `EnemyMagnet`, `AntiCounter`,
+/// `FollowCheck`/`FollowName`, `FPS`, etc. remain as defined in the `.gbot`.
+pub fn apply_options_guard(
+    gbot: &mut Value,
+    prefs: &UserBotOptionPrefs,
+    explicit_story_hint: Option<bool>,
+) -> AppliedOptionsGuard {
+    let category = classify_bot_story(gbot, explicit_story_hint);
+    let skip_cutscenes = category == BotCategory::NonStory;
+    let effective_server = if prefs.preferred_server.trim().is_empty() {
+        default_preferred_server()
+    } else {
+        prefs.preferred_server.trim().to_string()
+    };
+
+    let mut guarded_fields = Vec::new();
+    if let Some(root) = gbot.as_object_mut() {
+        let mut set_bool = |key: &str, val: bool| {
+            let changed = root.get(key).and_then(Value::as_bool) != Some(val);
+            root.insert(key.to_string(), Value::Bool(val));
+            if changed {
+                guarded_fields.push(key.to_string());
+            }
+        };
+
+        set_bool("ProvokeMonsters", prefs.provoke_monsters);
+        set_bool("LagKiller", prefs.lag_killer);
+        set_bool("HidePlayers", prefs.hide_players);
+        set_bool("DisableAnimations", prefs.disable_animations);
+        set_bool("WalkSpeedEnabled", prefs.walk_speed_enabled);
+        set_bool("SkipCutscenes", skip_cutscenes);
+        set_bool("AutoRelogin", prefs.auto_relogin);
+        set_bool("AutoReloginAny", prefs.auto_relogin_any);
+
+        let walk_speed = i64::from(prefs.walk_speed.clamp(1, 99));
+        let ws_changed = root.get("WalkSpeed").and_then(Value::as_i64) != Some(walk_speed);
+        root.insert("WalkSpeed".to_string(), json!(walk_speed));
+        if ws_changed {
+            guarded_fields.push("WalkSpeed".to_string());
+        }
+
+        let prev_server = root
+            .get("Server")
+            .and_then(|s| s.get("sName"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if !prev_server.eq_ignore_ascii_case(&effective_server) {
+            guarded_fields.push("Server".to_string());
+        }
+        root.insert(
+            "Server".to_string(),
+            json!({
+                "$type": "Grimoire.Game.Data.Server, Grimoire",
+                "sName": effective_server,
+            }),
+        );
+    }
+
+    AppliedOptionsGuard {
+        category,
+        skip_cutscenes,
+        effective_server,
+        guarded_fields,
+    }
+}
+
+/// Report of in-memory normalizations performed by [`normalize_gbot_for_engine`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GbotNormalizationReport {
+    pub normalized_count: usize,
+    pub actions: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+/// Normalizes proven upstream no-op / unsafe patterns in-memory (idempotent, Q11/Q12).
+///
+/// - `CmdStopBot` → `CmdStop`.
+/// - `CmdKillFor` with empty `ItemName` and `QuestId > 0` → `CmdQuestCompleted` kill loop
+///   with unique labels (handles preceding conditional statements cleanly).
+/// - `CmdProvoke`/`CmdToggleProvoke` with `Set: true` → `Set: false`.
+/// - Fake `"Blank"` cell/pad on `CmdMoveToCell`, `CmdJoin`, `CmdCompleteQuest` → `Enter`/`Spawn`
+///   and `InBlank: false`.
+/// - Legacy `CmdGotoLabel` using `"Name"` instead of `"Label"` → `"Label"`.
+/// - `ExitCombatBeforeQuest` is intentionally preserved (read-only audit of
+///   `bot/src/commands/quest.rs:484-529` confirmed it uses current cell, never `"Blank"`).
+pub fn normalize_gbot_for_engine(gbot: &mut Value) -> GbotNormalizationReport {
+    let mut report = GbotNormalizationReport::default();
+
+    let Some(existing_cmds) = gbot
+        .get("Commands")
+        .and_then(|c| c.get("$values"))
+        .and_then(Value::as_array)
+        .cloned()
+    else {
+        return report;
+    };
+
+    let mut used_labels: HashSet<String> = existing_cmds
+        .iter()
+        .filter_map(|c| {
+            let o = c.as_object()?;
+            let short = extract_short_cmd_type(o.get("$type")?.as_str()?);
+            (short == "CmdLabel").then(|| cmd_str_field(o, &["Name"]).to_ascii_lowercase())
+        })
+        .collect();
+
+    let mut next_unique_prefix = |base: &str| -> String {
+        let mut n = 1usize;
+        loop {
+            let cand = format!("{base}_{n}");
+            let loop_l = format!("{cand}_LOOP").to_ascii_lowercase();
+            let end_l = format!("{cand}_END").to_ascii_lowercase();
+            let start_l = format!("{cand}_START").to_ascii_lowercase();
+            if !used_labels.contains(&loop_l)
+                && !used_labels.contains(&end_l)
+                && !used_labels.contains(&start_l)
+            {
+                used_labels.insert(loop_l);
+                used_labels.insert(end_l);
+                used_labels.insert(start_l);
+                return cand;
+            }
+            n += 1;
+        }
+    };
+
+    let mut out: Vec<Value> = Vec::with_capacity(existing_cmds.len());
+    let mut prev_was_statement = false;
+
+    for (idx, mut cmd) in existing_cmds.into_iter().enumerate() {
+        let Some(short_owned) = cmd
+            .get("$type")
+            .and_then(Value::as_str)
+            .map(|t| extract_short_cmd_type(t).to_string())
+        else {
+            out.push(cmd);
+            prev_was_statement = false;
+            continue;
+        };
+        let short = short_owned.as_str();
+        let is_statement = is_known_statement_command(short);
+
+        match short {
+            "CmdStopBot" => {
+                if let Some(obj) = cmd.as_object_mut() {
+                    obj.insert(
+                        "$type".to_string(),
+                        Value::String("Grimoire.Botting.Commands.Misc.CmdStop, Grimoire".into()),
+                    );
+                }
+                report.normalized_count += 1;
+                report
+                    .actions
+                    .push(format!("Normalized #{idx}: CmdStopBot -> CmdStop"));
+                out.push(cmd);
+            }
+            "CmdGotoLabel" => {
+                if let Some(obj) = cmd.as_object_mut()
+                    && obj.get("Label").and_then(Value::as_str).is_none()
+                    && let Some(legacy_name) =
+                        obj.get("Name").and_then(Value::as_str).map(str::to_owned)
+                {
+                    obj.insert("Label".to_string(), Value::String(legacy_name));
+                    report.normalized_count += 1;
+                    report
+                        .actions
+                        .push(format!("Normalized #{idx}: CmdGotoLabel.Name -> Label"));
+                }
+                out.push(cmd);
+            }
+            "CmdProvoke" | "CmdToggleProvoke" => {
+                let set_val = cmd.get("Set").and_then(Value::as_bool).unwrap_or(true);
+                if set_val {
+                    if let Some(obj) = cmd.as_object_mut() {
+                        obj.insert("Set".to_string(), Value::Bool(false));
+                    }
+                    report.normalized_count += 1;
+                    report
+                        .actions
+                        .push(format!("Normalized #{idx}: {short}(Set=true) -> Set=false"));
+                    report.warnings.push(format!(
+                        "{short} #{idx} forced to Set=false per Options Guard."
+                    ));
+                }
+                out.push(cmd);
+            }
+            "CmdMoveToCell" => {
+                let mut changed = false;
+                if let Some(obj) = cmd.as_object_mut() {
+                    if cmd_str_field(obj, &["Cell"])
+                        .trim()
+                        .eq_ignore_ascii_case("blank")
+                    {
+                        obj.insert("Cell".to_string(), Value::String("Enter".to_string()));
+                        changed = true;
+                    }
+                    if cmd_str_field(obj, &["Pad"])
+                        .trim()
+                        .eq_ignore_ascii_case("blank")
+                    {
+                        obj.insert("Pad".to_string(), Value::String("Spawn".to_string()));
+                        changed = true;
+                    }
+                }
+                if changed {
+                    report.normalized_count += 1;
+                    report.actions.push(format!(
+                        "Normalized #{idx}: CmdMoveToCell 'Blank' -> Enter/Spawn"
+                    ));
+                }
+                out.push(cmd);
+            }
+            "CmdJoin" => {
+                let mut changed = false;
+                if let Some(obj) = cmd.as_object_mut() {
+                    if cmd_str_field(obj, &["Cell"])
+                        .trim()
+                        .eq_ignore_ascii_case("blank")
+                    {
+                        obj.insert("Cell".to_string(), Value::String("Enter".to_string()));
+                        changed = true;
+                    }
+                    if cmd_str_field(obj, &["Pad"])
+                        .trim()
+                        .eq_ignore_ascii_case("blank")
+                    {
+                        obj.insert("Pad".to_string(), Value::String("Spawn".to_string()));
+                        changed = true;
+                    }
+                }
+                if changed {
+                    report.normalized_count += 1;
+                    report
+                        .actions
+                        .push(format!("Normalized #{idx}: CmdJoin 'Blank' -> Enter/Spawn"));
+                }
+                out.push(cmd);
+            }
+            "CmdCompleteQuest" => {
+                let mut changed = false;
+                if let Some(obj) = cmd.as_object_mut() {
+                    if obj.get("InBlank").and_then(Value::as_bool).unwrap_or(false) {
+                        obj.insert("InBlank".to_string(), Value::Bool(false));
+                        changed = true;
+                    }
+                    if cmd_str_field(obj, &["Cell"])
+                        .trim()
+                        .eq_ignore_ascii_case("blank")
+                    {
+                        obj.insert("Cell".to_string(), Value::String("Enter".to_string()));
+                        changed = true;
+                    }
+                }
+                if changed {
+                    report.normalized_count += 1;
+                    report.actions.push(format!(
+                        "Normalized #{idx}: CmdCompleteQuest InBlank/Blank -> false/Enter"
+                    ));
+                }
+                out.push(cmd);
+            }
+            "CmdKillFor" => {
+                let (item_name, quest_id, monster, hunt, after_kills, delay_after) =
+                    if let Some(obj) = cmd.as_object() {
+                        (
+                            cmd_str_field(obj, &["ItemName"]),
+                            cmd_int_field(obj, &["QuestId", "QuestID", "QID"]).unwrap_or(0),
+                            cmd_str_field(obj, &["Monster"]),
+                            obj.get("Hunt").and_then(Value::as_bool).unwrap_or(false),
+                            cmd_int_field(obj, &["AfterKills"]),
+                            cmd_int_field(obj, &["DelayAfterKill"])
+                                .unwrap_or(500)
+                                .max(0),
+                        )
+                    } else {
+                        out.push(cmd);
+                        prev_was_statement = false;
+                        continue;
+                    };
+
+                if item_name.trim().is_empty() && quest_id > 0 && !monster.trim().is_empty() {
+                    let prefix = next_unique_prefix(&format!("GF_KF_Q{quest_id}"));
+                    let start_label = format!("{prefix}_START");
+                    let loop_label = format!("{prefix}_LOOP");
+                    let end_label = format!("{prefix}_END");
+
+                    if prev_was_statement {
+                        out.push(json!({
+                            "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire",
+                            "Label": start_label,
+                        }));
+                        out.push(json!({
+                            "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire",
+                            "Label": end_label,
+                        }));
+                        out.push(json!({
+                            "$type": "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire",
+                            "Name": start_label,
+                        }));
+                    }
+
+                    out.push(json!({
+                        "$type": "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire",
+                        "Name": loop_label,
+                    }));
+                    out.push(json!({
+                        "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdQuestCompleted, Grimoire",
+                        "Tag": "Quest",
+                        "Text": "Quest can be turned in",
+                        "Value1": quest_id.to_string(),
+                        "Value2": "",
+                    }));
+                    out.push(json!({
+                        "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire",
+                        "Label": end_label,
+                    }));
+                    out.push(json!({
+                        "$type": "Grimoire.Botting.Commands.Combat.CmdKill, Grimoire",
+                        "Monster": monster,
+                        "Hunt": hunt,
+                    }));
+                    out.push(json!({
+                        "$type": "Grimoire.Botting.Commands.Misc.CmdDelay, Grimoire",
+                        "Delay": delay_after,
+                    }));
+                    out.push(json!({
+                        "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire",
+                        "Label": loop_label,
+                    }));
+                    out.push(json!({
+                        "$type": "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire",
+                        "Name": end_label,
+                    }));
+
+                    report.normalized_count += 1;
+                    report.actions.push(format!(
+                        "Normalized #{idx}: CmdKillFor(Q{quest_id}, empty ItemName) -> CmdQuestCompleted loop"
+                    ));
+                    if let Some(ak) = after_kills
+                        && ak > 1
+                    {
+                        report.warnings.push(format!(
+                            "CmdKillFor #{idx} AfterKills={ak} (>1) not emulated; loop stops when quest {quest_id} is completable."
+                        ));
+                    }
+                } else {
+                    if item_name.trim().is_empty() {
+                        report.warnings.push(format!(
+                            "CmdKillFor #{idx} has empty ItemName and no QuestId (left unchanged; no-op in engine)."
+                        ));
+                    }
+                    out.push(cmd);
+                }
+            }
+            _ => out.push(cmd),
+        }
+
+        prev_was_statement = is_statement;
+    }
+
+    if let Some(cmds_obj) = gbot.get_mut("Commands").and_then(Value::as_object_mut) {
+        cmds_obj.insert("$values".to_string(), Value::Array(out));
+    }
+
+    report
+}
+
+/// Options passed to the single `.gbot` load gate [`prepare_gbot_for_engine`].
+#[derive(Debug, Clone, Default)]
+pub struct PrepareGbotOptions {
+    pub user_prefs: UserBotOptionPrefs,
+    pub explicit_story_hint: Option<bool>,
+}
+
+/// Validated, normalized, and options-guarded `.gbot` ready for `bot.load_gbot_str`.
+#[derive(Debug, Clone)]
+pub struct PreparedGbot {
+    pub json: String,
+    pub value: Value,
+    pub pre_validation: GbotValidationResult,
+    pub validation: GbotValidationResult,
+    pub normalization: GbotNormalizationReport,
+    pub options_guard: AppliedOptionsGuard,
+}
+
+impl PreparedGbot {
+    /// Returns a compact human-readable status note for UI Toasts and Bot Manager status lines.
+    #[must_use]
+    pub fn status_note(&self) -> Option<String> {
+        let mut parts = Vec::new();
+        if self.normalization.normalized_count > 0 {
+            parts.push(format!(
+                "{} normalized",
+                self.normalization.normalized_count
+            ));
+        }
+        let warn_count = self.validation.warnings.len();
+        if warn_count > 0 {
+            parts.push(format!("{warn_count} warn"));
+        }
+        let cat = match self.options_guard.category {
+            BotCategory::Story => "Story",
+            BotCategory::NonStory => "Non-Story",
+        };
+        parts.push(cat.to_string());
+        Some(parts.join(", "))
+    }
+}
+
+/// Single in-memory entry gate for loading any `.gbot` into the upstream engine.
+///
+/// Pipeline: `parse JSON -> validate_gbot -> normalize_gbot_for_engine -> apply_options_guard -> validate_gbot -> serialize`.
+/// Never writes to disk; caller's source file remains byte-identical.
+pub fn prepare_gbot_for_engine(
+    raw_json: &str,
+    options: &PrepareGbotOptions,
+) -> Result<PreparedGbot, CoreError> {
+    let mut value: Value = serde_json::from_str(raw_json)
+        .map_err(|e| CoreError::InvalidGbot(format!("parse error: {e}")))?;
+
+    let pre_validation = validate_gbot(&value);
+    if !pre_validation.valid {
+        return Err(CoreError::InvalidGbot(pre_validation.errors.join(" ")));
+    }
+
+    let mut normalization = normalize_gbot_for_engine(&mut value);
+    let options_guard =
+        apply_options_guard(&mut value, &options.user_prefs, options.explicit_story_hint);
+
+    let mut validation = validate_gbot(&value);
+    if !validation.valid {
+        return Err(CoreError::InvalidGbot(validation.errors.join(" ")));
+    }
+
+    for w in normalization.warnings.drain(..) {
+        if !validation.warnings.contains(&w) {
+            validation.warnings.push(w);
+        }
+    }
+
+    let json = serde_json::to_string_pretty(&value)
+        .map_err(|e| CoreError::InvalidGbot(format!("serialize error: {e}")))?;
+
+    Ok(PreparedGbot {
+        json,
+        value,
+        pre_validation,
+        validation,
+        normalization,
+        options_guard,
+    })
 }
 
 fn is_preflight_label(cmd: &Value, expected: &str) -> bool {
@@ -675,7 +1778,10 @@ pub fn patch_gbot(
         && cleaned.iter().any(|c| {
             c.get("$type").and_then(Value::as_str)
                 == Some("Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire")
-                && c.get("Name").and_then(Value::as_str) == Some(PREFLIGHT_END_LABEL)
+                && c.get("Label")
+                    .or_else(|| c.get("Name"))
+                    .and_then(Value::as_str)
+                    == Some(PREFLIGHT_END_LABEL)
         })
         && !cleaned
             .iter()
@@ -769,6 +1875,7 @@ pub fn patch_gbot(
         root.insert("Description".to_string(), Value::String(updated_desc));
     }
 
+    let _ = normalize_gbot_for_engine(&mut cloned);
     let validation = validate_gbot(&cloned);
     if !validation.valid {
         return Err(CoreError::InvalidGbot(validation.errors.join(" ")));
@@ -886,7 +1993,16 @@ pub fn compile_mission_spec(
         ));
     }
 
-    let mut body_commands = Vec::new();
+    let mut body_commands = vec![
+        json!({
+            "$type": "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire",
+            "Name": PREFLIGHT_START_LABEL,
+        }),
+        json!({
+            "$type": "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire",
+            "Name": PREFLIGHT_END_LABEL,
+        }),
+    ];
     let mut skipped_steps = Vec::new();
     let combat_tier = detect_adaptive_combat_tier(
         context.snapshot,
@@ -935,7 +2051,7 @@ pub fn compile_mission_spec(
 
     body_commands.push(json!({
         "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire",
-        "Name": PREFLIGHT_END_LABEL,
+        "Label": PREFLIGHT_END_LABEL,
     }));
 
     let quests: Vec<Value> = spec
@@ -1323,7 +2439,7 @@ pub fn compile_daily_bundle(
 
     // Stop cleanly after completing the selected dailies — NEVER emit an infinite loop.
     body_commands.push(json!({
-        "$type": "Grimoire.Botting.Commands.Misc.CmdStopBot, Grimoire",
+        "$type": "Grimoire.Botting.Commands.Misc.CmdStop, Grimoire",
     }));
 
     let server_name = &context.preferences.preferred_server;

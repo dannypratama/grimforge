@@ -371,13 +371,16 @@ impl ActivePlayer {
 
         // Grimlite Ri: connect Rust -> Flash marshalling onto this engine thread for this tab.
         let dispatch_loop = event_loop.clone();
-        let flash_host = Arc::new(grimlite_frontend::ruffle_host::RuffleFlashHost::new(
-            std::thread::current().id(),
-            move |req| {
-                dispatch_loop
-                    .send_event(RuffleEvent::GrimliteFlashCall(tab_id, req))
-                    .map_err(|_| "event loop closed".to_string())
-            },
+        let flash_host = Arc::new(grimforge_ui::guarded_host::GuardedFlashHost::new(
+            Arc::new(grimlite_frontend::ruffle_host::RuffleFlashHost::new(
+                std::thread::current().id(),
+                move |req| {
+                    dispatch_loop
+                        .send_event(RuffleEvent::GrimliteFlashCall(tab_id, req))
+                        .map_err(|_| "event loop closed".to_string())
+                },
+            )),
+            bot.clone(),
         ));
         bot.set_host(flash_host);
 

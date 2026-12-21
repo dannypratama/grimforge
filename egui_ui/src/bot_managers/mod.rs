@@ -29,6 +29,17 @@ use std::sync::{Arc, Mutex};
 
 pub type FileDialogFn = Box<dyn Fn() -> Option<PathBuf> + Send + Sync>;
 
+/// Result returned by an external `.gbot` prepare callback (thin seam to `grimforge_ui`).
+#[derive(Clone, Debug)]
+pub struct PreparedGbotPayload {
+    pub json: String,
+    pub status_note: Option<String>,
+}
+
+/// Optional callback invoked before passing any `.gbot` payload to `bot.load_gbot_str`.
+pub type GbotPrepareFn =
+    Arc<dyn Fn(&str, &str) -> Result<PreparedGbotPayload, String> + Send + Sync>;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ListKind {
     Commands,
@@ -118,6 +129,7 @@ pub struct BotManagerWindow {
     pick_gbot: Option<FileDialogFn>,
     save_gbot: Option<FileDialogFn>,
     pick_bots_folder: Option<FileDialogFn>,
+    prepare_gbot: Option<GbotPrepareFn>,
 
     // Left list explorer state (multi-select + copy/paste + reactive search)
     list_kind: ListKind,
@@ -231,6 +243,7 @@ impl BotManagerWindow {
             pick_gbot,
             save_gbot,
             pick_bots_folder: None,
+            prepare_gbot: None,
             list_kind: ListKind::Commands,
             selected: BTreeSet::new(),
             anchor: None,
@@ -466,6 +479,39 @@ impl BotManagerWindow {
         self.pick_bots_folder = pick_folder;
     }
 
+    pub fn set_gbot_preparer(&mut self, preparer: Option<GbotPrepareFn>) {
+        self.prepare_gbot = preparer;
+    }
+
+    pub(super) fn load_gbot_str_prepared(
+        &self,
+        name: &str,
+        raw: &str,
+    ) -> Result<Option<String>, String> {
+        if let Some(prep) = &self.prepare_gbot {
+            let prepared = prep(name, raw)?;
+            self.bot.load_gbot_str(name, &prepared.json)?;
+            Ok(prepared.status_note)
+        } else {
+            self.bot.load_gbot_str(name, raw)?;
+            Ok(None)
+        }
+    }
+
+    pub(super) fn load_gbot_file_prepared(
+        &self,
+        path: &std::path::Path,
+    ) -> Result<Option<String>, String> {
+        let raw = std::fs::read_to_string(path).map_err(|e| format!("read error: {e}"))?;
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("bot.gbot");
+        let note = self.load_gbot_str_prepared(name, &raw)?;
+        self.bot.runner.set_loaded_path(Some(path));
+        Ok(note)
+    }
+
     pub fn set_bots_folder(&mut self, folder: PathBuf) {
         bots::set_bots_folder_on_window(self, folder);
     }
@@ -475,15 +521,18 @@ impl BotManagerWindow {
     }
 
     pub fn load_gbot_from_path(&mut self, path: &std::path::Path) {
-        match self.bot.load_gbot_file(path) {
-            Ok(()) => {
+        match self.load_gbot_file_prepared(path) {
+            Ok(note) => {
                 self.selected.clear();
                 self.anchor = None;
                 self.active_bot_file.clear();
                 let name = path
                     .file_name()
                     .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
-                self.status = format!("Loaded: {name}");
+                self.status = match note {
+                    Some(n) if !n.is_empty() => format!("Loaded: {name} ({n})"),
+                    _ => format!("Loaded: {name}"),
+                };
             }
             Err(e) => self.status = format!("Load error: {e}"),
         }

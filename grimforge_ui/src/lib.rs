@@ -5,6 +5,8 @@
 pub mod actions;
 pub mod brand;
 pub mod bridge;
+pub mod gbot_gate;
+pub mod guarded_host;
 pub mod i18n;
 pub mod panels;
 pub mod rail;
@@ -503,6 +505,7 @@ impl GrimForgeShell {
         if !snap.logged_in {
             if let Some(prev_user) = self.active_recovery_user.take() {
                 self.bridge.storage().mark_bot_recovery_clean(&prev_user);
+                guarded_host::on_bot_stopped(&self.bot);
             }
             self.last_bot_running = false;
             if self.auto_synced_user.is_some() || self.bridge.analysis().is_some() {
@@ -523,6 +526,7 @@ impl GrimForgeShell {
         if !user.is_empty() && self.active_recovery_user.as_deref() != Some(user.as_str()) {
             if let Some(prev_user) = self.active_recovery_user.take() {
                 self.bridge.storage().mark_bot_recovery_clean(&prev_user);
+                guarded_host::on_bot_stopped(&self.bot);
             }
             self.active_recovery_user = Some(user.clone());
             self.last_bot_running = self.bot.runner.is_running();
@@ -557,6 +561,7 @@ impl GrimForgeShell {
             } else {
                 // Normal stop by user -> mark clean so playing manually afterwards never false-alarms.
                 self.bridge.storage().mark_bot_recovery_clean(&user);
+                guarded_host::on_bot_stopped(&self.bot);
             }
             self.last_bot_running = bot_running_now;
         }

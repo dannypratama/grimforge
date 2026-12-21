@@ -107,14 +107,17 @@ impl BotManagerWindow {
                         && let Some(pick) = &self.pick_gbot
                         && let Some(path) = pick()
                     {
-                        match self.bot.load_gbot_file(&path) {
-                            Ok(()) => {
+                        match self.load_gbot_file_prepared(&path) {
+                            Ok(note) => {
                                 *cfg = self.bot.runner.config();
                                 self.selected.clear();
                                 self.anchor = None;
                                 self.active_bot_file.clear();
                                 let name = file_name_or_path(&path);
-                                self.status = format!("Loaded: {name}");
+                                self.status = match note {
+                                    Some(n) if !n.is_empty() => format!("Loaded: {name} ({n})"),
+                                    _ => format!("Loaded: {name}"),
+                                };
                             }
                             Err(e) => self.status = format!("Load error: {e}"),
                         }
@@ -321,13 +324,16 @@ impl BotManagerWindow {
                     );
                     *dirty = true;
                 } else {
-                    match self.bot.load_gbot_file(&path) {
-                        Ok(()) => {
+                    match self.load_gbot_file_prepared(&path) {
+                        Ok(note) => {
                             *cfg = self.bot.runner.config();
                             self.selected.clear();
                             self.anchor = None;
                             self.active_bot_file = rel_path;
-                            self.status = format!("Loaded: {name}");
+                            self.status = match note {
+                                Some(n) if !n.is_empty() => format!("Loaded: {name} ({n})"),
+                                _ => format!("Loaded: {name}"),
+                            };
                         }
                         Err(e) => self.status = format!("Load error: {e}"),
                     }
@@ -346,13 +352,16 @@ impl BotManagerWindow {
                     );
                     *dirty = true;
                 } else {
-                    match self.bot.load_gbot_str(entry.file_name, entry.json) {
-                        Ok(()) => {
+                    match self.load_gbot_str_prepared(entry.file_name, entry.json) {
+                        Ok(note) => {
                             *cfg = self.bot.runner.config();
                             self.selected.clear();
                             self.anchor = None;
                             self.active_bot_file = entry.rel_path.to_string();
-                            self.status = format!("Loaded: {}", entry.name);
+                            self.status = match note {
+                                Some(n) if !n.is_empty() => format!("Loaded: {} ({n})", entry.name),
+                                _ => format!("Loaded: {}", entry.name),
+                            };
                         }
                         Err(e) => self.status = format!("Load error: {e}"),
                     }

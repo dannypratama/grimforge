@@ -11,6 +11,7 @@ pub mod gbot;
 pub mod loadout;
 pub mod prerequisites;
 pub mod protocol_recorder;
+pub mod relogin;
 pub mod session;
 pub mod synergy;
 pub mod telemetry;
@@ -70,11 +71,13 @@ pub use events::{
     parse_artix_calendar_html,
 };
 pub use gbot::{
-    AdaptiveCombatTier, BotAdaptContext, CompiledBotResult, CompiledBotSummary, DailySkipReason,
-    EvaluatedDailyTask, GbotValidationResult, MissionReadiness, compile_daily_bundle,
-    compile_mission_spec, detect_adaptive_combat_tier, evaluate_daily_tasks,
-    evaluate_mission_readiness, find_matching_server_boosts, inspect_cmd_packet_safety, patch_gbot,
-    validate_gbot,
+    AdaptiveCombatTier, AppliedOptionsGuard, BotAdaptContext, BotCategory, CompiledBotResult,
+    CompiledBotSummary, DailySkipReason, EvaluatedDailyTask, GbotNormalizationReport,
+    GbotValidationResult, MissionReadiness, PrepareGbotOptions, PreparedGbot, UserBotOptionPrefs,
+    apply_options_guard, classify_bot_story, compile_daily_bundle, compile_mission_spec,
+    detect_adaptive_combat_tier, evaluate_daily_tasks, evaluate_mission_readiness,
+    find_matching_server_boosts, inspect_cmd_packet_safety, normalize_gbot_for_engine, patch_gbot,
+    prepare_gbot_for_engine, validate_gbot,
 };
 pub use loadout::{
     BagBreakdown, EffectiveMultipliers, EnhancementCandidate, GearReadiness, GearSlot,
@@ -88,6 +91,10 @@ pub use prerequisites::{
 pub use protocol_recorder::{
     ProtocolDumpProvenance, ProtocolRecordLog, RecordedItemEnhancement, RecordedQuest,
     RecordedShop, RecordedShopItem,
+};
+pub use relogin::{
+    CANONICAL_SERVERS, PRIMARY_SERVERS, RELOGIN_TIER_TIMEOUT, ReloginPollDecision,
+    TieredReloginState, build_relogin_tier_order, should_allow_relogin,
 };
 pub use session::{
     ACTIVE_GAP_CAP_SECS, AQW_GOLD_CAP, DropItemStat, NEAR_CAP_GOLD_THRESHOLD, NEAR_CAP_MIN_STACK,

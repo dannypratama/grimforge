@@ -238,13 +238,17 @@ fn reload_recovered_bot(
         return;
     };
 
-    match bot.load_gbot_str(&meta.bot_name, &contents) {
-        Ok(()) => {
+    match crate::gbot_gate::prepare_and_load_gbot_str(bot, &meta.bot_name, &contents, None) {
+        Ok(prepared) => {
             state.last_loaded_bot_path = meta.file_path.clone();
+            let note = prepared
+                .status_note()
+                .map(|n| format!(" [{n}]"))
+                .unwrap_or_default();
             bridge.push_toast(
                 ToastLevel::Info,
                 format!(
-                    "Reloaded '{}' from {source_note} for review (not started).",
+                    "Reloaded '{}' from {source_note}{note} for review (not started).",
                     meta.bot_name
                 ),
             );
@@ -352,15 +356,24 @@ fn show_quick_load_bots_card(
                         ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
                         if aqw_secondary_button(ui, "Load", false, vec2(46.0, 20.0)).clicked() {
                             match std::fs::read_to_string(&entry.path) {
-                                Ok(raw) => match bot.load_gbot_str(&entry.display_name, &raw) {
-                                    Ok(()) => {
+                                Ok(raw) => match crate::gbot_gate::prepare_and_load_gbot_str(
+                                    bot,
+                                    &entry.display_name,
+                                    &raw,
+                                    None,
+                                ) {
+                                    Ok(prepared) => {
                                         state.last_loaded_bot_path =
                                             Some(entry.path.to_string_lossy().to_string());
+                                        let note = prepared
+                                            .status_note()
+                                            .map(|n| format!(" [{n}]"))
+                                            .unwrap_or_default();
                                         bridge.push_toast(
                                             ToastLevel::Success,
                                             format!(
-                                                "Loaded '{}' into Bot Manager (ready to review/start).",
-                                                entry.display_name
+                                                "Loaded '{}'{} into Bot Manager (ready to review/start).",
+                                                entry.display_name, note
                                             ),
                                         );
                                     }

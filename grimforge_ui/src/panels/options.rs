@@ -221,6 +221,16 @@ fn show_gameplay_tab(
     });
 
     if changed {
+        let mut prefs = crate::guarded_host::user_prefs_for_bot(bot);
+        prefs.provoke_monsters = opts.provoke_monsters;
+        prefs.lag_killer = opts.lag_killer;
+        prefs.hide_players = opts.hide_players;
+        prefs.disable_animations = opts.disable_animations;
+        prefs.walk_speed_enabled = opts.walk_speed_enabled;
+        prefs.walk_speed = opts.walk_speed.clamp(1, 99);
+        crate::guarded_host::sync_user_prefs(bot, prefs);
+        let state_arc = crate::guarded_host::shared_guard_state(bot);
+        state_arc.lock().effective_skip_cutscenes = Some(opts.skip_cutscenes);
         bot.apply_live_options(opts);
     }
 }
@@ -352,6 +362,9 @@ fn show_grimforge_prefs_tab(
                 let active = state.preferences.preferred_server.eq_ignore_ascii_case(srv);
                 if aqw_secondary_button(ui, srv, active, vec2(86.0, 22.0)).clicked() && !active {
                     state.preferences.preferred_server = srv.to_string();
+                    let mut gp = crate::guarded_host::user_prefs_for_bot(bot);
+                    gp.preferred_server = srv.to_string();
+                    crate::guarded_host::sync_user_prefs(bot, gp);
                     prefs_changed = true;
                 }
             }

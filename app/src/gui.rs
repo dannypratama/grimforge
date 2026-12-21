@@ -167,6 +167,18 @@ impl RuffleGui {
         shell.sync_locale_tag(&lang_tag);
         if let Some(active_ui) = self.tab_uis.get_mut(&tab_id) {
             active_ui.set_nav_labels(nav_labels_for(shell.strings()));
+            let prep_bot = bot.clone();
+            active_ui.set_gbot_preparer(Some(Arc::new(move |name, raw| {
+                grimforge_ui::gbot_gate::prepare_gbot_for_bot(&prep_bot, name, raw, None).map(
+                    |prepared| {
+                        let status_note = prepared.status_note();
+                        grimlite_egui::PreparedGbotPayload {
+                            json: prepared.json,
+                            status_note,
+                        }
+                    },
+                )
+            })));
         }
         self.tab_locales.insert(tab_id, lang_tag);
         self.tab_shells.insert(tab_id, shell);

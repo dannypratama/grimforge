@@ -909,22 +909,27 @@ pub(crate) fn apply_patch(
     };
     match patch_gbot(raw_val, &ctx) {
         Ok(compiled) => match serde_json::to_string_pretty(&compiled.gbot) {
-            Ok(pretty) => match bot.load_gbot_str(name, &pretty) {
-                Ok(()) => {
-                    let mut msg = format!(
-                        "Patched `{name}` ({}) and loaded into Bot.",
-                        compiled.summary.chosen_class.as_deref().unwrap_or("keep")
-                    );
-                    if !compiled.summary.sanitized_replacements.is_empty() {
-                        msg.push_str(&format!(
-                            " [{}]",
-                            compiled.summary.sanitized_replacements.join("; ")
-                        ));
+            Ok(pretty) => {
+                match crate::gbot_gate::prepare_and_load_gbot_str(bot, name, &pretty, None) {
+                    Ok(prepared) => {
+                        let mut msg = format!(
+                            "Patched `{name}` ({}) and loaded into Bot.",
+                            compiled.summary.chosen_class.as_deref().unwrap_or("keep")
+                        );
+                        if let Some(note) = prepared.status_note() {
+                            msg.push_str(&format!(" [{note}]"));
+                        }
+                        if !compiled.summary.sanitized_replacements.is_empty() {
+                            msg.push_str(&format!(
+                                " [{}]",
+                                compiled.summary.sanitized_replacements.join("; ")
+                            ));
+                        }
+                        bridge.set_ready_message(msg);
                     }
-                    bridge.set_ready_message(msg);
+                    Err(err) => bridge.set_error_message(err),
                 }
-                Err(err) => bridge.set_error_message(err),
-            },
+            }
             Err(err) => bridge.set_error_message(err.to_string()),
         },
         Err(err) => bridge.set_error_message(err.to_string()),

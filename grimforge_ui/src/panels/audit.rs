@@ -452,7 +452,7 @@ fn show_daily_hub_card(
             ui.add_enabled_ui(!eligible_selected.is_empty(), |ui| {
                 if aqw_primary_button(ui, &build_lbl, vec2(148.0, 21.0))
                     .on_hover_text(
-                        "Compiles a non-looping .gbot for checked verified dailies (stops cleanly via CmdStopBot; auto-skips owned, maxed, member-locked, and manual dailies).",
+                        "Compiles a non-looping .gbot for checked verified dailies (stops cleanly via CmdStop; auto-skips owned, maxed, member-locked, and manual dailies).",
                     )
                     .clicked()
                 {
@@ -471,12 +471,21 @@ fn show_daily_hub_card(
                         Ok(compiled) => {
                             let pretty = serde_json::to_string_pretty(&compiled.gbot)
                                 .unwrap_or_else(|_| "{}".to_string());
-                            match bot.load_gbot_str("grimforge_daily_bundle.gbot", &pretty) {
-                                Ok(()) => {
+                            match crate::gbot_gate::prepare_and_load_gbot_str(
+                                bot,
+                                "grimforge_daily_bundle.gbot",
+                                &pretty,
+                                Some(false),
+                            ) {
+                                Ok(prepared) => {
+                                    let note = prepared
+                                        .status_note()
+                                        .map(|n| format!(" [{n}]"))
+                                        .unwrap_or_default();
                                     bridge.push_toast(
                                         ToastLevel::Success,
                                         format!(
-                                            "Built & loaded Daily .gbot ({} daily task(s), non-looping) into Bot Manager.",
+                                            "Built & loaded Daily .gbot ({} daily task(s), non-looping){note} into Bot Manager.",
                                             eligible_selected.len()
                                         ),
                                     );
@@ -2316,9 +2325,21 @@ fn show_builder_tab(
                             .unwrap_or_else(|_| "{}".to_string())
                     });
                     let bot_name = format!("{}.gbot", state.selected_mission_id);
-                    match bot.load_gbot_str(&bot_name, &raw_json) {
-                        Ok(()) => bridge
-                            .set_ready_message(format!("Loaded `{bot_name}` into Bot Manager.")),
+                    match crate::gbot_gate::prepare_and_load_gbot_str(
+                        bot,
+                        &bot_name,
+                        &raw_json,
+                        Some(false),
+                    ) {
+                        Ok(prepared) => {
+                            let note = prepared
+                                .status_note()
+                                .map(|n| format!(" [{n}]"))
+                                .unwrap_or_default();
+                            bridge.set_ready_message(format!(
+                                "Loaded `{bot_name}`{note} into Bot Manager."
+                            ));
+                        }
                         Err(err) => bridge.set_error_message(err),
                     }
                 }

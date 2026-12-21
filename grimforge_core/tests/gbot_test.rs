@@ -267,7 +267,7 @@ fn compiles_declarative_mission_spec_tailored_to_mid_level_account() {
         *last_cmd,
         json!({
             "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire",
-            "Name": "GRIMFORGE_PREFLIGHT_END"
+            "Label": "GRIMFORGE_PREFLIGHT_END"
         })
     );
 }
@@ -798,7 +798,7 @@ fn daily_bundle_skips_member_maxed_owned_manual_and_stops_without_looping() {
     assert!(!friends.bot_eligible);
 
     // Compiling the full daily bundle skips Void Aura (maxed), Exalted (owned), Hard Core Metals (member),
-    // and manual dailies, compiles eligible `daily-legion-dark-token`, and terminates with CmdStopBot (no loop!).
+    // and manual dailies, compiles eligible `daily-legion-dark-token`, and terminates with CmdStop (no loop!).
     let ctx = BotAdaptContext {
         catalog: &catalog,
         snapshot: &snapshot,
@@ -816,8 +816,8 @@ fn daily_bundle_skips_member_maxed_owned_manual_and_stops_without_looping() {
     assert!(
         cmds.last()
             .and_then(|c| c["$type"].as_str())
-            .is_some_and(|t| t.contains("CmdStopBot")),
-        "Daily bundle must end with CmdStopBot"
+            .is_some_and(|t| t.ends_with("CmdStop, Grimoire")),
+        "Daily bundle must end with CmdStop"
     );
     assert!(
         !cmds.iter().any(|c| c["$type"]

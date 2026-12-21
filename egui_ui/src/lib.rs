@@ -436,6 +436,7 @@ pub struct TabDescriptor {
     pub low_resource: bool,
 }
 
+pub use crate::bot_managers::{GbotPrepareFn, PreparedGbotPayload};
 pub use crate::tools::accounts::LaunchAccountSpec;
 
 /// User interaction returned by [`show_tab_bar`] or [`GrimliteUi::show_mobile`].
@@ -1099,6 +1100,10 @@ impl GrimliteUi {
     pub fn with_bots_folder_dialog(mut self, pick_folder: Option<FileDialogFn>) -> Self {
         self.bot_manager.set_bots_folder_dialog(pick_folder);
         self
+    }
+
+    pub fn set_gbot_preparer(&mut self, preparer: Option<GbotPrepareFn>) {
+        self.bot_manager.set_gbot_preparer(preparer);
     }
 
     pub fn with_mobile_perf(mut self, mobile_perf: Arc<MobilePerfState>) -> Self {

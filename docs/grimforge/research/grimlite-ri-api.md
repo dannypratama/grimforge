@@ -56,3 +56,14 @@ Usable via `flash.call(method, ...args)` in Lua:
 - **Combat & Flow:** `CmdKill`, `CmdKillFor`, `CmdShortHunt`, `CmdQuestHunt`, `CmdRest`, `CmdJoin`, `CmdMoveToCell`, `CmdAcceptQuest`, `CmdCompleteQuest`, `CmdMapItem`, `CmdLabel`, `CmdGotoLabel`, `CmdLoadBot`, `CmdReturn`, conditional `Statements` (`CmdMapIsNot`, `CmdCellIsNot`, `CmdNotInInventory`, `CmdInBank`, etc.).
 - **Servers (`v0.5.2`):** `Artix`, `Gravelyn`, `Yorumi`, `Espada`, `Twilly`, `Twig`, `Sepulchure`, `Safiria`, `Galanoth`, `Alteon`, `Swordhaven (EU)`, `Sir Ver`, `Yokai (SEA)`.
 - **Auto Quest:** Grimlite Ri `v0.5.2` automatically serializes quest accept-first priority before running the first bot command.
+
+---
+
+## 5. v0.9 Phase 1 Read-Only Upstream Audit Findings (2026-12-22)
+- **`ExitCombatBeforeQuest` (`bot/src/commands/quest.rs:484-529`):** Safe. `exit_combat_in_place` calls `cancelTarget` and `moveToCell` using the player's **current cell** (fallback `"Enter"`) and current pad (fallback `"Spawn"`), **never** fake cell `"Blank"`. Skipped cleanly when Maid is running. Per Q12, `normalize_gbot_for_engine` preserves `ExitCombatBeforeQuest`.
+- **`CmdQuestCompleted` (`bot/src/commands/statements.rs:102-109`):** Evaluates Flash `canCompleteQuest(quest_id)` (ready to turn in), **not** `isQuestCompletedOnce(quest_id)` (completed historically). Safe for `CmdKillFor` empty-`ItemName` loop expansion.
+- **`CmdQuestHunt` (`bot/src/commands/combat.rs:208-248`):** Accepts `quest_id` if `> 0`, ensures map/cell/pad, loops kills until `canCompleteQuest(quest_id)` (or item quantities when `quest_id <= 0`), then calls `complete_quest(quest_id, -1, 1)`.
+- **`StatementCommand` consumption (`bot/src/commands/mod.rs:214-226`):** Returns `idx + 1` when true, `idx + 2` when false (always consumes exactly one following command). When normalizing a `CmdKillFor` loop that immediately follows a statement, GrimForge wraps it in a `CmdGotoLabel <uniq>_START` / `CmdGotoLabel <uniq>_END` pair so conditional skipping remains exact without inverting the statement.
+- **`CmdGotoLabel` field name (`bot/src/engine/gbot.rs:1379-1381`):** Upstream reads `"Label"` only (not `"Name"`). Fixed in `compile_mission_spec` and normalized for legacy scripts.
+- **`CmdStop` (`bot/src/engine/gbot.rs:1458`):** Upstream recognizes `"CmdStop"` only (`"CmdStopBot"` became `BotCommand::Unknown`). Fixed in `compile_daily_bundle` and normalized in `normalize_gbot_for_engine`.
+- **Note on `exit_combat_to_blank` (`bot/src/commands/mod.rs:117-129`):** Only used before `Join` map transitions in upstream (read-only, untouched).
