@@ -3,12 +3,12 @@
   "id": "rep-blacksmithing",
   "name": "Blacksmithing Rep (Forge Rank 4 -> 10)",
   "category": "reputation",
-  "description": "Farm Blacksmithing Reputation in /join hydrachallenge ('For Science!', Quest 8736) to unlock all Forge Helm, Cape, and Weapon quests.",
+  "description": "Farm Blacksmithing Reputation via 'Monster Machining' (Quest 8736, 2,500 Rep/turn-in) by collecting Hydra Scale Piece x75 (/join hydrachallenge), Monster Trophy x15 (/join towerofdoom), and Creature Shard x1 (/join maul).",
   "provenance": {
     "verified": false,
     "source": "wiki",
-    "verifiedAt": "2026-12-15",
-    "notes": "Equip Rep Boost + +25% Rep gear; requires Level 60+ for smooth Hydra Challenge clears."
+    "verifiedAt": "2026-12-22",
+    "notes": "Quest 8736 ('Monster Machining', Cysero's Forge in /join forge) requires Hydra Scale Piece x75, Monster Trophy x15, and Creature Shard x1. Equip Rep Boost + +25% Rep gear; requires Level 60+ for Hydra Challenge."
   },
   "role": "farm",
   "recommendedPreset": "rep",
@@ -18,10 +18,16 @@
   "cell": "h25",
   "pad": "Left",
   "quests": [8736],
-  "drops": ["Hydra Scale"],
+  "drops": ["Hydra Scale Piece", "Monster Trophy", "Creature Shard"],
   "steps": [
+    { "type": "acceptQuest", "questId": 8736 },
     { "type": "ensureMap", "map": "hydrachallenge", "cell": "h25", "pad": "Left" },
     { "type": "ensureCell", "cell": "h25", "pad": "Left" },
-    { "type": "kill", "monster": "*" }
+    { "type": "killFor", "monster": "*", "itemName": "Hydra Scale Piece", "quantity": "75", "isTemp": false },
+    { "type": "ensureMap", "map": "towerofdoom", "cell": "Enter", "pad": "Spawn" },
+    { "type": "killFor", "monster": "*", "itemName": "Monster Trophy", "quantity": "15", "isTemp": false },
+    { "type": "ensureMap", "map": "maul", "cell": "r3", "pad": "Down" },
+    { "type": "killFor", "monster": "Creature Creation", "itemName": "Creature Shard", "quantity": "1", "isTemp": false },
+    { "type": "completeQuest", "questId": 8736 }
   ]
 }
