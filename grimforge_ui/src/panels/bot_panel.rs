@@ -484,6 +484,18 @@ fn show_smart_bot_library_card(
                                                 "tip: {ac_cnt} unprotected AC item(s)"
                                             ));
                                         }
+                                        if let Some(sr) = res.story_resume
+                                            && !sr.skipped_qids.is_empty()
+                                        {
+                                            let next_s = sr
+                                                .resume_qid
+                                                .map(|q| format!("Q{q}"))
+                                                .unwrap_or_else(|| "end".to_string());
+                                            details.push(format!(
+                                                "Story Resume: skipped {} quest(s), resuming at {next_s}",
+                                                sr.skipped_qids.len()
+                                            ));
+                                        }
                                         let suffix = if details.is_empty() {
                                             String::new()
                                         } else {

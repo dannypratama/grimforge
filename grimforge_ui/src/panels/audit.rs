@@ -600,6 +600,7 @@ fn show_overview_tab(
     // First-Run Quickstart Checklist (3 contextual steps, auto-checks & dismissable to storage.rs)
     if let Some(cat) = catalog {
         show_daily_hub_card(ui, bot, cat, bridge, data, state);
+        show_next_best_bot_card(ui, bot, cat, bridge, data, state, output);
     }
 
     if !state.preferences.quickstart_dismissed {
@@ -1668,6 +1669,140 @@ fn tri_state_color(status: TriState) -> Color32 {
     }
 }
 
+fn cached_bot_links() -> &'static grimforge_core::BotLinksCatalog {
+    static LINKS: std::sync::OnceLock<grimforge_core::BotLinksCatalog> = std::sync::OnceLock::new();
+    LINKS.get_or_init(grimforge_core::load_embedded_bot_links)
+}
+
+fn load_resolved_bot_for_review(
+    bot: &Arc<Bot>,
+    cat: &Arc<GameCatalog>,
+    bridge: &FlashBridge,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    entry_index: usize,
+    output: &mut ShellOutput,
+) {
+    let Some(indexed) = state.bot_pack_entries.get(entry_index).cloned() else {
+        bridge.push_toast(
+            ToastLevel::Warning,
+            "Bot entry is no longer indexed; click Rescan.",
+        );
+        return;
+    };
+    let e = &indexed.entry;
+    match crate::gbot_gate::hydrate_and_load_gbot_file(
+        bot,
+        std::path::Path::new(&indexed.path),
+        &e.name,
+        Some(e.is_story),
+        e.recommended_role,
+        state.preferences.auto_adapt_bot_on_load,
+        Some(cat.as_ref()),
+        Some(&data.snapshot),
+        Some(&state.preferences),
+        Some(&data.loadouts),
+    ) {
+        Ok(res) => {
+            state.last_loaded_bot_path = Some(indexed.path.clone());
+            let mut details = Vec::new();
+            if let Some(cls) = res.adapted_class {
+                details.push(format!("class: {cls}"));
+            }
+            if let Some(sr) = res.story_resume
+                && !sr.skipped_qids.is_empty()
+            {
+                let next_s = sr
+                    .resume_qid
+                    .map(|q| format!("Q{q}"))
+                    .unwrap_or_else(|| "end".to_string());
+                details.push(format!(
+                    "resumed at {next_s} (skipped {})",
+                    sr.skipped_qids.len()
+                ));
+            }
+            let suffix = if details.is_empty() {
+                String::new()
+            } else {
+                format!(" [{}]", details.join(" | "))
+            };
+            bridge.push_toast(
+                ToastLevel::Success,
+                format!("Loaded '{}'{} for review (not started).", e.name, suffix),
+            );
+            output.switch_panel = Some(RailPanel::Bot);
+        }
+        Err(err) => {
+            bridge.push_toast(
+                ToastLevel::Error,
+                format!("Failed to load '{}': {err}", e.name),
+            );
+        }
+    }
+}
+
+fn show_next_best_bot_card(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    cat: &Arc<GameCatalog>,
+    bridge: &FlashBridge,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    output: &mut ShellOutput,
+) {
+    if state.bot_pack_entries.is_empty() {
+        return;
+    }
+    let pack_entries: Vec<grimforge_core::BotPackEntry> = state
+        .bot_pack_entries
+        .iter()
+        .map(|i| i.entry.clone())
+        .collect();
+    let tree = evaluate_prerequisite_tree(
+        cat,
+        &data.snapshot,
+        &state.preferences,
+        data.enhancements.reference_level,
+        data.audit.is_legion_member,
+    );
+    let Some(best) =
+        grimforge_core::resolve_next_best_bot(cached_bot_links(), &tree, &pack_entries)
+    else {
+        return;
+    };
+    let best_idx = best.entry_index;
+    let bot_name = best.entry.name.clone();
+    let target_label = best.target_label;
+    let reason = best.reason;
+
+    section_header(ui, "NEXT BEST BOT");
+    aqw_card(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+            ui.label(
+                RichText::new(&bot_name)
+                    .size(12.0)
+                    .strong()
+                    .color(AqwPalette::GOLD_TEXT),
+            );
+            pill(ui, &target_label, AqwPalette::CLASS_CYAN);
+            if aqw_primary_button(ui, "Adapt & Run Bot", vec2(120.0, 22.0))
+                .on_hover_text("Hydrates with your best class/boosts and opens the Bot panel for review (never auto-starts).")
+                .clicked()
+            {
+                load_resolved_bot_for_review(bot, cat, bridge, data, state, best_idx, output);
+            }
+        });
+        if !reason.is_empty() {
+            ui.label(
+                RichText::new(format!("Matched via: {reason}"))
+                    .size(10.0)
+                    .color(AqwPalette::TEXT_MUTED),
+            );
+        }
+    });
+}
+
 #[allow(clippy::too_many_arguments)]
 fn show_prerequisite_tree_section(
     ui: &mut Ui,
@@ -1719,11 +1854,87 @@ fn show_prerequisite_tree_section(
             }
         });
 
-        aqw_checkbox(
-            ui,
-            &mut state.prereq_hide_completed,
-            "Hide Completed Targets",
-        );
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(8.0, 3.0);
+            aqw_checkbox(
+                ui,
+                &mut state.prereq_hide_completed,
+                "Hide Completed Targets",
+            );
+            if aqw_secondary_button(ui, "Check Story Progress (Live)", false, vec2(174.0, 21.0))
+                .on_hover_text("Queries live Flash isQuestCompletedOnce() for story nodes linked to your bot pack.")
+                .clicked()
+            {
+                if !bot.is_logged_in() {
+                    bridge.push_toast(
+                        ToastLevel::Warning,
+                        "Log in first to check live story progress.",
+                    );
+                } else {
+                    let pack_entries: Vec<grimforge_core::BotPackEntry> = state
+                        .bot_pack_entries
+                        .iter()
+                        .map(|i| i.entry.clone())
+                        .collect();
+                    let links = cached_bot_links();
+                    let mut verified_count = 0usize;
+                    let mut changed = false;
+                    for target in &tree {
+                        for node in &target.nodes {
+                            if node.status != TriState::ManualCheck {
+                                continue;
+                            }
+                            let Some(story_id) = node.story_id.as_deref() else {
+                                continue;
+                            };
+                            let Some(matched) = grimforge_core::resolve_bot_for_target(
+                                links,
+                                story_id,
+                                &node.label,
+                                (!target.action_map.trim().is_empty())
+                                    .then_some(target.action_map.as_str()),
+                                &pack_entries,
+                            ) else {
+                                continue;
+                            };
+                            if matched.entry.completion_quest_ids.is_empty() {
+                                continue;
+                            }
+                            let done_set = crate::gbot_gate::query_completed_quests_live(
+                                bot,
+                                &matched.entry.completion_quest_ids,
+                            );
+                            if matched
+                                .entry
+                                .completion_quest_ids
+                                .iter()
+                                .all(|q| done_set.contains(q))
+                            {
+                                verified_count += 1;
+                                grimforge_core::set_story_completed(
+                                    &mut state.preferences,
+                                    story_id,
+                                    true,
+                                );
+                                changed = true;
+                            }
+                        }
+                    }
+                    if changed {
+                        let user = state.preferences.username.clone();
+                        if !user.trim().is_empty() {
+                            let _ = bridge.storage().save_preferences(&user, &state.preferences);
+                        }
+                    }
+                    bridge.push_toast(
+                        ToastLevel::Info,
+                        format!(
+                            "Live story check complete: {verified_count} saga(s) verified complete."
+                        ),
+                    );
+                }
+            }
+        });
 
         let mut story_toggles: Vec<(String, bool)> = Vec::new();
         let mut shown_count = 0usize;
@@ -1771,6 +1982,41 @@ fn show_prerequisite_tree_section(
                         }
                     }
                     pill(ui, &progress_badge, status_col);
+                    if !is_completed && !state.bot_pack_entries.is_empty() {
+                        let pack_entries: Vec<grimforge_core::BotPackEntry> = state
+                            .bot_pack_entries
+                            .iter()
+                            .map(|i| i.entry.clone())
+                            .collect();
+                        if let Some(matched) = grimforge_core::resolve_bot_for_target(
+                            cached_bot_links(),
+                            &target.id,
+                            &target.name,
+                            (!target.action_map.trim().is_empty())
+                                .then_some(target.action_map.as_str()),
+                            &pack_entries,
+                        ) {
+                            let matched_idx = matched.entry_index;
+                            let bot_tip = format!(
+                                "Load '{}' via Live Account Hydrator (no auto-start)",
+                                matched.entry.name
+                            );
+                            if aqw_secondary_button(ui, "Run Bot", false, vec2(62.0, 21.0))
+                                .on_hover_text(bot_tip)
+                                .clicked()
+                            {
+                                load_resolved_bot_for_review(
+                                    bot,
+                                    cat,
+                                    bridge,
+                                    data,
+                                    state,
+                                    matched_idx,
+                                    output,
+                                );
+                            }
+                        }
+                    }
                 });
 
                 if expanded {

@@ -563,6 +563,22 @@ impl GrimForgeShell {
                 // Normal stop by user -> mark clean so playing manually afterwards never false-alarms.
                 self.bridge.storage().mark_bot_recovery_clean(&user);
                 guarded_host::on_bot_stopped(&self.bot);
+                // Auto Re-Audit on clean stop while InGame and out of combat (v0.9 Phase 3).
+                if snap.logged_in
+                    && snap.state != 2
+                    && !self.bridge.is_busy()
+                    && let Some(cat) = self.catalog.as_ref()
+                {
+                    self.bridge.spawn_sync_account(
+                        Arc::clone(&self.bot),
+                        Arc::clone(cat),
+                        self.state.preferences.clone(),
+                        false,
+                        ctx.clone(),
+                    );
+                    self.bridge
+                        .push_toast(ToastLevel::Info, "Bot finished — account re-audited.");
+                }
             }
             self.last_bot_running = bot_running_now;
         }

@@ -4,10 +4,12 @@
 use crate::guarded_host;
 use grimforge_core::{
     AccountPreferences, BotAdaptContext, GameCatalog, LoadoutBundle, NormalizedSnapshot,
-    PrepareGbotOptions, PreparedGbot, PresetKey, RoleKey, compute_bag_breakdown, patch_gbot,
-    prepare_gbot_for_engine,
+    PrepareGbotOptions, PreparedGbot, PresetKey, RoleKey, StoryResumeReport, compute_bag_breakdown,
+    detect_story_segment_qids, patch_gbot, prepare_gbot_for_engine, prune_completed_story_segments,
 };
 use grimlite_bot::Bot;
+use grimlite_bot::host::FlashArg;
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -17,6 +19,36 @@ pub struct HydratedLoadResult {
     pub adapted_class: Option<String>,
     pub attached_boosts_count: usize,
     pub ac_sweep_hint: Option<usize>,
+    pub story_resume: Option<StoryResumeReport>,
+}
+
+/// Queries live Flash `isQuestCompletedOnce(qid)` for each positive quest ID in `qids`.
+///
+/// Safe offline fallback: returns an empty set if not logged in or Flash is unavailable.
+#[must_use]
+pub fn query_completed_quests_live(bot: &Arc<Bot>, qids: &[i64]) -> HashSet<i64> {
+    let mut done = HashSet::new();
+    if qids.is_empty() || !bot.is_logged_in() {
+        return done;
+    }
+    let Some(flash) = bot.flash() else {
+        return done;
+    };
+    for &qid in qids {
+        if qid <= 0 {
+            continue;
+        }
+        let Ok(qid_i32) = i32::try_from(qid) else {
+            continue;
+        };
+        if flash
+            .call_bool("isQuestCompletedOnce", &[FlashArg::from(qid_i32)])
+            .unwrap_or(false)
+        {
+            done.insert(qid);
+        }
+    }
+    done
 }
 
 /// Reads a `.gbot` read-only, optionally runs the in-memory Live Account Hydrator (`patch_gbot`
@@ -39,7 +71,7 @@ pub fn hydrate_and_load_gbot_file(
 ) -> Result<HydratedLoadResult, String> {
     let raw = std::fs::read_to_string(path).map_err(|e| format!("read error: {e}"))?;
 
-    let (payload, adapted_class, attached_boosts_count, ac_sweep_hint) = if auto_adapt
+    let (mut payload, adapted_class, attached_boosts_count, ac_sweep_hint) = if auto_adapt
         && let (Some(cat), Some(snap), Some(prefs), Some(lo)) =
             (catalog, snapshot, preferences, loadouts)
         && let Ok(raw_val) = serde_json::from_str::<serde_json::Value>(&raw)
@@ -77,6 +109,34 @@ pub fn hydrate_and_load_gbot_file(
         (raw, None, 0, None)
     };
 
+    // Smart Story Resume (v0.9 Phase 3): prune completed story quest segments in memory only.
+    let story_resume = if explicit_story_hint == Some(true)
+        && bot.is_logged_in()
+        && let Ok(mut val) = serde_json::from_str::<serde_json::Value>(&payload)
+    {
+        let seg_qids = detect_story_segment_qids(&val);
+        if seg_qids.is_empty() {
+            None
+        } else {
+            let completed = query_completed_quests_live(bot, &seg_qids);
+            let report = prune_completed_story_segments(&mut val, &completed);
+            if report.all_completed {
+                return Err(format!(
+                    "Story already completed ({} quest(s) finished).",
+                    report.detected_qids.len()
+                ));
+            }
+            if report.removed_commands > 0
+                && let Ok(pruned) = serde_json::to_string_pretty(&val)
+            {
+                payload = pruned;
+            }
+            Some(report)
+        }
+    } else {
+        None
+    };
+
     let prepared = prepare_and_load_gbot_str(bot, display_name, &payload, explicit_story_hint)?;
     bot.runner.set_loaded_path(Some(path));
     Ok(HydratedLoadResult {
@@ -84,6 +144,7 @@ pub fn hydrate_and_load_gbot_file(
         adapted_class,
         attached_boosts_count,
         ac_sweep_hint,
+        story_resume,
     })
 }
 

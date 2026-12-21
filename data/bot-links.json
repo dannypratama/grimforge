@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "source": "curated-advisory",
+    "verified": false,
+    "verifiedAt": "2026-12-22",
+    "notes": "Advisory keyword/map mapping linking GrimForge prerequisite targets to live BotPackEntry metadata. Zero hardcoded paths and zero guessed QuestIDs."
+  },
+  "links": [
+    {
+      "targetId": "class-lr",
+      "label": "Legion Revenant",
+      "keywords": ["legion revenant", "fealty"],
+      "maps": ["revenant"],
+      "preferredCategories": ["10_GrimForge_Originals", "02_Endgame", "03_Classes"]
+    },
+    {
+      "targetId": "class-vhl",
+      "label": "Void HighLord",
+      "keywords": ["void highlord", "vhl", "roentgenium"],
+      "maps": ["tercessuinotlim"],
+      "preferredCategories": ["02_Endgame", "03_Classes"]
+    },
+    {
+      "targetId": "class-cav",
+      "label": "Chaos Avenger",
+      "keywords": ["chaos avenger", "champion drakath"],
+      "maps": ["championdrakath", "mountdoomskull"],
+      "preferredCategories": ["01_Storylines", "02_Endgame", "03_Classes"]
+    },
+    {
+      "targetId": "class-archmage",
+      "label": "ArchMage",
+      "keywords": ["archmage"],
+      "maps": ["archmage"],
+      "preferredCategories": ["02_Endgame", "03_Classes"]
+    },
+    {
+      "targetId": "class-vdk",
+      "label": "Verus DoomKnight",
+      "keywords": ["verus doomknight", "vdk", "terminatemple"],
+      "maps": ["terminatemple"],
+      "preferredCategories": ["02_Endgame", "03_Classes"]
+    },
+    {
+      "targetId": "forge-vim",
+      "label": "Forge Helm (Vim)",
+      "keywords": ["vim", "forge helm", "blacksmithing"],
+      "maps": ["forge"],
+      "preferredCategories": ["02_Endgame", "04_Reputation"]
+    },
+    {
+      "targetId": "forge-pneuma",
+      "label": "Forge Helm (Pneuma)",
+      "keywords": ["pneuma", "forge helm", "blacksmithing"],
+      "maps": ["forge"],
+      "preferredCategories": ["02_Endgame", "04_Reputation"]
+    },
+    {
+      "targetId": "forge-valiance",
+      "label": "Forge Weapon (Valiance)",
+      "keywords": ["valiance", "drakath", "chaos"],
+      "maps": ["forge", "mountdoomskull"],
+      "preferredCategories": ["02_Endgame", "01_Storylines"]
+    },
+    {
+      "targetId": "forge-elysium",
+      "label": "Forge Weapon (Elysium)",
+      "keywords": ["elysium", "forge"],
+      "maps": ["forge", "archmage"],
+      "preferredCategories": ["02_Endgame"]
+    },
+    {
+      "targetId": "forge-arcana",
+      "label": "Forge Weapon (Arcana's Concerto)",
+      "keywords": ["arcana", "darkon", "astravia"],
+      "maps": ["astravia", "ultradarkon"],
+      "preferredCategories": ["01_Storylines", "02_Endgame"]
+    },
+    {
+      "targetId": "forge-dauntless",
+      "label": "Forge Weapon (Dauntless)",
+      "keywords": ["dauntless", "malgor", "shadowlord"],
+      "maps": ["shadowbattleon", "ultraspeaker"],
+      "preferredCategories": ["01_Storylines", "02_Endgame"]
+    },
+    {
+      "targetId": "forge-ravenous",
+      "label": "Forge Weapon (Ravenous)",
+      "keywords": ["ravenous", "fiendshard", "nulgath"],
+      "maps": ["fiendshard", "tercessuinotlim"],
+      "preferredCategories": ["02_Endgame", "01_Storylines"]
+    },
+    {
+      "targetId": "forge-acheron",
+      "label": "Forge Weapon (Acheron)",
+      "keywords": ["acheron", "power of darkness"],
+      "maps": ["forge"],
+      "preferredCategories": ["02_Endgame"]
+    },
+    {
+      "targetId": "forge-penitence",
+      "label": "Forge Cape (Penitence)",
+      "keywords": ["penitence", "forge cape"],
+      "maps": ["forge"],
+      "preferredCategories": ["02_Endgame"]
+    },
+    {
+      "targetId": "forge-vainglory",
+      "label": "Forge Cape (Vainglory)",
+      "keywords": ["vainglory", "forge cape"],
+      "maps": ["forge"],
+      "preferredCategories": ["02_Endgame"]
+    },
+    {
+      "targetId": "chaos-lords-13",
+      "label": "13 Lords of Chaos Saga",
+      "keywords": ["chaos", "drakath", "mobius", "escherion"],
+      "maps": ["mountdoomskull", "mobius", "escherion"],
+      "preferredCategories": ["01_Storylines"]
+    },
+    {
+      "targetId": "elegy-of-madness",
+      "label": "Elegy of Madness Saga",
+      "keywords": ["astravia", "darkon", "elegy"],
+      "maps": ["astravia", "astraviacastle", "darkon"],
+      "preferredCategories": ["01_Storylines", "02_Endgame"]
+    }
+  ]
+}

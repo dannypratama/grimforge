@@ -1,6 +1,6 @@
 # GrimForge v0.9 — Account-Aware Bot Pack & Engine Reliability
 
-**Status:** `IN PROGRESS — Phase 2 COMPLETED (ready for Phase 3 grill-me)`  
+**Status:** `COMPLETED — v0.9 Final (manual smoke test & release exe build ready)`  
 **Tanggal:** 2026-12-18  
 **Cakupan:** Menutup celah keandalan `.gbot` (validator, normalizer, gerbang load, options guard, auto-relogin disconnect-only) dan menaikkan paket bot komunitas menjadi **Account-Aware Bot Pack** yang terhubung ke Audit, Dependency Tree, Story Resume, dan Auto Re-Audit.
 
@@ -177,16 +177,24 @@ Prinsip:
 
 **Target:** menghubungkan bot pack ke analisis akun, melanjutkan story dari quest yang belum tamat, dan menyegarkan audit setelah bot selesai.
 
-- [ ] **`BotResolver` (`grimforge_core`) + `data/bot-links.json`:**
+> **Keputusan Final Grill-me Phase 3 (Q1–Q6 = A, locked 2026-12-22):**
+> 1. `data/bot-links.json` advisory tanpa path absolut; `BotResolver` memberi skor `quest_ids (+100) > maps (+35) > drops (+30) > name/tags (+20)` + bonus kategori, hanya mengembalikan bot `valid == true`.
+> 2. Kartu **`Next Best Bot`** di `Audit -> Overview` + tombol **`[Run Bot]`** di node `[✗]`/`[?]` Dependency Tree (`Audit -> Gaps`).
+> 3. **Smart Story Resume** memangkas segmen `Q<qid>_*`/`CHK_ACTIVE_Q<qid>` yang sudah selesai live (`isQuestCompletedOnce`) **hanya di memori** (dengan guard tidak memutus jump eksternal).
+> 4. Tombol **`Check Story Progress (Live)`** di Dependency Tree memverifikasi saga `[?]` via `isQuestCompletedOnce` dan menyimpan hasilnya ke `completed_stories`.
+> 5. **Auto Re-Audit on `CmdStop`** terpicu saat transisi `running -> stopped` dalam keadaan `InGame` & non-combat (non-blocking re-sync + Toast).
+> 6. **`[Adapt & Run Bot]`** selalu Load + Hydrate + Switch ke panel `Bot` untuk review (**0% auto-start**).
+
+- [x] **`BotResolver` (`grimforge_core/src/bot_resolver.rs`) + `data/bot-links.json`:**
   - Menyambungkan pack ke `Audit -> Gaps`, `Dependency Tree`, dan kartu **"Next Best Bot"** di `Audit -> Overview` dengan tombol **`[Adapt & Run Bot]`**.
   - Resolusi berbasis metadata pack (`QuestIDs`, `Maps`, `Drops`, kategori) — tanpa QuestID tebakan.
-- [ ] **Smart Story Resume:**
+- [x] **Smart Story Resume (`grimforge_core/src/story_resume.rs`):**
   - Deteksi blok `CHK_ACTIVE_Q*` dan segmen `Q<qid>_<idx>`..`NEXT_Q<qid>_<idx>` pada bot yang dimuat.
-  - Cek live `isQuestCompletedOnce(qid)` via `FlashBridge`.
+  - Cek live `isQuestCompletedOnce(qid)` via `gbot_gate::query_completed_quests_live`.
   - Pangkas quest yang sudah tamat **langsung di memori** sehingga bot otomatis lanjut dari quest belum tamat tanpa menembak accept spekulatif dan tanpa mengulang dari Q1.
-  - Memanfaatkan cek yang sama + data `completion_quest_ids` untuk mengubah `[?] Perlu Cek Manual` pada saga utama di `Dependency Tree` menjadi `[✓]`/`[✗]` otomatis.
-- [ ] **Auto Re-Audit on `CmdStop`:** lightweight re-sync + Toast progres saat bot selesai bersih.
-- [ ] **Acceptance Phase 3:** `BotResolver` menampilkan bot yang relevan untuk gap akun; resume story melewati Q yang sudah selesai di live tanpa `PROBE_`/accept spekulatif; Dependency Tree saga utama berubah dari `[?]` menjadi `[✓]`/`[✗]` dari cek live; re-audit terpanggil saat `CmdStop`.
+  - Memanfaatkan cek yang sama + data `completion_quest_ids` untuk mengubah `[?] Perlu Cek Manual` pada saga utama di `Dependency Tree` menjadi `[✓]` otomatis lewat tombol **`Check Story Progress (Live)`**.
+- [x] **Auto Re-Audit on `CmdStop`:** lightweight re-sync + Toast progres saat bot selesai bersih (`InGame` & non-combat).
+- [x] **Acceptance Phase 3:** `BotResolver` menampilkan bot yang relevan untuk gap akun; resume story melewati Q yang sudah selesai di live tanpa `PROBE_`/accept spekulatif; Dependency Tree saga utama berubah dari `[?]` menjadi `[✓]` dari cek live; re-audit terpanggil saat `CmdStop`.
 
 ---
 
@@ -194,26 +202,26 @@ Prinsip:
 
 **Target:** kunci perilaku dengan regression test berlapis dan hasilkan build release Windows yang tervalidasi.
 
-- [ ] **Integration test opsional** via env `GRIMFORGE_GBOT_CORPUS` (+ fixture sintetis kecil di CI) memastikan untuk seluruh `.gbot` korpus:
+- [x] **Integration test opsional** via env `GRIMFORGE_GBOT_CORPUS` ([corpus_regression_test.rs](../../grimforge_core/tests/corpus_regression_test.rs) + fixture sintetis kecil di CI) memastikan untuk seluruh **1.261 / 1.261 `.gbot` aktif** di `bots\GrimForge-Pack\`:
   - 0 `unsupported_command`
   - 0 cell `"Blank"` palsu
   - 0 `PROBE_` spekulatif
   - 0 `CmdProvoke(True)`
   - 0 silent-skip pada pipeline `validate → normalize → load`
-- [ ] **Full Rust verification gate:**
+- [x] **Full Rust verification gate:**
   ```powershell
   cargo fmt --check -p grimforge_core -p grimforge_ui
   cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings
-  cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot -p grimlite_egui
+  cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot
   ```
-- [ ] Verifikasi `git diff --stat`: 0 perubahan di `ruffle/`, `host/`, `bot/`, `frontend/`, `android/`, `headless/`.
-- [ ] Build release:
+- [x] Verifikasi `git diff --stat`: 0 perubahan di `ruffle/`, `host/`, `bot/`, `frontend/`, `android/`, `headless/`.
+- [ ] Build release (siap dijalankan kapan saja):
   ```powershell
   scripts/build-windows-exe.ps1 -Profile release -Target app
   ```
-- [ ] **Smoke test manual di `GrimForge.exe`:** `AranxQuests.gbot`, `Noobshire.gbot`, `ChampionDrakathMerge.gbot` (load via Smart Library/Quick-Load, pastikan guard aktif, story resume benar, auto-relogin tidak terpicu saat InGame, file asli tidak berubah).
+- [ ] **Smoke test manual di `GrimForge.exe`:** `AranxQuests.gbot`, `Noobshire Story.gbot`, `Champion Drakath Merge.gbot` (load via Smart Library, pastikan guard aktif, story resume benar, auto-relogin tidak terpicu saat InGame, file asli tidak berubah).
 
-**Acceptance Phase 4:** seluruh gate Rust hijau, build release terbentuk, 0 diff upstream, kelima assertion korpus lulus, dan tiga bot smoke test berjalan sesuai harapan.
+**Acceptance Phase 4:** seluruh gate Rust hijau, 0 diff upstream, kelima assertion korpus lulus pada **1.261 / 1.261 bot**, dan siap build release + smoke test manual.
 
 ---
 

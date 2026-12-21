@@ -5,6 +5,7 @@
 pub mod ai_bridge;
 pub mod auditor;
 pub mod bot_pack;
+pub mod bot_resolver;
 pub mod catalog;
 pub mod enhancements;
 pub mod events;
@@ -14,6 +15,7 @@ pub mod prerequisites;
 pub mod protocol_recorder;
 pub mod relogin;
 pub mod session;
+pub mod story_resume;
 pub mod synergy;
 pub mod telemetry;
 pub mod types;
@@ -54,6 +56,10 @@ pub use auditor::{
 pub use bot_pack::{
     BotPackEntry, BotPackSearchFilter, BotPackStatusFilter, collect_bot_pack_categories,
     extract_bot_pack_metadata, filter_bot_pack_entries, parse_conversion_report_csv,
+};
+pub use bot_resolver::{
+    BotLinkRule, BotLinksCatalog, NextBestBot, ResolvedBotMatch, load_embedded_bot_links,
+    resolve_best_bot_for_query, resolve_bot_for_target, resolve_next_best_bot, score_bot_match,
 };
 pub use catalog::{
     BoostLadderCatalog, CatalogSummary, ClassConsumablesSpec, ConsumableKind,
@@ -106,6 +112,9 @@ pub use session::{
     NearCapAlerts, NearCapItemAlert, RATE_WARMUP_SECS, ServerPacketEvent, SessionMetrics,
     SessionMonitor, evaluate_near_cap_alerts, format_active_duration, format_rate_per_hour,
     kills_for_90_percent_cdf, normalize_item_lookup_key, parse_server_packet_events,
+};
+pub use story_resume::{
+    StoryResumeReport, detect_story_segment_qids, prune_completed_story_segments,
 };
 pub use synergy::{
     FollowerMaidOutput, MaidRemakeConfig, PartyAssignment, PartyRole,
