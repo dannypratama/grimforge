@@ -85,6 +85,17 @@ fn validator_v2_blocks_hard_errors_and_warns_without_silent_skip() {
     assert!(r.warnings.iter().any(|w| w.contains("AfterKills=3")));
     assert!(r.warnings.iter().any(|w| w.contains("Blank")));
     assert!(r.warnings.iter().any(|w| w.contains("CmdStopBot")));
+
+    let dynamic_goto = base_gbot(json!([
+        { "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire", "Label": "[Check]" }
+    ]));
+    let rd = validate_gbot(&dynamic_goto);
+    assert!(
+        rd.valid,
+        "dynamic variable CmdGotoLabel must be allowed as warning: {:?}",
+        rd.errors
+    );
+    assert!(rd.warnings.iter().any(|w| w.contains("dynamic_goto_label")));
 }
 
 #[test]

@@ -13,10 +13,11 @@ mod tools;
 
 use crate::ShellOutput;
 use crate::actions;
+use crate::bot_pack_index::{BotPackScanner, IndexedBotFile};
 use crate::bridge::{BridgeStatus, FlashBridge};
 use crate::i18n::Strings;
 use crate::rail::RailPanel;
-use crate::storage::{BotRecoveryMetadata, QuickLoadBotEntry};
+use crate::storage::BotRecoveryMetadata;
 use crate::theme::{
     AqwPalette, aqw_primary_button, aqw_secondary_button, display_font, paint_vertical_gradient,
 };
@@ -194,8 +195,12 @@ pub struct PanelState {
     pub session_now_secs: f64,
     pub farm_monitor_expanded: bool,
     pub quick_load_expanded: bool,
+    pub quick_load_expanded_initialized: bool,
     pub quick_load_search: String,
-    pub quick_load_bots: Vec<QuickLoadBotEntry>,
+    pub bot_pack_category_filter: Option<String>,
+    pub bot_pack_status_filter: grimforge_core::BotPackStatusFilter,
+    pub bot_pack_entries: Vec<IndexedBotFile>,
+    pub bot_pack_scanner: BotPackScanner,
     pub quick_load_scanned: bool,
     pub last_loaded_bot_path: Option<String>,
     pub pending_bot_recovery: Option<BotRecoveryMetadata>,
@@ -251,8 +256,12 @@ impl Default for PanelState {
             session_now_secs: 0.0,
             farm_monitor_expanded: false,
             quick_load_expanded: false,
+            quick_load_expanded_initialized: false,
             quick_load_search: String::new(),
-            quick_load_bots: Vec::new(),
+            bot_pack_category_filter: None,
+            bot_pack_status_filter: grimforge_core::BotPackStatusFilter::All,
+            bot_pack_entries: Vec::new(),
+            bot_pack_scanner: BotPackScanner::default(),
             quick_load_scanned: false,
             last_loaded_bot_path: None,
             pending_bot_recovery: None,

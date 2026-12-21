@@ -322,6 +322,10 @@ pub struct AccountPreferences {
     /// Storyline IDs explicitly marked completed by the player in the Tri-State Dependency Tree.
     #[serde(default)]
     pub completed_stories: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_pack_path: Option<String>,
+    #[serde(default = "default_true")]
+    pub auto_adapt_bot_on_load: bool,
 }
 
 impl AccountPreferences {
@@ -341,6 +345,8 @@ impl AccountPreferences {
             legion_member_override: None,
             fetch_live_server_boosts: true,
             completed_stories: Vec::new(),
+            bot_pack_path: None,
+            auto_adapt_bot_on_load: true,
         }
     }
 }

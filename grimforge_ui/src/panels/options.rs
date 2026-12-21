@@ -403,6 +403,35 @@ fn show_grimforge_prefs_tab(
             state.preferences.quickstart_dismissed = false;
             prefs_changed = true;
         }
+
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new("Custom Bot Pack Folder")
+                .size(11.5)
+                .color(AqwPalette::GOLD_TEXT),
+        );
+        ui.horizontal(|ui| {
+            let mut pack_path = state.preferences.bot_pack_path.clone().unwrap_or_default();
+            let input_w = (ui.available_width() - 62.0).max(120.0);
+            if aqw_text_input(ui, &mut pack_path, "e.g. D:\\AQW\\Bots (optional)", input_w)
+                .lost_focus()
+            {
+                let trimmed = pack_path.trim();
+                let next = (!trimmed.is_empty()).then(|| trimmed.to_string());
+                if next != state.preferences.bot_pack_path {
+                    state.preferences.bot_pack_path = next;
+                    state.quick_load_scanned = false;
+                    prefs_changed = true;
+                }
+            }
+            if aqw_secondary_button(ui, "Clear", false, vec2(54.0, 22.0)).clicked()
+                && state.preferences.bot_pack_path.is_some()
+            {
+                state.preferences.bot_pack_path = None;
+                state.quick_load_scanned = false;
+                prefs_changed = true;
+            }
+        });
     });
 
     // Full 19-Forge Unlocks Checklist grouped by Weapon / Helm / Cape with AE Lorepedia proc tooltips

@@ -1,6 +1,6 @@
 # GrimForge v0.9 — Account-Aware Bot Pack & Engine Reliability
 
-**Status:** `IN PROGRESS — Phase 1 COMPLETED (ready for Phase 2 grill-me)`  
+**Status:** `IN PROGRESS — Phase 2 COMPLETED (ready for Phase 3 grill-me)`  
 **Tanggal:** 2026-12-18  
 **Cakupan:** Menutup celah keandalan `.gbot` (validator, normalizer, gerbang load, options guard, auto-relogin disconnect-only) dan menaikkan paket bot komunitas menjadi **Account-Aware Bot Pack** yang terhubung ke Audit, Dependency Tree, Story Resume, dan Auto Re-Audit.
 
@@ -150,17 +150,26 @@ Prinsip:
 
 **Target:** satu pengalaman pustaka bot komunitas yang searchable, account-aware, dan bebas file pack di repo/binary.
 
-- [ ] **Auto-discover folder pack:** `bots/community-pack/` + custom path di `Options -> GrimForge`; tidak ada file pack yang di-commit ke Git/binary (ADR-0004).
-- [ ] **`bot_pack_index.json` lokal (cache/index di storage user, bukan di repo):** kategori folder, `Maps`, `QuestIDs`, `Drops`, `Author`, `Description`/`Tags`/`Note:`, serta status Validator 2.0 (`valid`, warning count, normalized count). `completion_quest_ids` dibaca **opsional** dari `conversion_report.csv` di folder pack; bila CSV tidak tersedia, fallback ke Quest ID terakhir pada segmen `Q<qid>_*`.
-- [ ] **Smart Bot Library** — upgrade panel `Bot` menjadi satu tampilan seragam (tanpa pembagian tier):
+> **Keputusan Final Grill-me Phase 2 (Q1–Q7 = A, locked 2026-12-22):**
+> 1. Auto-discover `bots/community-pack/` + `bots/` lokal + app-adjacent `bots/` + saved bots + 1 custom folder path (`AccountPreferences.bot_pack_path`) di `Options -> GrimForge`, kedalaman scan maks **4**.
+> 2. Scan & validasi Validator 2.0 di **background thread** non-blocking, cache di `bot_pack_index.json` (`StorageRoot`) dengan invalidasi `(path, file_size, modified_epoch_secs)` + tombol `Rescan`.
+> 3. `completion_quest_ids` dibaca opsional dari `conversion_report.csv`, fallback ke Quest ID terakhir dari segmen `Q<qid>_*`.
+> 4. Satu **Smart Bot Library** *collapsible* (default collapsed saat bot running, expanded saat idle/belum ada bot loaded) dengan search lintas field, filter kategori & status (`All`/`Valid`/`Warnings`/`Errors`), badge `[OK]`/`[W:n]`/`[ERR]`, dan `Note:` langsung terlihat.
+> 5. Toggle **`Auto-Adapt to My Account`** default **ON** (`AccountPreferences.auto_adapt_bot_on_load`): jalankan `patch_gbot` + AC sweep hint di memori lalu selalu lewat gerbang `prepare_gbot_for_engine`; file asli di disk tidak pernah disentuh.
+> 6. Inferensi role otomatis: `boss`/`solo`/`ultra`/`challenge` → `Solo`; `Story` atau `farm`/`rep`/`gold`/`daily` → `Farm` (fallback class aktif).
+> 7. File `[ERR]` tetap tampil dengan badge merah, tombol `Load` disabled dengan tooltip alasan error.
+
+- [x] **Auto-discover folder pack:** `bots/community-pack/` + `bots/` lokal + app + saved + custom path di `Options -> GrimForge` (depth 4); tidak ada file pack yang di-commit ke Git/binary (ADR-0004).
+- [x] **`bot_pack_index.json` lokal (cache/index di storage user, bukan di repo):** kategori folder, `Maps`, `QuestIDs`, `Drops`, `Author`, `Description`/`Tags`/`Note:`, serta status Validator 2.0 (`valid`, warning count, normalized count). `completion_quest_ids` dibaca **opsional** dari `conversion_report.csv` di folder pack; bila CSV tidak tersedia, fallback ke Quest ID terakhir pada segmen `Q<qid>_*`.
+- [x] **Smart Bot Library** — upgrade panel `Bot` menjadi satu tampilan seragam (tanpa pembagian tier):
   - Searchable lintas nama, deskripsi, tag, drop, map, Quest ID, dan kategori.
   - Menampilkan `Note:` dari `Description` secara jelas (tidak tersembunyi di tooltip).
-  - Filter cepat kategori/map/quest/drop; badge status validasi.
-- [ ] **Toggle `Auto-Adapt to My Account` (Live Account Hydrator)** saat `Load`:
+  - Filter cepat kategori/status validasi (`All`/`Valid`/`Warnings`/`Errors`); badge status `[OK]`/`[W:n]`/`[ERR]`.
+- [x] **Toggle `Auto-Adapt to My Account` (Live Account Hydrator)** saat `Load`:
   - Injeksi Class & Skill Rotation terbaik akun (Farm/Story vs Boss/Solo) di memori.
   - Pre-Flight Boost Stack + AC Bag Sweep hint.
   - Bot Options Guard (Phase 1) diterapkan sekaligus; file `.gbot` di disk tidak disentuh.
-- [ ] **Acceptance Phase 2:** pack dari folder eksternal terindeks otomatis; pencarian menemukan bot via map/quest/drop/tag; load dengan toggle ON memakai class/skill/boost akun tanpa mengubah file; dengan toggle OFF memakai isi bot apa adanya + opsi guard tetap; 0 file pack masuk `git status`.
+- [x] **Acceptance Phase 2:** pack dari folder eksternal terindeks otomatis; pencarian menemukan bot via map/quest/drop/tag; load dengan toggle ON memakai class/skill/boost akun tanpa mengubah file; dengan toggle OFF memakai isi bot apa adanya + opsi guard tetap; 0 file pack masuk `git status`.
 
 ---
 

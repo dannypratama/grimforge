@@ -3,6 +3,7 @@
 //! copy, and AQW About modal.
 
 pub mod actions;
+pub mod bot_pack_index;
 pub mod brand;
 pub mod bridge;
 pub mod gbot_gate;
@@ -1308,9 +1309,8 @@ mod tests {
         assert!(shell.session_rx.try_recv().is_err());
 
         // Non-matching inbound packet must be skipped before JSON deserialization.
-        let mut unrelated = MessageInfo::new(
-            r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"mv","x":100,"y":200}}}"#,
-        );
+        let mut unrelated =
+            MessageInfo::new(r#"{"t":"xt","b":{"r":-1,"o":{"cmd":"mv","x":100,"y":200}}}"#);
         shell.session_interceptor.intercept(&mut unrelated, false);
         assert!(shell.session_rx.try_recv().is_err());
 

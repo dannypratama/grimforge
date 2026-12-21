@@ -6,15 +6,18 @@ use crate::ShellOutput;
 use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{PanelState, host_inline_tool};
-use crate::storage::{BotRecoveryMetadata, scan_quick_load_bots};
+use crate::storage::BotRecoveryMetadata;
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_inset_box, aqw_primary_button, aqw_secondary_button,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_primary_button, aqw_secondary_button,
     aqw_steel_button, aqw_text_input,
 };
-use egui::{Color32, CornerRadius, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
-use grimforge_core::{DropRateEntry, GameCatalog, format_active_duration, format_rate_per_hour};
+use egui::{Color32, ComboBox, CornerRadius, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
+use grimforge_core::{
+    BotPackEntry, BotPackSearchFilter, BotPackStatusFilter, DropRateEntry, GameCatalog,
+    collect_bot_pack_categories, format_active_duration, format_rate_per_hour,
+};
 use grimlite_bot::Bot;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::Arc;
 
 fn drop_rate_badge_color(entry: &DropRateEntry) -> Color32 {
@@ -57,18 +60,10 @@ fn format_compact_int(val: i64) -> String {
     }
 }
 
-fn refresh_quick_load_index(bridge: &FlashBridge, state: &mut PanelState) {
-    let mut roots: Vec<(&str, PathBuf)> = Vec::new();
-    if let Ok(cwd) = std::env::current_dir() {
-        roots.push(("Local", cwd.join("bots")));
-    }
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(exe_dir) = exe.parent()
-    {
-        roots.push(("App", exe_dir.join("bots")));
-    }
-    roots.push(("Saved", bridge.storage().saved_bots_dir()));
-    state.quick_load_bots = scan_quick_load_bots(&roots);
+fn start_bot_pack_scan(bridge: &FlashBridge, state: &mut PanelState) {
+    state
+        .bot_pack_scanner
+        .start_scan(bridge.storage(), state.preferences.bot_pack_path.clone());
     state.quick_load_scanned = true;
 }
 
@@ -128,7 +123,7 @@ pub fn show(
             let script_name = if loaded_name.trim().is_empty() {
                 "-".to_string()
             } else {
-                loaded_name
+                loaded_name.clone()
             };
             ui.label(
                 RichText::new(format!("{}: {}", s.lbl_script, script_name))
@@ -151,7 +146,7 @@ pub fn show(
 
     show_crash_recovery_banner(ui, bot, bridge, state);
     show_live_farm_monitor_card(ui, catalog, state);
-    show_quick_load_bots_card(ui, bot, bridge, state);
+    show_smart_bot_library_card(ui, bot, catalog, bridge, state, bot_running, &loaded_name);
 
     host_inline_tool(ui, "bot_manager", output);
 }
@@ -267,50 +262,82 @@ fn reload_recovered_bot(
     state.pending_bot_recovery = None;
 }
 
-fn show_quick_load_bots_card(
+fn show_smart_bot_library_card(
     ui: &mut Ui,
     bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
     state: &mut PanelState,
+    bot_running: bool,
+    loaded_name: &str,
 ) {
+    // Poll completed background indexing without blocking the UI thread.
+    if let Some(items) = state.bot_pack_scanner.poll() {
+        state.bot_pack_entries = items;
+    }
     if !state.quick_load_scanned {
-        refresh_quick_load_index(bridge, state);
+        start_bot_pack_scan(bridge, state);
+    }
+    // Default expanded when idle / no bot loaded; collapsed while a bot is actively running.
+    if !state.quick_load_expanded_initialized {
+        state.quick_load_expanded = !bot_running && loaded_name.trim().is_empty();
+        state.quick_load_expanded_initialized = true;
+    }
+
+    let is_scanning = state.bot_pack_scanner.is_scanning();
+    if is_scanning {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(120));
     }
 
     aqw_card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
-            let count = state.quick_load_bots.len();
+            let count = state.bot_pack_entries.len();
             let toggle_lbl = if state.quick_load_expanded {
-                format!("v Quick-Load Bots ({count})")
+                format!("v Smart Bot Library ({count})")
             } else {
-                format!("> Quick-Load Bots ({count})")
+                format!("> Smart Bot Library ({count})")
             };
             if aqw_secondary_button(
                 ui,
                 &toggle_lbl,
                 state.quick_load_expanded,
-                vec2(158.0, 21.0),
+                vec2(174.0, 21.0),
             )
             .clicked()
             {
                 state.quick_load_expanded = !state.quick_load_expanded;
             }
-            if aqw_secondary_button(ui, "Refresh", false, vec2(62.0, 21.0))
-                .on_hover_text(
-                    "Re-scan local bots/ and GrimForge saved bots folders (max depth 2).",
-                )
-                .clicked()
+            if aqw_secondary_button(
+                ui,
+                if is_scanning { "Scanning..." } else { "Rescan" },
+                false,
+                vec2(72.0, 21.0),
+            )
+            .on_hover_text(
+                "Re-scan community pack, local bots/, saved bots, and custom folder (depth 4, cached in bot_pack_index.json).",
+            )
+            .clicked()
+                && !is_scanning
             {
-                refresh_quick_load_index(bridge, state);
+                start_bot_pack_scan(bridge, state);
             }
-            if !state.quick_load_expanded {
-                ui.label(
-                    RichText::new("Search & 1-click load .gbot (never auto-starts)")
-                        .size(10.5)
-                        .color(AqwPalette::TEXT_MUTED),
-                );
+            let mut auto_adapt = state.preferences.auto_adapt_bot_on_load;
+            if aqw_checkbox(ui, &mut auto_adapt, "Auto-Adapt to My Account")
+                .on_hover_text(
+                    "Inject your best class/rotation & ServerUse boosts in memory on load (never modifies .gbot files on disk).",
+                )
+                .changed()
+            {
+                state.preferences.auto_adapt_bot_on_load = auto_adapt;
+                let user = state.preferences.username.clone();
+                if !user.trim().is_empty() {
+                    let _ = bridge
+                        .storage()
+                        .save_preferences(&user, &state.preferences);
+                }
             }
         });
 
@@ -318,86 +345,198 @@ fn show_quick_load_bots_card(
             return;
         }
 
-        aqw_text_input(
-            ui,
-            &mut state.quick_load_search,
-            "Filter .gbot by name or folder...",
-            ui.available_width().max(160.0),
-        );
-
-        let query = state.quick_load_search.trim().to_ascii_lowercase();
-        let matches: Vec<_> = state
-            .quick_load_bots
+        let all_entries: Vec<BotPackEntry> = state
+            .bot_pack_entries
             .iter()
-            .filter(|e| {
-                query.is_empty()
-                    || e.display_name.to_ascii_lowercase().contains(&query)
-                    || e.source_label.to_ascii_lowercase().contains(&query)
-            })
+            .map(|i| i.entry.clone())
+            .collect();
+        let categories = collect_bot_pack_categories(&all_entries);
+
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+            let search_w = (ui.available_width() - 220.0).max(120.0);
+            aqw_text_input(
+                ui,
+                &mut state.quick_load_search,
+                "Search name, tag, drop, map, quest ID...",
+                search_w,
+            );
+
+            let selected_cat = state
+                .bot_pack_category_filter
+                .as_deref()
+                .unwrap_or("All Categories");
+            ComboBox::from_id_salt("gf_bot_pack_cat_filter")
+                .selected_text(selected_cat)
+                .width(116.0)
+                .show_ui(ui, |ui| {
+                    if ui
+                        .selectable_label(
+                            state.bot_pack_category_filter.is_none(),
+                            "All Categories",
+                        )
+                        .clicked()
+                    {
+                        state.bot_pack_category_filter = None;
+                    }
+                    for cat in &categories {
+                        let active = state
+                            .bot_pack_category_filter
+                            .as_deref()
+                            .is_some_and(|c| c.eq_ignore_ascii_case(cat));
+                        if ui.selectable_label(active, cat).clicked() {
+                            state.bot_pack_category_filter = Some(cat.clone());
+                        }
+                    }
+                });
+
+            ComboBox::from_id_salt("gf_bot_pack_status_filter")
+                .selected_text(state.bot_pack_status_filter.label())
+                .width(86.0)
+                .show_ui(ui, |ui| {
+                    for st in BotPackStatusFilter::ALL {
+                        if ui
+                            .selectable_label(state.bot_pack_status_filter == st, st.label())
+                            .clicked()
+                        {
+                            state.bot_pack_status_filter = st;
+                        }
+                    }
+                });
+        });
+
+        let filter = BotPackSearchFilter {
+            query: state.quick_load_search.clone(),
+            category: state.bot_pack_category_filter.clone(),
+            status: state.bot_pack_status_filter,
+        };
+        let matches: Vec<_> = state
+            .bot_pack_entries
+            .iter()
+            .filter(|item| item.entry.matches_filter(&filter))
             .cloned()
             .collect();
 
         if matches.is_empty() {
-            ui.label(
-                RichText::new("No .gbot files matched in bots/ or saved folder.")
-                    .size(10.5)
-                    .color(AqwPalette::TEXT_MUTED),
-            );
+            let msg = if is_scanning {
+                "Scanning bot folders in background..."
+            } else {
+                "No .gbot files matched the current filter."
+            };
+            ui.label(RichText::new(msg).size(10.5).color(AqwPalette::TEXT_MUTED));
             return;
         }
 
         ScrollArea::vertical()
-            .id_salt("gf_quick_load_bots_scroll")
-            .max_height(150.0)
+            .id_salt("gf_smart_bot_library_scroll")
+            .max_height(210.0)
             .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 3.0;
-                for entry in matches {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
-                        if aqw_secondary_button(ui, "Load", false, vec2(46.0, 20.0)).clicked() {
-                            match std::fs::read_to_string(&entry.path) {
-                                Ok(raw) => match crate::gbot_gate::prepare_and_load_gbot_str(
+                ui.spacing_mut().item_spacing.y = 4.0;
+                for indexed in matches {
+                    let e = &indexed.entry;
+                    aqw_inset_box(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
+                            let load_btn = ui
+                                .add_enabled_ui(e.valid, |ui| {
+                                    aqw_secondary_button(ui, "Load", false, vec2(46.0, 20.0))
+                                })
+                                .inner;
+                            let load_btn = if let Some(err) = &e.error_summary {
+                                load_btn.on_disabled_hover_text(err)
+                            } else {
+                                load_btn
+                            };
+                            if e.valid && load_btn.clicked() {
+                                let analysis = bridge.analysis();
+                                let snap_ref = analysis.as_ref().map(|a| a.snapshot.as_ref());
+                                let loadouts_ref = analysis.as_ref().map(|a| &a.loadouts);
+                                let cat_ref = catalog.map(Arc::as_ref);
+                                match crate::gbot_gate::hydrate_and_load_gbot_file(
                                     bot,
-                                    &entry.display_name,
-                                    &raw,
-                                    None,
+                                    Path::new(&indexed.path),
+                                    &e.name,
+                                    Some(e.is_story),
+                                    e.recommended_role,
+                                    state.preferences.auto_adapt_bot_on_load,
+                                    cat_ref,
+                                    snap_ref,
+                                    Some(&state.preferences),
+                                    loadouts_ref,
                                 ) {
-                                    Ok(prepared) => {
-                                        state.last_loaded_bot_path =
-                                            Some(entry.path.to_string_lossy().to_string());
-                                        let note = prepared
-                                            .status_note()
-                                            .map(|n| format!(" [{n}]"))
-                                            .unwrap_or_default();
+                                    Ok(res) => {
+                                        state.last_loaded_bot_path = Some(indexed.path.clone());
+                                        let mut details = Vec::new();
+                                        if let Some(cls) = res.adapted_class {
+                                            details.push(format!("class: {cls}"));
+                                        }
+                                        if res.attached_boosts_count > 0 {
+                                            details.push(format!(
+                                                "{} boost(s)",
+                                                res.attached_boosts_count
+                                            ));
+                                        }
+                                        if let Some(note) = res.prepared.status_note() {
+                                            details.push(note);
+                                        }
+                                        if let Some(ac_cnt) = res.ac_sweep_hint {
+                                            details.push(format!(
+                                                "tip: {ac_cnt} unprotected AC item(s)"
+                                            ));
+                                        }
+                                        let suffix = if details.is_empty() {
+                                            String::new()
+                                        } else {
+                                            format!(" [{}]", details.join(" | "))
+                                        };
                                         bridge.push_toast(
                                             ToastLevel::Success,
-                                            format!(
-                                                "Loaded '{}'{} into Bot Manager (ready to review/start).",
-                                                entry.display_name, note
-                                            ),
+                                            format!("Loaded '{}'{} (not started).", e.name, suffix),
                                         );
                                     }
                                     Err(err) => {
                                         bridge.push_toast(
                                             ToastLevel::Error,
-                                            format!("Failed to parse '{}': {err}", entry.display_name),
+                                            format!("Failed to load '{}': {err}", e.name),
                                         );
                                     }
-                                },
-                                Err(err) => {
-                                    bridge.push_toast(
-                                        ToastLevel::Error,
-                                        format!("Could not read '{}': {err}", entry.display_name),
-                                    );
                                 }
                             }
+
+                            let (status_lbl, status_col) = if !e.valid {
+                                ("[ERR]", AqwPalette::DANGER_RED)
+                            } else if e.warning_count > 0 {
+                                ("[W]", AqwPalette::LATENCY_YELLOW)
+                            } else {
+                                ("[OK]", AqwPalette::ONLINE_GREEN)
+                            };
+                            let badge_text = if e.valid && e.warning_count > 0 {
+                                format!("[W:{}]", e.warning_count)
+                            } else {
+                                status_lbl.to_string()
+                            };
+                            rate_pill(ui, &badge_text, status_col);
+                            rate_pill(ui, &e.category, AqwPalette::TEXT_SECONDARY);
+                            if e.is_story {
+                                rate_pill(ui, "Story", AqwPalette::CLASS_CYAN);
+                            }
+                            ui.label(
+                                RichText::new(&e.name)
+                                    .size(11.0)
+                                    .strong()
+                                    .color(AqwPalette::TEXT_PRIMARY),
+                            );
+                        });
+                        if let Some(note) = &e.note {
+                            ui.label(
+                                RichText::new(format!("Note: {note}"))
+                                    .size(10.0)
+                                    .color(AqwPalette::GOLD_SOFT),
+                            );
                         }
-                        rate_pill(ui, &entry.source_label, AqwPalette::TEXT_SECONDARY);
-                        ui.label(
-                            RichText::new(&entry.display_name)
-                                .size(11.0)
-                                .color(AqwPalette::TEXT_PRIMARY),
-                        );
+                        if let Some(err) = &e.error_summary {
+                            ui.label(RichText::new(err).size(10.0).color(AqwPalette::DANGER_RED));
+                        }
                     });
                 }
             });

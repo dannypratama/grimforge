@@ -4,6 +4,7 @@
 
 pub mod ai_bridge;
 pub mod auditor;
+pub mod bot_pack;
 pub mod catalog;
 pub mod enhancements;
 pub mod events;
@@ -49,6 +50,10 @@ pub use auditor::{
     AccountCounts, ApplicableSecret, AuditInput, AuditReport, DynamicTip, IodaAdvice,
     IodaPickSummary, MissingCoreClass, OwnedMetaClass, TipAction, UnclaimedMilestone, YearsSource,
     audit_account, render_audit_markdown,
+};
+pub use bot_pack::{
+    BotPackEntry, BotPackSearchFilter, BotPackStatusFilter, collect_bot_pack_categories,
+    extract_bot_pack_metadata, filter_bot_pack_entries, parse_conversion_report_csv,
 };
 pub use catalog::{
     BoostLadderCatalog, CatalogSummary, ClassConsumablesSpec, ConsumableKind,

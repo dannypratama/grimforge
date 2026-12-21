@@ -762,7 +762,11 @@ fn validate_commands_v2(commands: &[Value], errors: &mut Vec<String>, warnings: 
     }
 
     for (idx, target) in gotos {
-        if !labels.contains_key(&target.to_ascii_lowercase()) {
+        if is_var_expr(&target) {
+            warnings.push(format!(
+                "dynamic_goto_label: CmdGotoLabel at index {idx} targets runtime variable '{target}'."
+            ));
+        } else if !labels.contains_key(&target.to_ascii_lowercase()) {
             errors.push(format!(
                 "CmdGotoLabel at index {idx} targets missing label '{target}'."
             ));
