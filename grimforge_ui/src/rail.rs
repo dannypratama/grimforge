@@ -157,7 +157,7 @@ pub fn show_left_rail(
                     interaction.switch_locale = Some(locale.toggled());
                 }
 
-                if rail_utility_button(ui, "? Guide", false, s.rail_codex_tip) {
+                if rail_utility_button(ui, "Guide", false, s.rail_codex_tip) {
                     interaction.open_codex = true;
                 }
 

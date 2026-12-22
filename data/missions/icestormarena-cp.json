@@ -1,25 +1,26 @@
 {
   "schemaVersion": 1,
   "id": "icestormarena-cp",
-  "name": "IcestormArena Class Points & EXP (Lv 75+)",
+  "name": "IcestormUnder Class Points & EXP (Lv 75+)",
   "category": "boosts",
-  "description": "AFK Class Points and EXP grinding in /join icestormarena cell r3c (Lv 75+ room with 6 fast-respawning Frost Spirits).",
+  "description": "AFK Class Points and EXP grinding in /join icestormunder cell r2 (fast-respawning monsters).",
   "provenance": {
     "verified": false,
     "source": "wiki",
-    "verifiedAt": "2026-12-15"
+    "verifiedAt": "2026-12-22",
+    "notes": "Updated from /join icestormarena r3c to /join icestormunder r2. Pair with XP/CP boosts and a multi-target farming class."
   },
   "role": "farm",
   "recommendedPreset": "exp_cp",
   "minLevel": 75,
-  "map": "icestormarena",
-  "cell": "r3c",
-  "pad": "Top",
+  "map": "icestormunder",
+  "cell": "r2",
+  "pad": "Left",
   "quests": [],
   "drops": [],
   "steps": [
-    { "type": "ensureMap", "map": "icestormarena", "cell": "r3c", "pad": "Top" },
-    { "type": "ensureCell", "cell": "r3c", "pad": "Top" },
+    { "type": "ensureMap", "map": "icestormunder", "cell": "r2", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r2", "pad": "Left" },
     { "type": "kill", "monster": "*" }
   ]
 }

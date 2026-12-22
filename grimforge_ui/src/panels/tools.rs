@@ -105,8 +105,8 @@ const QUICK_JUMP_CATEGORIES: &[QuickJumpCategory] = &[
                 "Tercessuinotlim Boss2 (Boss2 / Right)",
             ),
             QuickJumpEntry::cell(
-                "icestormarena",
-                "r3c",
+                "icestormunder",
+                "r2",
                 "Top",
                 "IceStorm r3c",
                 "Ice Storm Arena Lv 75+ XP/CP room (r3c / Top)",
@@ -176,8 +176,8 @@ const QUICK_JUMP_CATEGORIES: &[QuickJumpCategory] = &[
         name: "Farming",
         entries: &[
             QuickJumpEntry::cell(
-                "icestormarena",
-                "r3c",
+                "icestormunder",
+                "r2",
                 "Top",
                 "Ice Storm Arena",
                 "Top Lv 75+ XP & Class Points farm (r3c / Top)",

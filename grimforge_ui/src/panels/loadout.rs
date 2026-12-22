@@ -165,23 +165,42 @@ pub fn show(
             help_tooltip(ui, s.tip_auto_bank);
             let bag = compute_bag_breakdown(&data.snapshot, &data.loadouts.protection_policy);
             let sweep_count = bag.ac_bankable_candidates.len();
+            if sweep_count == 0 {
+                state.sweep_ac_confirm_pending = false;
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_enabled_ui(!busy && sweep_count > 0, |ui| {
-                    let lbl = format!("Sweep {sweep_count} AC");
-                    if aqw_secondary_button(ui, &lbl, false, vec2(106.0, 22.0))
-                        .on_hover_text(
-                            "Move unprotected, unequipped AC items to Bank (non-combat safe + re-syncs inventory).",
-                        )
-                        .clicked()
-                    {
-                        actions::sweep_unprotected_ac(
-                            ctx,
-                            bot,
-                            catalog,
-                            bridge,
-                            state,
-                            bag.ac_bankable_candidates,
-                        );
+                    if state.sweep_ac_confirm_pending {
+                        if aqw_secondary_button(ui, "Cancel", false, vec2(56.0, 22.0)).clicked() {
+                            state.sweep_ac_confirm_pending = false;
+                        }
+                        let confirm_lbl = format!("Confirm ({sweep_count})?");
+                        if aqw_secondary_button(ui, &confirm_lbl, true, vec2(96.0, 22.0))
+                            .on_hover_text(
+                                "Confirm moving unprotected, unequipped AC items into Bank.",
+                            )
+                            .clicked()
+                        {
+                            state.sweep_ac_confirm_pending = false;
+                            actions::sweep_unprotected_ac(
+                                ctx,
+                                bot,
+                                catalog,
+                                bridge,
+                                state,
+                                bag.ac_bankable_candidates,
+                            );
+                        }
+                    } else {
+                        let lbl = format!("Sweep {sweep_count} AC");
+                        if aqw_secondary_button(ui, &lbl, false, vec2(106.0, 22.0))
+                            .on_hover_text(
+                                "Move unprotected, unequipped AC items to Bank (asks for confirmation first).",
+                            )
+                            .clicked()
+                        {
+                            state.sweep_ac_confirm_pending = true;
+                        }
                     }
                 });
             });

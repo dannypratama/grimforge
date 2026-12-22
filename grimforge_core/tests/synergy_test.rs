@@ -136,7 +136,7 @@ fn assigns_complementary_roles_tracks_ultra_quartet_and_builds_maid_configs() {
     assert_eq!(alt_maid.config.Target, "hero_main");
     assert!(alt_maid.config.PartyCmd);
     assert!(alt_maid.config.AntiCounter);
-    assert_eq!(alt_maid.config.SkillList, "2,3,4,5");
+    assert_eq!(alt_maid.config.SkillList, "1,2,3,4");
 
     let md = render_synergy_markdown(&plan);
     assert!(md.contains("# Multi-Account Synergy Plan"));

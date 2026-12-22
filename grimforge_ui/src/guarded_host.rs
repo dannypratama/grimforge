@@ -107,17 +107,13 @@ pub fn mark_manual_logout(bot: &Arc<Bot>, manual: bool) {
     }
 }
 
-/// Resets relogin state and disengages monster aggro when the bot stops (Q6).
+/// Resets relogin state cleanly when the bot stops (Q6).
+/// Note: `Externalizer.aggroMonsters()` takes 0 arguments in AS3, so we never pass `Bool(false)`.
 pub fn on_bot_stopped(bot: &Arc<Bot>) {
-    {
-        let state_arc = shared_guard_state(bot);
-        let mut state = state_arc.lock();
-        state.relogin.reset();
-        state.last_bot_running = false;
-    }
-    if let Some(flash) = bot.flash() {
-        let _ = flash.call_bool("aggroMonsters", &[FlashArg::Bool(false)]);
-    }
+    let state_arc = shared_guard_state(bot);
+    let mut state = state_arc.lock();
+    state.relogin.reset();
+    state.last_bot_running = false;
 }
 
 /// Decorator around an upstream [`FlashHost`] that enforces the Options Guard and
@@ -182,7 +178,8 @@ impl GuardedFlashHost {
             }
         };
         if transitioned_to_stop {
-            let _ = self.inner.call("aggroMonsters", &[FlashArg::Bool(false)]);
+            // `Externalizer.aggroMonsters()` takes 0 args; cancel target instead of triggering AS3 Error #1063.
+            let _ = self.inner.call("cancelTarget", &[]);
         }
     }
 
@@ -512,7 +509,7 @@ mod tests {
     }
 
     #[test]
-    fn stop_transition_disables_aggro_monsters() {
+    fn stop_transition_cancels_target_without_invalid_aggro_arg() {
         let bot = Bot::new();
         let mock = Arc::new(MockHost::new(true));
         let state = Arc::new(Mutex::new(GuardRuntimeState {
@@ -521,10 +518,11 @@ mod tests {
         }));
         let guarded = GuardedFlashHost::with_state(mock.clone(), Arc::clone(&bot), state);
 
-        // bot.runner.is_running() is false -> transition true -> false triggers aggroMonsters(false).
+        // bot.runner.is_running() is false -> transition true -> false calls cancelTarget (0 args).
         let _ = guarded.call("isLoggedIn", &[]);
         let calls = mock.take_calls();
-        assert!(calls.contains(&("aggroMonsters".to_string(), "Bool(false)".to_string())));
+        assert!(calls.contains(&("cancelTarget".to_string(), String::new())));
+        assert!(!calls.iter().any(|(name, _)| name == "aggroMonsters"));
     }
 
     #[test]

@@ -69,7 +69,7 @@ fn validator_v2_blocks_hard_errors_and_warns_without_silent_skip() {
         { "$type": "Grimoire.Botting.Commands.Misc.CmdProvoke, Grimoire", "Set": true },
         { "$type": "Grimoire.Botting.Commands.Misc.CmdLoadBot, Grimoire", "BotFileName": "sub.gbot" },
         { "$type": "Grimoire.Botting.Commands.Combat.CmdKillFor, Grimoire", "Monster": "Slime", "ItemName": "", "QuestId": 42, "AfterKills": 3 },
-        { "$type": "Grimoire.Botting.Commands.Map.CmdMoveToCell, Grimoire", "Cell": "Blank", "Pad": "Spawn" },
+        { "$type": "Grimoire.Botting.Commands.Quest.CmdCompleteQuest, Grimoire", "Quest": { "QuestID": 42 }, "CompleteTry": 3 },
         { "$type": "Grimoire.Botting.Commands.Misc.CmdStopBot, Grimoire" }
     ]));
     let r = validate_gbot(&warn_only);
@@ -83,7 +83,7 @@ fn validator_v2_blocks_hard_errors_and_warns_without_silent_skip() {
             .any(|w| w.contains("nested_bot_unguarded"))
     );
     assert!(r.warnings.iter().any(|w| w.contains("AfterKills=3")));
-    assert!(r.warnings.iter().any(|w| w.contains("Blank")));
+    assert!(r.warnings.iter().any(|w| w.contains("CompleteTry=3")));
     assert!(r.warnings.iter().any(|w| w.contains("CmdStopBot")));
 
     let dynamic_goto = base_gbot(json!([
@@ -105,14 +105,14 @@ fn normalizer_is_idempotent_and_expands_empty_kill_for_safely() {
         { "$type": "Grimoire.Botting.Commands.Combat.CmdKillFor, Grimoire", "Monster": "Slime", "ItemName": "", "QuestId": 123, "AfterKills": 2, "DelayAfterKill": 350 },
         { "$type": "Grimoire.Botting.Commands.Map.CmdJoin, Grimoire", "Map": "battleon", "Cell": "Blank", "Pad": "Blank" },
         { "$type": "Grimoire.Botting.Commands.Map.CmdMoveToCell, Grimoire", "Cell": "Blank", "Pad": "Spawn" },
-        { "$type": "Grimoire.Botting.Commands.Quest.CmdCompleteQuest, Grimoire", "Quest": { "QuestID": 123 }, "InBlank": true },
+        { "$type": "Grimoire.Botting.Commands.Quest.CmdCompleteQuest, Grimoire", "Quest": { "QuestID": 123 }, "InBlank": true, "CompleteTry": 3 },
         { "$type": "Grimoire.Botting.Commands.Misc.CmdProvoke, Grimoire", "Set": true },
         { "$type": "Grimoire.Botting.Commands.Misc.CmdStopBot, Grimoire" }
     ]));
     bot["ExitCombatBeforeQuest"] = json!(true);
 
     let first = normalize_gbot_for_engine(&mut bot);
-    assert!(first.normalized_count >= 6);
+    assert!(first.normalized_count >= 5);
     assert!(first.warnings.iter().any(|w| w.contains("AfterKills=2")));
     // ExitCombatBeforeQuest confirmed safe in read-only audit -> preserved (Q12).
     assert_eq!(bot["ExitCombatBeforeQuest"], json!(true));
@@ -137,16 +137,28 @@ fn normalizer_is_idempotent_and_expands_empty_kill_for_safely() {
             .iter()
             .any(|c| c["$type"].as_str().unwrap().contains("CmdStopBot"))
     );
-    assert!(
-        !cmds
-            .iter()
-            .any(|c| c.get("InBlank").and_then(Value::as_bool) == Some(true))
+    // CmdMoveToCell("Blank") and InBlank are preserved for Grimlite Ri parity,
+    // while CompleteTry > 1 is clamped to 1 and CmdJoin("Blank") is normalized.
+    let complete_cmd = cmds
+        .iter()
+        .find(|c| c["$type"].as_str().unwrap().contains("CmdCompleteQuest"))
+        .unwrap();
+    assert_eq!(
+        complete_cmd.get("InBlank").and_then(Value::as_bool),
+        Some(true)
     );
-    assert!(!cmds.iter().any(|c| {
-        c.get("Cell")
-            .and_then(Value::as_str)
-            .is_some_and(|s| s.eq_ignore_ascii_case("blank"))
-    }));
+    assert_eq!(
+        complete_cmd.get("CompleteTry").and_then(Value::as_i64),
+        Some(1)
+    );
+    assert!(
+        cmds.iter()
+            .filter(|c| c["$type"].as_str().unwrap().contains("CmdJoin"))
+            .all(|c| !c
+                .get("Cell")
+                .and_then(Value::as_str)
+                .is_some_and(|s| s.eq_ignore_ascii_case("blank")))
+    );
 
     // Strictly idempotent on second pass.
     let second_snapshot = bot.clone();

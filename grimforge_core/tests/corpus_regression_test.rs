@@ -36,19 +36,20 @@ fn assert_prepared_invariants(label: &str, raw_json: &str) {
         .expect("Commands.$values must be an array");
     for (idx, cmd) in cmds.iter().enumerate() {
         let cmd_type = cmd.get("$type").and_then(Value::as_str).unwrap_or("");
-        if cmd_type.contains("CmdMoveToCell") || cmd_type.contains("CmdJoin") {
+        if cmd_type.contains("CmdJoin") {
             let cell = cmd.get("Cell").and_then(Value::as_str).unwrap_or("");
             let pad = cmd.get("Pad").and_then(Value::as_str).unwrap_or("");
             assert!(
                 !cell.eq_ignore_ascii_case("blank") && !pad.eq_ignore_ascii_case("blank"),
-                "[{label}] fake 'Blank' survived at command #{idx}: {cmd}"
+                "[{label}] fake 'Blank' survived on CmdJoin at command #{idx}: {cmd}"
             );
         }
-        if cmd_type.contains("CmdCompleteQuest") {
-            assert_ne!(
-                cmd.get("InBlank").and_then(Value::as_bool),
-                Some(true),
-                "[{label}] InBlank=true survived at command #{idx}"
+        if cmd_type.contains("CmdCompleteQuest")
+            && let Some(ct) = cmd.get("CompleteTry").and_then(Value::as_i64)
+        {
+            assert!(
+                ct <= 1,
+                "[{label}] CompleteTry={ct} survived at command #{idx}"
             );
         }
         if cmd_type.contains("CmdProvoke") || cmd_type.contains("CmdToggleProvoke") {
@@ -104,7 +105,7 @@ fn synthetic_corpus_satisfies_all_five_v09_invariants() {
                 { "$type": "Grimoire.Botting.Commands.Map.CmdMoveToCell, Grimoire", "Cell": "Blank", "Pad": "Spawn" },
                 { "$type": "Grimoire.Botting.Commands.Misc.CmdProvoke, Grimoire", "Set": true },
                 { "$type": "Grimoire.Botting.Commands.Combat.CmdKillFor, Grimoire", "Monster": "Slime", "ItemName": "", "QuestId": 42 },
-                { "$type": "Grimoire.Botting.Commands.Quest.CmdCompleteQuest, Grimoire", "Quest": { "QuestID": 42 }, "InBlank": true },
+                { "$type": "Grimoire.Botting.Commands.Quest.CmdCompleteQuest, Grimoire", "Quest": { "QuestID": 42 }, "InBlank": true, "CompleteTry": 3 },
                 { "$type": "Grimoire.Botting.Commands.Misc.CmdStopBot, Grimoire" }
             ]
         },

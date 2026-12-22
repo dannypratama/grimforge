@@ -660,15 +660,7 @@ fn validate_commands_v2(commands: &[Value], errors: &mut Vec<String>, warnings: 
                 }
             }
             "CmdMoveToCell" => {
-                let cell = cmd_str_field(obj, &["Cell"]);
-                let pad = cmd_str_field(obj, &["Pad"]);
-                if cell.trim().eq_ignore_ascii_case("blank")
-                    || pad.trim().eq_ignore_ascii_case("blank")
-                {
-                    warnings.push(format!(
-                        "CmdMoveToCell #{idx} uses fake cell/pad 'Blank' (normalizes to Enter/Spawn)."
-                    ));
-                }
+                // Keep "Blank" on CmdMoveToCell so combat-exit jumps match Grimlite Ri ori.
             }
             "CmdKill" => {
                 let monster = cmd_str_field(obj, &["Monster"]);
@@ -735,11 +727,11 @@ fn validate_commands_v2(commands: &[Value], errors: &mut Vec<String>, warnings: 
                         "CmdCompleteQuest at index {idx} has missing or invalid QuestID."
                     ));
                 }
-                let in_blank = obj.get("InBlank").and_then(Value::as_bool).unwrap_or(false);
-                let cell = cmd_str_field(obj, &["Cell"]);
-                if in_blank || cell.trim().eq_ignore_ascii_case("blank") {
+                if let Some(ct) = obj.get("CompleteTry").and_then(Value::as_i64)
+                    && ct > 1
+                {
                     warnings.push(format!(
-                        "CmdCompleteQuest #{idx} targets fake cell 'Blank' (normalizes to InBlank=false / Enter)."
+                        "CmdCompleteQuest #{idx} has CompleteTry={ct} (upstream passes it as turn-in qty; normalizes to 1)."
                     ));
                 }
             }
@@ -1156,29 +1148,7 @@ pub fn normalize_gbot_for_engine(gbot: &mut Value) -> GbotNormalizationReport {
                 out.push(cmd);
             }
             "CmdMoveToCell" => {
-                let mut changed = false;
-                if let Some(obj) = cmd.as_object_mut() {
-                    if cmd_str_field(obj, &["Cell"])
-                        .trim()
-                        .eq_ignore_ascii_case("blank")
-                    {
-                        obj.insert("Cell".to_string(), Value::String("Enter".to_string()));
-                        changed = true;
-                    }
-                    if cmd_str_field(obj, &["Pad"])
-                        .trim()
-                        .eq_ignore_ascii_case("blank")
-                    {
-                        obj.insert("Pad".to_string(), Value::String("Spawn".to_string()));
-                        changed = true;
-                    }
-                }
-                if changed {
-                    report.normalized_count += 1;
-                    report.actions.push(format!(
-                        "Normalized #{idx}: CmdMoveToCell 'Blank' -> Enter/Spawn"
-                    ));
-                }
+                // Keep "Blank" on CmdMoveToCell so combat-exit jumps match Grimlite Ri ori.
                 out.push(cmd);
             }
             "CmdJoin" => {
@@ -1208,24 +1178,23 @@ pub fn normalize_gbot_for_engine(gbot: &mut Value) -> GbotNormalizationReport {
                 out.push(cmd);
             }
             "CmdCompleteQuest" => {
-                let mut changed = false;
+                let mut changed_try = false;
+                let mut old_try = 0i64;
                 if let Some(obj) = cmd.as_object_mut() {
-                    if obj.get("InBlank").and_then(Value::as_bool).unwrap_or(false) {
-                        obj.insert("InBlank".to_string(), Value::Bool(false));
-                        changed = true;
-                    }
-                    if cmd_str_field(obj, &["Cell"])
-                        .trim()
-                        .eq_ignore_ascii_case("blank")
+                    // Upstream `bot/src/engine/gbot.rs:1359` maps `CompleteTry` to `qty` (turnIns)
+                    // rather than retry attempts. Clamp > 1 to 1 to prevent `Missing Turn In Item`.
+                    if let Some(ct) = obj.get("CompleteTry").and_then(Value::as_i64)
+                        && ct > 1
                     {
-                        obj.insert("Cell".to_string(), Value::String("Enter".to_string()));
-                        changed = true;
+                        old_try = ct;
+                        obj.insert("CompleteTry".to_string(), json!(1));
+                        changed_try = true;
                     }
                 }
-                if changed {
+                if changed_try {
                     report.normalized_count += 1;
                     report.actions.push(format!(
-                        "Normalized #{idx}: CmdCompleteQuest InBlank/Blank -> false/Enter"
+                        "Normalized #{idx}: CmdCompleteQuest CompleteTry={old_try} -> 1 (single turn-in)"
                     ));
                 }
                 out.push(cmd);

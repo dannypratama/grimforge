@@ -527,7 +527,14 @@ fn show_smart_bot_library_card(
                             } else {
                                 status_lbl.to_string()
                             };
-                            rate_pill(ui, &badge_text, status_col);
+                            let badge_tip = if !e.valid {
+                                "Invalid JSON/schema — bot disabled until fixed."
+                            } else if e.warning_count > 0 {
+                                "Validator warning count (e.g. dynamic goto label or raw packet). Bot is valid and runnable."
+                            } else {
+                                "Valid bot with 0 validator warnings."
+                            };
+                            rate_pill(ui, &badge_text, status_col).on_hover_text(badge_tip);
                             rate_pill(ui, &e.category, AqwPalette::TEXT_SECONDARY);
                             if e.is_story {
                                 rate_pill(ui, "Story", AqwPalette::CLASS_CYAN);
@@ -715,7 +722,7 @@ fn show_live_farm_monitor_card(
                                     .unwrap_or_else(|| "-".to_string());
                                 let cdf_str = drop
                                     .kills_until_90
-                                    .map(|k| format!("{k}k"))
+                                    .map(|k| format!("{k} kills"))
                                     .unwrap_or_else(|| "-".to_string());
                                 ui.label(
                                     RichText::new(format!(

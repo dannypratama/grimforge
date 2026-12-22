@@ -162,8 +162,8 @@ pub struct PollConfig {
 impl Default for PollConfig {
     fn default() -> Self {
         Self {
-            bank_silent_timeout: Duration::from_millis(1500),
-            bank_open_timeout: Duration::from_millis(3000),
+            bank_silent_timeout: Duration::from_millis(6000),
+            bank_open_timeout: Duration::from_millis(4500),
             transfer_timeout: Duration::from_millis(1500),
             equip_timeout: Duration::from_millis(1500),
             shop_load_timeout: Duration::from_millis(6000),
@@ -2421,6 +2421,8 @@ fn ensure_bank_synced(
                 },
             );
             if auto_close_bank && !shared.is_stale(generation) && transport.is_connected() {
+                // Brief settle delay so Flash finishes toggling the bank panel before closing it.
+                std::thread::sleep(Duration::from_millis(250));
                 let _ = transport.call_str("openBank", &[]);
             }
         }

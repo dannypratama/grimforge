@@ -717,22 +717,41 @@ fn show_overview_tab(
                 .size(11.0)
                 .color(AqwPalette::TEXT_SECONDARY),
             );
+            if sweep_count == 0 {
+                state.sweep_ac_confirm_pending = false;
+            }
             ui.add_enabled_ui(!busy && sweep_count > 0, |ui| {
-                let lbl = format!("Sweep {sweep_count} AC to Bank");
-                if aqw_secondary_button(ui, &lbl, false, vec2(154.0, 22.0))
-                    .on_hover_text(
-                        "Safely moves unequipped, unprotected AC (0-slot) items to Bank. Checks non-combat before each item and re-syncs bag counts.",
-                    )
-                    .clicked()
-                {
-                    actions::sweep_unprotected_ac(
-                        ctx,
-                        bot,
-                        catalog,
-                        bridge,
-                        state,
-                        bag.ac_bankable_candidates.clone(),
-                    );
+                if state.sweep_ac_confirm_pending {
+                    let confirm_lbl = format!("Confirm Sweep ({sweep_count})?");
+                    if aqw_secondary_button(ui, &confirm_lbl, true, vec2(150.0, 22.0))
+                        .on_hover_text(
+                            "Moves unequipped, unprotected AC (0-slot) items into Bank. Click Cancel to abort.",
+                        )
+                        .clicked()
+                    {
+                        state.sweep_ac_confirm_pending = false;
+                        actions::sweep_unprotected_ac(
+                            ctx,
+                            bot,
+                            catalog,
+                            bridge,
+                            state,
+                            bag.ac_bankable_candidates.clone(),
+                        );
+                    }
+                    if aqw_secondary_button(ui, "Cancel", false, vec2(58.0, 22.0)).clicked() {
+                        state.sweep_ac_confirm_pending = false;
+                    }
+                } else {
+                    let lbl = format!("Sweep {sweep_count} AC to Bank");
+                    if aqw_secondary_button(ui, &lbl, false, vec2(154.0, 22.0))
+                        .on_hover_text(
+                            "Safely moves unequipped, unprotected AC (0-slot) items to Bank. Asks for confirmation first.",
+                        )
+                        .clicked()
+                    {
+                        state.sweep_ac_confirm_pending = true;
+                    }
                 }
             });
         });
@@ -1936,6 +1955,14 @@ fn show_prerequisite_tree_section(
             }
         });
 
+        ui.label(
+            RichText::new(
+                "Legend:  OK = owned/met   ·   Need = missing   ·   ? = manual story check",
+            )
+            .size(10.0)
+            .color(AqwPalette::TEXT_MUTED),
+        );
+
         let mut story_toggles: Vec<(String, bool)> = Vec::new();
         let mut shown_count = 0usize;
 
@@ -1953,27 +1980,60 @@ fn show_prerequisite_tree_section(
 
             let expanded = state.prereq_expanded_targets.contains(&target.id);
             let toggle_prefix = if expanded { "v" } else { ">" };
-            let status_col = tri_state_color(target.status);
+            let status_col = if target.already_completed || target.status == TriState::Satisfied {
+                AqwPalette::ONLINE_GREEN
+            } else if target.missing_count > 0 {
+                tri_state_color(target.status)
+            } else {
+                AqwPalette::LATENCY_YELLOW
+            };
             let progress_badge = if target.already_completed {
-                "[DONE]".to_string()
+                "DONE".to_string()
             } else {
                 let mut parts = Vec::new();
-                parts.push(format!("{} OK", target.ok_count));
+                if target.ok_count > 0 {
+                    parts.push(format!("{} OK", target.ok_count));
+                }
                 if target.missing_count > 0 {
-                    parts.push(format!("{} X", target.missing_count));
+                    parts.push(format!("{} Need", target.missing_count));
                 }
                 if target.manual_count > 0 {
                     parts.push(format!("{} ?", target.manual_count));
                 }
-                format!("[{}]", parts.join(" | "))
+                parts.join(" · ")
+            };
+            let badge_tip = format!(
+                "{} OK (owned/met), {} Need (missing), {} ? (manual story check)",
+                target.ok_count, target.missing_count, target.manual_count
+            );
+
+            let matched_bot_idx = if !is_completed && !state.bot_pack_entries.is_empty() {
+                let pack_entries: Vec<grimforge_core::BotPackEntry> = state
+                    .bot_pack_entries
+                    .iter()
+                    .map(|i| i.entry.clone())
+                    .collect();
+                grimforge_core::resolve_bot_for_target(
+                    cached_bot_links(),
+                    &target.id,
+                    &target.name,
+                    (!target.action_map.trim().is_empty()).then_some(target.action_map.as_str()),
+                    &pack_entries,
+                )
+                .map(|m| (m.entry_index, m.entry.name.clone()))
+            } else {
+                None
             };
 
             aqw_inset_box(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
+                    let run_w = if matched_bot_idx.is_some() { 64.0 } else { 0.0 };
+                    let badge_est_w = (progress_badge.len() as f32) * 5.8 + 16.0;
+                    let btn_w =
+                        (ui.available_width() - badge_est_w - run_w - 12.0).clamp(110.0, 280.0);
                     let btn_lbl = format!("{toggle_prefix} {}", target.name);
-                    let btn_w = (ui.available_width() - 122.0).clamp(150.0, 290.0);
                     if aqw_secondary_button(ui, &btn_lbl, expanded, vec2(btn_w, 22.0)).clicked() {
                         if expanded {
                             state.prereq_expanded_targets.remove(&target.id);
@@ -1981,40 +2041,24 @@ fn show_prerequisite_tree_section(
                             state.prereq_expanded_targets.insert(target.id.clone());
                         }
                     }
-                    pill(ui, &progress_badge, status_col);
-                    if !is_completed && !state.bot_pack_entries.is_empty() {
-                        let pack_entries: Vec<grimforge_core::BotPackEntry> = state
-                            .bot_pack_entries
-                            .iter()
-                            .map(|i| i.entry.clone())
-                            .collect();
-                        if let Some(matched) = grimforge_core::resolve_bot_for_target(
-                            cached_bot_links(),
-                            &target.id,
-                            &target.name,
-                            (!target.action_map.trim().is_empty())
-                                .then_some(target.action_map.as_str()),
-                            &pack_entries,
-                        ) {
-                            let matched_idx = matched.entry_index;
-                            let bot_tip = format!(
-                                "Load '{}' via Live Account Hydrator (no auto-start)",
-                                matched.entry.name
+                    pill(ui, &progress_badge, status_col).on_hover_text(badge_tip);
+                    if let Some((matched_idx, matched_name)) = matched_bot_idx {
+                        let bot_tip = format!(
+                            "Load '{matched_name}' via Live Account Hydrator (no auto-start)"
+                        );
+                        if aqw_secondary_button(ui, "Run Bot", false, vec2(58.0, 21.0))
+                            .on_hover_text(bot_tip)
+                            .clicked()
+                        {
+                            load_resolved_bot_for_review(
+                                bot,
+                                cat,
+                                bridge,
+                                data,
+                                state,
+                                matched_idx,
+                                output,
                             );
-                            if aqw_secondary_button(ui, "Run Bot", false, vec2(62.0, 21.0))
-                                .on_hover_text(bot_tip)
-                                .clicked()
-                            {
-                                load_resolved_bot_for_review(
-                                    bot,
-                                    cat,
-                                    bridge,
-                                    data,
-                                    state,
-                                    matched_idx,
-                                    output,
-                                );
-                            }
                         }
                     }
                 });
