@@ -8,8 +8,8 @@ use crate::i18n::Strings;
 use crate::panels::{PanelState, host_inline_tool};
 use crate::storage::BotRecoveryMetadata;
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_primary_button, aqw_secondary_button,
-    aqw_steel_button, aqw_text_input,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_pill, aqw_primary_btn,
+    aqw_secondary_btn, aqw_steel_btn, aqw_text_input,
 };
 use egui::{Color32, ComboBox, CornerRadius, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
 use grimforge_core::{
@@ -34,20 +34,7 @@ fn drop_rate_badge_color(entry: &DropRateEntry) -> Color32 {
 }
 
 fn rate_pill(ui: &mut Ui, text: &str, accent: Color32) -> egui::Response {
-    egui::Frame::new()
-        .fill(Color32::from_rgba_unmultiplied(
-            accent.r(),
-            accent.g(),
-            accent.b(),
-            26,
-        ))
-        .stroke(Stroke::new(1.0, accent))
-        .corner_radius(CornerRadius::same(3))
-        .inner_margin(Margin::symmetric(5, 1))
-        .show(ui, |ui| {
-            ui.label(RichText::new(text).size(10.0).strong().color(accent));
-        })
-        .response
+    aqw_pill(ui, text, accent)
 }
 
 fn format_compact_int(val: i64) -> String {
@@ -88,9 +75,9 @@ pub fn show(
             ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
 
             let bot_clicked = if bot_running {
-                aqw_primary_button(ui, s.btn_botting, vec2(92.0, 24.0)).clicked()
+                aqw_primary_btn(ui, s.btn_botting, 24.0).clicked()
             } else {
-                aqw_secondary_button(ui, s.btn_start_bot, false, vec2(92.0, 24.0)).clicked()
+                aqw_secondary_btn(ui, s.btn_start_bot, false, 24.0).clicked()
             };
             if bot_clicked {
                 if bot_running {
@@ -106,15 +93,15 @@ pub fn show(
                 } else {
                     s.btn_pause
                 };
-                if aqw_secondary_button(ui, pause_lbl, bot_paused, vec2(74.0, 24.0)).clicked() {
+                if aqw_secondary_btn(ui, pause_lbl, bot_paused, 24.0).clicked() {
                     bot.toggle_bot_pause();
                 }
             }
 
             let aa_clicked = if aa_running {
-                aqw_primary_button(ui, s.btn_auto_attack, vec2(104.0, 24.0)).clicked()
+                aqw_primary_btn(ui, s.btn_auto_attack, 24.0).clicked()
             } else {
-                aqw_steel_button(ui, s.btn_auto_attack, vec2(104.0, 24.0)).clicked()
+                aqw_steel_btn(ui, s.btn_auto_attack, 24.0).clicked()
             };
             if aa_clicked {
                 bot.auto_attack.toggle(Arc::clone(bot));
@@ -144,9 +131,18 @@ pub fn show(
         });
     });
 
-    show_crash_recovery_banner(ui, bot, bridge, state);
-    show_live_farm_monitor_card(ui, catalog, state);
-    show_smart_bot_library_card(ui, bot, catalog, bridge, state, bot_running, &loaded_name);
+    show_crash_recovery_banner(ui, bot, bridge, state, s);
+    show_live_farm_monitor_card(ui, catalog, state, s);
+    show_smart_bot_library_card(
+        ui,
+        bot,
+        catalog,
+        bridge,
+        state,
+        bot_running,
+        &loaded_name,
+        s,
+    );
 
     host_inline_tool(ui, "bot_manager", output);
 }
@@ -156,6 +152,7 @@ fn show_crash_recovery_banner(
     bot: &Arc<Bot>,
     bridge: &FlashBridge,
     state: &mut PanelState,
+    s: &Strings,
 ) {
     let Some(meta) = state.pending_bot_recovery.clone() else {
         return;
@@ -169,26 +166,21 @@ fn show_crash_recovery_banner(
     banner.show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
-            rate_pill(ui, "RECOVERY", AqwPalette::LATENCY_YELLOW);
+            rate_pill(ui, s.badge_recovery, AqwPalette::LATENCY_YELLOW);
             ui.label(
-                RichText::new(format!(
-                    "Previous session did not close cleanly: {}",
-                    meta.bot_name
-                ))
-                .size(11.0)
-                .color(AqwPalette::TEXT_PRIMARY),
+                RichText::new(format!("{} {}", s.msg_recovery_unclean, meta.bot_name))
+                    .size(11.0)
+                    .color(AqwPalette::TEXT_PRIMARY),
             );
 
-            if aqw_primary_button(ui, "Reload for Review", vec2(128.0, 21.0))
-                .on_hover_text(
-                    "Loads the previous bot into Bot Manager for review only (never auto-starts).",
-                )
+            if aqw_primary_btn(ui, s.btn_reload_review, 21.0)
+                .on_hover_text(s.tip_reload_review)
                 .clicked()
             {
                 reload_recovered_bot(bot, bridge, state, &meta);
             }
 
-            if aqw_secondary_button(ui, "Dismiss", false, vec2(64.0, 21.0)).clicked() {
+            if aqw_secondary_btn(ui, s.btn_dismiss, false, 21.0).clicked() {
                 let user = state.preferences.username.clone();
                 if !user.trim().is_empty() {
                     bridge.storage().mark_bot_recovery_clean(&user);
@@ -262,6 +254,7 @@ fn reload_recovered_bot(
     state.pending_bot_recovery = None;
 }
 
+#[allow(clippy::too_many_arguments)]
 fn show_smart_bot_library_card(
     ui: &mut Ui,
     bot: &Arc<Bot>,
@@ -270,6 +263,7 @@ fn show_smart_bot_library_card(
     state: &mut PanelState,
     bot_running: bool,
     loaded_name: &str,
+    s: &Strings,
 ) {
     // Poll completed background indexing without blocking the UI thread.
     if let Some(items) = state.bot_pack_scanner.poll() {
@@ -296,47 +290,39 @@ fn show_smart_bot_library_card(
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
             let count = state.bot_pack_entries.len();
             let toggle_lbl = if state.quick_load_expanded {
-                format!("v Smart Bot Library ({count})")
+                format!("v {} ({count})", s.lbl_smart_bot_lib)
             } else {
-                format!("> Smart Bot Library ({count})")
+                format!("> {} ({count})", s.lbl_smart_bot_lib)
             };
-            if aqw_secondary_button(
-                ui,
-                &toggle_lbl,
-                state.quick_load_expanded,
-                vec2(174.0, 21.0),
-            )
-            .clicked()
-            {
+            if aqw_secondary_btn(ui, &toggle_lbl, state.quick_load_expanded, 21.0).clicked() {
                 state.quick_load_expanded = !state.quick_load_expanded;
             }
-            if aqw_secondary_button(
-                ui,
-                if is_scanning { "Scanning..." } else { "Rescan" },
-                false,
-                vec2(72.0, 21.0),
-            )
-            .on_hover_text(
-                "Re-scan community pack, local bots/, saved bots, and custom folder (depth 4, cached in bot_pack_index.json).",
-            )
-            .clicked()
-                && !is_scanning
-            {
-                start_bot_pack_scan(bridge, state);
-            }
-            let mut auto_adapt = state.preferences.auto_adapt_bot_on_load;
-            if aqw_checkbox(ui, &mut auto_adapt, "Auto-Adapt to My Account")
-                .on_hover_text(
-                    "Inject your best class/rotation & ServerUse boosts in memory on load (never modifies .gbot files on disk).",
+            ui.add_enabled_ui(!is_scanning, |ui| {
+                if aqw_secondary_btn(
+                    ui,
+                    if is_scanning {
+                        s.btn_scanning
+                    } else {
+                        s.btn_rescan
+                    },
+                    false,
+                    21.0,
                 )
+                .on_hover_text(s.tip_rescan)
+                .clicked()
+                {
+                    start_bot_pack_scan(bridge, state);
+                }
+            });
+            let mut auto_adapt = state.preferences.auto_adapt_bot_on_load;
+            if aqw_checkbox(ui, &mut auto_adapt, s.opt_auto_adapt_bot)
+                .on_hover_text(s.tip_auto_adapt_bot)
                 .changed()
             {
                 state.preferences.auto_adapt_bot_on_load = auto_adapt;
                 let user = state.preferences.username.clone();
                 if !user.trim().is_empty() {
-                    let _ = bridge
-                        .storage()
-                        .save_preferences(&user, &state.preferences);
+                    let _ = bridge.storage().save_preferences(&user, &state.preferences);
                 }
             }
         });
@@ -354,26 +340,21 @@ fn show_smart_bot_library_card(
 
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
-            let search_w = (ui.available_width() - 220.0).max(120.0);
-            aqw_text_input(
-                ui,
-                &mut state.quick_load_search,
-                "Search name, tag, drop, map, quest ID...",
-                search_w,
-            );
+            let search_w = (ui.available_width() - 220.0).max(140.0);
+            aqw_text_input(ui, &mut state.quick_load_search, s.ph_search_bots, search_w);
 
             let selected_cat = state
                 .bot_pack_category_filter
                 .as_deref()
-                .unwrap_or("All Categories");
+                .unwrap_or(s.lbl_all_categories);
             ComboBox::from_id_salt("gf_bot_pack_cat_filter")
                 .selected_text(selected_cat)
-                .width(116.0)
+                .width(120.0)
                 .show_ui(ui, |ui| {
                     if ui
                         .selectable_label(
                             state.bot_pack_category_filter.is_none(),
-                            "All Categories",
+                            s.lbl_all_categories,
                         )
                         .clicked()
                     {
@@ -419,9 +400,9 @@ fn show_smart_bot_library_card(
 
         if matches.is_empty() {
             let msg = if is_scanning {
-                "Scanning bot folders in background..."
+                s.msg_scanning_bots
             } else {
-                "No .gbot files matched the current filter."
+                s.msg_no_bots_match
             };
             ui.label(RichText::new(msg).size(10.5).color(AqwPalette::TEXT_MUTED));
             return;
@@ -429,17 +410,17 @@ fn show_smart_bot_library_card(
 
         ScrollArea::vertical()
             .id_salt("gf_smart_bot_library_scroll")
-            .max_height(210.0)
+            .max_height(160.0)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 for indexed in matches {
                     let e = &indexed.entry;
                     aqw_inset_box(ui, |ui| {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
                             let load_btn = ui
                                 .add_enabled_ui(e.valid, |ui| {
-                                    aqw_secondary_button(ui, "Load", false, vec2(46.0, 20.0))
+                                    aqw_secondary_btn(ui, s.btn_load, false, 20.0)
                                 })
                                 .inner;
                             let load_btn = if let Some(err) = &e.error_summary {
@@ -528,7 +509,7 @@ fn show_smart_bot_library_card(
                                 status_lbl.to_string()
                             };
                             let badge_tip = if !e.valid {
-                                "Invalid JSON/schema — bot disabled until fixed."
+                                "Invalid JSON/schema - bot disabled until fixed."
                             } else if e.warning_count > 0 {
                                 "Validator warning count (e.g. dynamic goto label or raw packet). Bot is valid and runnable."
                             } else {
@@ -547,14 +528,22 @@ fn show_smart_bot_library_card(
                             );
                         });
                         if let Some(note) = &e.note {
-                            ui.label(
-                                RichText::new(format!("Note: {note}"))
-                                    .size(10.0)
-                                    .color(AqwPalette::GOLD_SOFT),
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(format!("{} {note}", s.lbl_note))
+                                        .size(10.0)
+                                        .color(AqwPalette::GOLD_SOFT),
+                                )
+                                .wrap(),
                             );
                         }
                         if let Some(err) = &e.error_summary {
-                            ui.label(RichText::new(err).size(10.0).color(AqwPalette::DANGER_RED));
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(err).size(10.0).color(AqwPalette::DANGER_RED),
+                                )
+                                .wrap(),
+                            );
                         }
                     });
                 }
@@ -566,6 +555,7 @@ fn show_live_farm_monitor_card(
     ui: &mut Ui,
     catalog: Option<&Arc<GameCatalog>>,
     state: &mut PanelState,
+    s: &Strings,
 ) {
     let metrics = state.session_monitor.metrics(state.session_now_secs);
     let has_activity = state.session_monitor.has_activity();
@@ -579,18 +569,11 @@ fn show_live_farm_monitor_card(
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
 
             let toggle_lbl = if state.farm_monitor_expanded {
-                "v Farm Monitor"
+                format!("v {}", s.lbl_farm_monitor)
             } else {
-                "> Farm Monitor"
+                format!("> {}", s.lbl_farm_monitor)
             };
-            if aqw_secondary_button(
-                ui,
-                toggle_lbl,
-                state.farm_monitor_expanded,
-                vec2(104.0, 21.0),
-            )
-            .clicked()
-            {
+            if aqw_secondary_btn(ui, &toggle_lbl, state.farm_monitor_expanded, 21.0).clicked() {
                 state.farm_monitor_expanded = !state.farm_monitor_expanded;
             }
 
@@ -615,16 +598,22 @@ fn show_live_farm_monitor_card(
                     .exp_per_hour
                     .map(format_rate_per_hour)
                     .unwrap_or_else(|| "0/hr".to_string());
-                format!("Active {dur_str}{state_tag} | Kills {kpm} | Gold {gph} | XP {xph}")
+                format!(
+                    "{} {dur_str}{state_tag} | {} {kpm} | Gold {gph} | XP {xph}",
+                    s.lbl_active, s.lbl_kills
+                )
             } else if has_activity {
                 format!(
-                    "Active {dur_str}{state_tag} | {} kills | {}g | {}xp (warming up...)",
+                    "{} {dur_str}{state_tag} | {} {} | {}g | {}xp ({})",
+                    s.lbl_active,
                     metrics.kills,
+                    s.lbl_kills,
                     format_compact_int(metrics.total_gold),
                     format_compact_int(metrics.total_exp),
+                    s.lbl_warming_up,
                 )
             } else {
-                "Active 0s | Waiting for kills / drops...".to_string()
+                s.msg_waiting_kills.to_string()
             };
 
             let summary_col = if metrics.is_paused || metrics.is_idle_paused {
@@ -636,11 +625,15 @@ fn show_live_farm_monitor_card(
             };
             ui.label(RichText::new(summary).size(11.0).color(summary_col));
 
-            let pause_lbl = if metrics.is_paused { "Resume" } else { "Pause" };
-            if aqw_secondary_button(ui, pause_lbl, metrics.is_paused, vec2(58.0, 21.0)).clicked() {
+            let pause_lbl = if metrics.is_paused {
+                s.btn_resume
+            } else {
+                s.btn_pause
+            };
+            if aqw_secondary_btn(ui, pause_lbl, metrics.is_paused, 21.0).clicked() {
                 state.session_monitor.set_paused(!metrics.is_paused);
             }
-            if aqw_secondary_button(ui, "Reset", false, vec2(48.0, 21.0)).clicked() {
+            if aqw_secondary_btn(ui, s.btn_reset, false, 21.0).clicked() {
                 state.session_monitor.reset();
             }
         });
@@ -665,28 +658,34 @@ fn show_live_farm_monitor_card(
             } else {
                 String::new()
             };
-            ui.label(
-                RichText::new(format!(
-                    "Totals: {} kills  |  Gold: {}  |  XP: {}{rep_part}  |  Unique Drops: {}",
-                    metrics.kills,
-                    format_compact_int(metrics.total_gold),
-                    format_compact_int(metrics.total_exp),
-                    metrics.drops.len(),
-                ))
-                .size(11.0)
-                .color(AqwPalette::GOLD_SOFT),
+            ui.add(
+                egui::Label::new(
+                    RichText::new(format!(
+                        "{}: {} {}  |  Gold: {}  |  XP: {}{rep_part}  |  {}: {}",
+                        s.lbl_totals,
+                        metrics.kills,
+                        s.lbl_kills,
+                        format_compact_int(metrics.total_gold),
+                        format_compact_int(metrics.total_exp),
+                        s.lbl_unique_drops,
+                        metrics.drops.len(),
+                    ))
+                    .size(11.0)
+                    .color(AqwPalette::GOLD_SOFT),
+                )
+                .wrap(),
             );
 
             if metrics.drops.is_empty() {
                 ui.label(
-                    RichText::new("No item drops recorded yet in this session.")
+                    RichText::new(s.msg_no_drops_yet)
                         .size(10.5)
                         .color(AqwPalette::TEXT_MUTED),
                 );
             } else {
                 ScrollArea::vertical()
                     .id_salt("grimforge_farm_drops_scroll")
-                    .max_height(140.0)
+                    .max_height(110.0)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 3.0;
                         for drop in &metrics.drops {
@@ -715,14 +714,14 @@ fn show_live_farm_monitor_card(
                                 let rate_str = drop
                                     .drops_per_hour
                                     .map(format_rate_per_hour)
-                                    .unwrap_or_else(|| "warm-up".to_string());
+                                    .unwrap_or_else(|| s.lbl_warming_up.to_string());
                                 let emp_str = drop
                                     .empirical_rate
                                     .map(|p| format!("{:.1}%", p * 100.0))
                                     .unwrap_or_else(|| "-".to_string());
                                 let cdf_str = drop
                                     .kills_until_90
-                                    .map(|k| format!("{k} kills"))
+                                    .map(|k| format!("{k} {}", s.lbl_kills))
                                     .unwrap_or_else(|| "-".to_string());
                                 ui.label(
                                     RichText::new(format!(
@@ -731,9 +730,7 @@ fn show_live_farm_monitor_card(
                                     .size(10.5)
                                     .color(AqwPalette::TEXT_SECONDARY),
                                 )
-                                .on_hover_text(
-                                    "Live rate/hr, empirical drop % (drops / kills), and estimated kills for 90% CDF chance of next drop.",
-                                );
+                                .on_hover_text(s.tip_drop_metrics);
                             });
                         }
                     });

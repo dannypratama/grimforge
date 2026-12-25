@@ -341,26 +341,95 @@ pub fn aqw_text_input(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -
     .inner
 }
 
+/// Measures the ideal button width for `label` at 12px proportional font with horizontal padding.
+pub fn measure_button_width(ui: &Ui, label: &str, min_width: f32) -> f32 {
+    let galley = ui.painter().layout_no_wrap(
+        label.to_string(),
+        FontId::proportional(12.0),
+        Color32::WHITE,
+    );
+    (galley.size().x + 18.0).ceil().max(min_width)
+}
+
+/// Paints single-line button text strictly clipped inside `rect` with clean ellipsis when cramped,
+/// returning `true` if the label had to be truncated (so callers can attach a full-text tooltip).
+fn paint_button_label(ui: &Ui, rect: Rect, label: &str, color: Color32, drop_shadow: bool) -> bool {
+    let inner_w = (rect.width() - 8.0).max(12.0);
+    let font = FontId::proportional(12.0);
+    let mut galley = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), font.clone(), color);
+    let mut truncated = false;
+
+    if galley.size().x > inner_w {
+        truncated = true;
+        let mut chars: Vec<char> = label.chars().collect();
+        while !chars.is_empty() {
+            chars.pop();
+            let candidate: String = chars.iter().collect::<String>() + "...";
+            let g = ui.painter().layout_no_wrap(candidate, font.clone(), color);
+            if g.size().x <= inner_w || chars.len() <= 2 {
+                galley = g;
+                break;
+            }
+        }
+    }
+
+    let pos = Pos2::new(
+        rect.center().x - galley.size().x * 0.5,
+        rect.center().y - galley.size().y * 0.5,
+    );
+    let clipped = ui.painter().with_clip_rect(rect.shrink(3.0));
+    if drop_shadow {
+        let shadow_galley =
+            ui.painter()
+                .layout_no_wrap(galley.job.text.clone(), font, Color32::BLACK);
+        clipped.galley(pos + vec2(0.0, 1.0), shadow_galley, Color32::BLACK);
+    }
+    clipped.galley(pos, galley, color);
+    truncated
+}
+
 /// Authentic AQW glossy crimson primary action button with gold bevel border.
+/// Text is always clipped cleanly inside the button bounds and respects disabled UI state.
 pub fn aqw_primary_button(ui: &mut Ui, label: &str, size: egui::Vec2) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let enabled = ui.is_enabled();
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, mut resp) = ui.allocate_exact_size(size, sense);
+    if enabled {
+        resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    }
+    let mut truncated = false;
     if ui.is_rect_visible(rect) {
-        let hovered = resp.hovered();
-        let top = if hovered {
-            Color32::from_rgb(205, 36, 28)
+        let hovered = enabled && resp.hovered();
+        let (top, mid, low, border, text_color) = if !enabled {
+            (
+                Color32::from_rgb(76, 32, 30),
+                Color32::from_rgb(58, 22, 22),
+                Color32::from_rgb(70, 28, 28),
+                AqwPalette::STEEL_BORDER,
+                AqwPalette::TEXT_MUTED,
+            )
+        } else if hovered {
+            (
+                Color32::from_rgb(205, 36, 28),
+                Color32::from_rgb(159, 4, 4),
+                AqwPalette::CRIMSON_SHEEN,
+                AqwPalette::GOLD_BRIGHT,
+                Color32::WHITE,
+            )
         } else {
-            AqwPalette::CRIMSON_TOP
-        };
-        let mid = if hovered {
-            Color32::from_rgb(159, 4, 4)
-        } else {
-            AqwPalette::CRIMSON_MID
-        };
-        let low = if hovered {
-            AqwPalette::CRIMSON_SHEEN
-        } else {
-            AqwPalette::CRIMSON_LOW
+            (
+                AqwPalette::CRIMSON_TOP,
+                AqwPalette::CRIMSON_MID,
+                AqwPalette::CRIMSON_LOW,
+                AqwPalette::GOLD_TRIM,
+                Color32::WHITE,
+            )
         };
 
         let inner = rect.shrink(1.5);
@@ -371,19 +440,16 @@ pub fn aqw_primary_button(ui: &mut Ui, label: &str, size: egui::Vec2) -> Respons
         paint_vertical_gradient(ui, upper, top, mid);
         paint_vertical_gradient(ui, lower, mid, low);
 
-        ui.painter().line_segment(
-            [
-                Pos2::new(inner.left() + 1.0, inner.top() + 0.5),
-                Pos2::new(inner.right() - 1.0, inner.top() + 0.5),
-            ],
-            Stroke::new(1.0, AqwPalette::CRIMSON_SPECULAR),
-        );
+        if enabled {
+            ui.painter().line_segment(
+                [
+                    Pos2::new(inner.left() + 1.0, inner.top() + 0.5),
+                    Pos2::new(inner.right() - 1.0, inner.top() + 0.5),
+                ],
+                Stroke::new(1.0, AqwPalette::CRIMSON_SPECULAR),
+            );
+        }
 
-        let border = if hovered {
-            AqwPalette::GOLD_BRIGHT
-        } else {
-            AqwPalette::GOLD_TRIM
-        };
         ui.painter().rect_stroke(
             rect,
             CornerRadius::same(3),
@@ -391,33 +457,43 @@ pub fn aqw_primary_button(ui: &mut Ui, label: &str, size: egui::Vec2) -> Respons
             StrokeKind::Inside,
         );
 
-        let font = FontId::proportional(12.0);
-        let center = rect.center();
-        ui.painter().text(
-            center + vec2(0.0, 1.0),
-            egui::Align2::CENTER_CENTER,
-            label,
-            font.clone(),
-            Color32::BLACK,
-        );
-        ui.painter().text(
-            center,
-            egui::Align2::CENTER_CENTER,
-            label,
-            font,
-            Color32::WHITE,
-        );
+        truncated = paint_button_label(ui, rect, label, text_color, enabled);
+    }
+    if truncated {
+        resp = resp.on_hover_text(label);
     }
     resp
 }
 
+/// Auto-sized AQW glossy crimson primary action button that fits `label` without overflow.
+pub fn aqw_primary_btn(ui: &mut Ui, label: &str, height: f32) -> Response {
+    let w = measure_button_width(ui, label, 56.0).min(ui.available_width().max(56.0));
+    aqw_primary_button(ui, label, vec2(w, height))
+}
+
 /// Obsidian-gold secondary button, switching to warm bronze fill when `active` is `true`.
+/// Text is always clipped cleanly inside the button bounds and respects disabled UI state.
 pub fn aqw_secondary_button(ui: &mut Ui, label: &str, active: bool, size: egui::Vec2) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let enabled = ui.is_enabled();
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, mut resp) = ui.allocate_exact_size(size, sense);
+    if enabled {
+        resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    }
+    let mut truncated = false;
     if ui.is_rect_visible(rect) {
-        let hovered = resp.hovered();
-        let (top, bot, border) = if active {
+        let hovered = enabled && resp.hovered();
+        let (top, bot, border) = if !enabled {
+            (
+                Color32::from_rgb(30, 30, 30),
+                Color32::from_rgb(18, 18, 18),
+                AqwPalette::BORDER_CTRL,
+            )
+        } else if active {
             (
                 AqwPalette::TAB_ACTIVE_TOP,
                 AqwPalette::TAB_ACTIVE_BOT,
@@ -445,28 +521,42 @@ pub fn aqw_secondary_button(ui: &mut Ui, label: &str, active: bool, size: egui::
             StrokeKind::Inside,
         );
 
-        let text_color = if active {
+        let text_color = if !enabled {
+            AqwPalette::TEXT_MUTED
+        } else if active {
             AqwPalette::GOLD_SOFT
         } else {
             Color32::WHITE
         };
-        ui.painter().text(
-            rect.center(),
-            egui::Align2::CENTER_CENTER,
-            label,
-            FontId::proportional(12.0),
-            text_color,
-        );
+        truncated = paint_button_label(ui, rect, label, text_color, false);
+    }
+    if truncated {
+        resp = resp.on_hover_text(label);
     }
     resp
 }
 
+/// Auto-sized obsidian-gold secondary button that fits `label` without overflow.
+pub fn aqw_secondary_btn(ui: &mut Ui, label: &str, active: bool, height: f32) -> Response {
+    let w = measure_button_width(ui, label, 44.0).min(ui.available_width().max(44.0));
+    aqw_secondary_button(ui, label, active, vec2(w, height))
+}
+
 /// Gunmetal steel button used for inactive / OFF states.
 pub fn aqw_steel_button(ui: &mut Ui, label: &str, size: egui::Vec2) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let enabled = ui.is_enabled();
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, mut resp) = ui.allocate_exact_size(size, sense);
+    if enabled {
+        resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    }
+    let mut truncated = false;
     if ui.is_rect_visible(rect) {
-        let border = if resp.hovered() {
+        let border = if enabled && resp.hovered() {
             AqwPalette::GOLD_TRIM
         } else {
             AqwPalette::STEEL_BORDER
@@ -483,15 +573,67 @@ pub fn aqw_steel_button(ui: &mut Ui, label: &str, size: egui::Vec2) -> Response 
             Stroke::new(1.25, border),
             StrokeKind::Inside,
         );
-        ui.painter().text(
-            rect.center(),
-            egui::Align2::CENTER_CENTER,
-            label,
-            FontId::proportional(12.0),
-            AqwPalette::TEXT_SECONDARY,
-        );
+        let text_color = if enabled {
+            AqwPalette::TEXT_SECONDARY
+        } else {
+            AqwPalette::TEXT_MUTED
+        };
+        truncated = paint_button_label(ui, rect, label, text_color, false);
+    }
+    if truncated {
+        resp = resp.on_hover_text(label);
     }
     resp
+}
+
+/// Auto-sized gunmetal steel button that fits `label` without overflow.
+pub fn aqw_steel_btn(ui: &mut Ui, label: &str, height: f32) -> Response {
+    let w = measure_button_width(ui, label, 48.0).min(ui.available_width().max(48.0));
+    aqw_steel_button(ui, label, vec2(w, height))
+}
+
+/// Shared atomic status badge pill used uniformly across Audit, Party, and Bot panels.
+pub fn aqw_pill(ui: &mut Ui, text: &str, color: Color32) -> Response {
+    let bg = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 30);
+    let galley = egui::WidgetText::from(RichText::new(text).size(10.5).strong().color(color))
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Extend),
+            f32::INFINITY,
+            egui::TextStyle::Body,
+        );
+    let pad = vec2(7.0, 2.5);
+    let desired = galley.size() + pad * 2.0;
+    let (rect, resp) = ui.allocate_exact_size(desired, Sense::hover());
+    if ui.is_rect_visible(rect) {
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(3),
+            bg,
+            Stroke::new(1.0, color),
+            StrokeKind::Inside,
+        );
+        let text_pos = Pos2::new(rect.left() + pad.x, rect.center().y - galley.size().y * 0.5);
+        ui.painter().galley(text_pos, galley, color);
+    }
+    resp
+}
+
+/// Renders two sections side-by-side in Wide mode (`>= 600px`) and stacked vertically in Compact mode.
+/// Uses a single `FnMut(&mut Ui, usize)` callback (`0` = left/top, `1` = right/bottom) so callers can
+/// freely borrow mutable state across both columns without conflicting closure captures.
+pub fn responsive_two_columns(ui: &mut Ui, wide: bool, mut render_col: impl FnMut(&mut Ui, usize)) {
+    if wide && ui.available_width() >= 600.0 {
+        ui.columns(2, |cols| {
+            cols[0].spacing_mut().item_spacing.y = 6.0;
+            cols[1].spacing_mut().item_spacing.y = 6.0;
+            render_col(&mut cols[0], 0);
+            render_col(&mut cols[1], 1);
+        });
+    } else {
+        render_col(ui, 0);
+        render_col(ui, 1);
+    }
 }
 
 /// Square ruby-gold AQW checkbox matching the Advanced Options screen.
@@ -500,18 +642,26 @@ pub fn aqw_checkbox(ui: &mut Ui, checked: &mut bool, label: &str) -> Response {
         ui.spacing_mut().item_spacing.x = 7.0;
         let (box_rect, mut resp) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::click());
         resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-        let label_resp = ui
-            .add(
-                egui::Label::new(
-                    RichText::new(label)
-                        .size(12.5)
-                        .color(AqwPalette::TEXT_PRIMARY),
+        let label_resp = if label.is_empty() {
+            None
+        } else {
+            Some(
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(label)
+                            .size(12.5)
+                            .color(AqwPalette::TEXT_PRIMARY),
+                    )
+                    .wrap()
+                    .sense(Sense::click()),
                 )
-                .sense(Sense::click()),
+                .on_hover_cursor(egui::CursorIcon::PointingHand),
             )
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        };
 
-        if resp.clicked() || label_resp.clicked() {
+        let label_clicked = label_resp.as_ref().is_some_and(Response::clicked);
+        let label_hovered = label_resp.as_ref().is_some_and(Response::hovered);
+        if resp.clicked() || label_clicked {
             *checked = !*checked;
             resp.mark_changed();
         }
@@ -522,7 +672,7 @@ pub fn aqw_checkbox(ui: &mut Ui, checked: &mut bool, label: &str) -> Response {
             } else {
                 Color32::from_rgb(90, 0, 0)
             };
-            let border = if resp.hovered() || label_resp.hovered() {
+            let border = if resp.hovered() || label_hovered {
                 AqwPalette::GOLD_BRIGHT
             } else {
                 AqwPalette::GOLD_TRIM
@@ -544,14 +694,35 @@ pub fn aqw_checkbox(ui: &mut Ui, checked: &mut bool, label: &str) -> Response {
             }
         }
 
-        resp.union(label_resp)
+        if let Some(lr) = label_resp {
+            resp.union(lr)
+        } else {
+            resp
+        }
     })
     .inner
 }
 
-/// Key-value telemetry row with right-aligned value when short and clean stacked wrap when long.
+/// Key-value telemetry row that measures actual pixel width against `ui.available_width()`:
+/// stays crisp single-line when both fit comfortably, and stacks cleanly without clipping otherwise.
 pub fn kv_row(ui: &mut Ui, label: &str, value: &str, value_color: Color32) {
-    if label.len() + value.len() > 46 {
+    let avail_w = ui.available_width();
+    let label_w = ui
+        .painter()
+        .layout_no_wrap(
+            label.to_string(),
+            FontId::proportional(12.0),
+            AqwPalette::TEXT_MUTED,
+        )
+        .size()
+        .x;
+    let value_w = ui
+        .painter()
+        .layout_no_wrap(value.to_string(), FontId::proportional(12.0), value_color)
+        .size()
+        .x;
+
+    if label_w + value_w + 18.0 > avail_w {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
             ui.add(

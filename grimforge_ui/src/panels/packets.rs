@@ -6,7 +6,7 @@ use crate::ShellOutput;
 use crate::bridge::FlashBridge;
 use crate::i18n::Strings;
 use crate::panels::{PacketSubTab, PanelState, host_inline_tool};
-use crate::theme::{AqwPalette, aqw_secondary_button};
+use crate::theme::{AqwPalette, aqw_secondary_btn, aqw_secondary_button};
 use egui::{Ui, vec2};
 
 pub fn show(
@@ -32,15 +32,16 @@ pub fn show(
         }
     });
 
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
         let rec_active = bridge.is_protocol_recorder_enabled();
         let rec_label = if rec_active {
-            "Protocol Recorder (REC ON)"
+            s.btn_proto_rec_on
         } else {
-            "Open Protocol Recorder"
+            s.btn_proto_rec_open
         };
-        if aqw_secondary_button(ui, rec_label, rec_active, vec2(172.0, 21.0))
-            .on_hover_text("Jump to Tools -> Loaders to record verified Shop/Quest/Forge IDs.")
+        if aqw_secondary_btn(ui, rec_label, rec_active, 22.0)
+            .on_hover_text(s.tip_proto_rec_jump)
             .clicked()
         {
             output.open_protocol_recorder = true;

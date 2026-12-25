@@ -34,11 +34,39 @@ impl RailPanel {
         Self::Options,
     ];
 
+    pub const ALL: [Self; 8] = [
+        Self::Audit,
+        Self::Loadout,
+        Self::Party,
+        Self::Bot,
+        Self::Packets,
+        Self::Tools,
+        Self::Maid,
+        Self::Options,
+    ];
+
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Audit => 0,
+            Self::Loadout => 1,
+            Self::Party => 2,
+            Self::Bot => 3,
+            Self::Packets => 4,
+            Self::Tools => 5,
+            Self::Maid => 6,
+            Self::Options => 7,
+        }
+    }
+
+    /// All 8 panels consistently support Compact (`480px`) and Wide (`760px`) dock modes.
     pub const fn supports_wide_dock(self) -> bool {
-        matches!(
-            self,
-            Self::Party | Self::Bot | Self::Packets | Self::Tools | Self::Maid | Self::Options
-        )
+        true
+    }
+
+    /// Smart default dock width per panel: dense multi-column native tools (`Bot`, `Packets`)
+    /// open Wide (`760px`) by default, while companion panels open Compact (`480px`).
+    pub const fn default_wide_dock(self) -> bool {
+        matches!(self, Self::Bot | Self::Packets)
     }
 
     pub const fn rail_label(self, s: &Strings) -> &'static str {
@@ -148,7 +176,11 @@ pub fn show_left_rail(
                 } else {
                     s.show_panel
                 };
-                let dock_label = if dock_open { "< Hide" } else { "Open >" };
+                let dock_label = if dock_open {
+                    s.rail_hide_btn
+                } else {
+                    s.rail_open_btn
+                };
                 if rail_utility_button(ui, dock_label, dock_open, dock_tip) {
                     interaction.toggle_dock = true;
                 }
@@ -157,16 +189,11 @@ pub fn show_left_rail(
                     interaction.switch_locale = Some(locale.toggled());
                 }
 
-                if rail_utility_button(ui, "Guide", false, s.rail_codex_tip) {
+                if rail_utility_button(ui, s.rail_guide_btn, false, s.rail_codex_tip) {
                     interaction.open_codex = true;
                 }
 
-                if rail_utility_button(
-                    ui,
-                    "Zen",
-                    false,
-                    "Zen / Screenshot Mode (Ctrl+F12): hide Left Rail & Dock cleanly",
-                ) {
+                if rail_utility_button(ui, s.rail_zen_btn, false, s.rail_zen_tip) {
                     interaction.toggle_zen = true;
                 }
             });

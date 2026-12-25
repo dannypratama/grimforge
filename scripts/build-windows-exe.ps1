@@ -94,7 +94,12 @@ if ($BuildApp) {
     $BotsSrc = Join-Path $RootDir "bots"
     if (Test-Path $BotsSrc) {
         $BotsDst = Join-Path $StageDir "bots"
-        Copy-Item -Path $BotsSrc -Destination $BotsDst -Recurse -Force
+        New-Item -ItemType Directory -Force -Path $BotsDst | Out-Null
+        Get-ChildItem -Path $BotsSrc -Force | Where-Object {
+            $_.Name -notin @("GrimForge-Pack", "community-pack", ".DS_Store")
+        } | ForEach-Object {
+            Copy-Item -Path $_.FullName -Destination $BotsDst -Recurse -Force
+        }
         Get-ChildItem -Path $BotsDst -Filter ".DS_Store" -Recurse -Force | Remove-Item -Force -ErrorAction SilentlyContinue
     }
 
@@ -130,10 +135,6 @@ if ($Zip) {
         $StagedBots = Join-Path $StageDir "bots"
         if (Test-Path $StagedBots) {
             $AppItems += $StagedBots
-        }
-        $StagedLicense = Join-Path $StageDir "LICENSE"
-        if (Test-Path $StagedLicense) {
-            $AppItems += $StagedLicense
         }
         Compress-Archive -Path $AppItems -DestinationPath $AppZip -Force
         Write-Host "==> Created archive: $AppZip"

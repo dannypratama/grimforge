@@ -25,7 +25,7 @@ pub use storage::{
     scan_quick_load_bots,
 };
 
-use crate::theme::{AqwPalette, aqw_primary_button, aqw_secondary_button};
+use crate::theme::{AqwPalette, aqw_primary_btn, aqw_secondary_btn};
 use egui::{
     Align2, Area, Color32, Context, CornerRadius, Id, Margin, Order, Rect, RichText, Stroke, Ui,
     vec2,
@@ -118,6 +118,7 @@ pub struct ShellOutput {
     pub gbot_dialog_request: Option<GbotDialogRequest>,
     pub open_about: bool,
     pub(crate) switch_panel: Option<RailPanel>,
+    pub(crate) switch_options_sub_tab: Option<panels::OptionsSubTab>,
     pub(crate) open_protocol_recorder: bool,
     pub(crate) request_wide_mode: Option<bool>,
 }
@@ -140,7 +141,7 @@ pub struct GrimForgeShell {
     active_panel: RailPanel,
     dock_open: bool,
     dock_pinned: bool,
-    wide_mode: bool,
+    panel_wide_modes: [bool; 8],
     zen_mode: bool,
     dock_open_before_zen: bool,
     show_about: bool,
@@ -197,7 +198,7 @@ impl GrimForgeShell {
             active_panel: RailPanel::Audit,
             dock_open: false,
             dock_pinned: false,
-            wide_mode: false,
+            panel_wide_modes: RailPanel::ALL.map(RailPanel::default_wide_dock),
             zen_mode: false,
             dock_open_before_zen: false,
             show_about: false,
@@ -247,6 +248,14 @@ impl GrimForgeShell {
 
     pub const fn is_dock_pinned(&self) -> bool {
         self.dock_pinned
+    }
+
+    pub const fn is_panel_wide(&self, panel: RailPanel) -> bool {
+        self.panel_wide_modes[panel.index()]
+    }
+
+    pub fn set_panel_wide(&mut self, panel: RailPanel, wide: bool) {
+        self.panel_wide_modes[panel.index()] = wide;
     }
 
     pub const fn is_zen_mode(&self) -> bool {
@@ -303,9 +312,6 @@ impl GrimForgeShell {
         } else {
             self.active_panel = panel;
             self.dock_open = true;
-            if panel == RailPanel::Bot {
-                self.wide_mode = true;
-            }
         }
     }
 
@@ -330,7 +336,7 @@ impl GrimForgeShell {
         }
         if !self.dock_open {
             RAIL_WIDTH
-        } else if self.wide_mode && self.active_panel.supports_wide_dock() {
+        } else if self.is_panel_wide(self.active_panel) {
             RAIL_WIDTH + DOCK_WIDTH_WIDE
         } else {
             RAIL_WIDTH + DOCK_WIDTH_COMPACT
@@ -347,19 +353,20 @@ impl GrimForgeShell {
         ui.spacing_mut().item_spacing.x = 5.0;
 
         let sync_lbl = if busy { s.syncing } else { s.qa_sync };
-        if aqw_primary_button(ui, sync_lbl, vec2(66.0, 22.0))
-            .on_hover_text(s.qa_sync_tip)
-            .clicked()
-            && !busy
-        {
-            actions::sync(
-                ctx,
-                &self.bot,
-                self.catalog.as_ref(),
-                &self.bridge,
-                &self.state,
-            );
-        }
+        ui.add_enabled_ui(!busy, |ui| {
+            if aqw_primary_btn(ui, sync_lbl, 22.0)
+                .on_hover_text(s.qa_sync_tip)
+                .clicked()
+            {
+                actions::sync(
+                    ctx,
+                    &self.bot,
+                    self.catalog.as_ref(),
+                    &self.bridge,
+                    &self.state,
+                );
+            }
+        });
 
         if let Some(data) = analysis.as_ref() {
             let gaps = actions::enhancement_gaps(data);
@@ -368,87 +375,96 @@ impl GrimForgeShell {
             } else {
                 s.qa_enhance.to_string()
             };
-            if aqw_secondary_button(ui, &enh_lbl, gaps > 0, vec2(84.0, 22.0))
-                .on_hover_text(s.qa_enhance_tip)
-                .clicked()
-                && !busy
-            {
-                if gaps > 0 {
-                    actions::auto_enhance(
-                        ctx,
-                        &self.bot,
-                        self.catalog.as_ref(),
-                        &self.bridge,
-                        &self.state,
-                        data,
-                    );
-                } else {
-                    self.active_panel = RailPanel::Loadout;
-                    self.dock_open = true;
+            ui.add_enabled_ui(!busy, |ui| {
+                if aqw_secondary_btn(ui, &enh_lbl, gaps > 0, 22.0)
+                    .on_hover_text(s.qa_enhance_tip)
+                    .clicked()
+                {
+                    if gaps > 0 {
+                        actions::auto_enhance(
+                            ctx,
+                            &self.bot,
+                            self.catalog.as_ref(),
+                            &self.bridge,
+                            &self.state,
+                            data,
+                        );
+                    } else {
+                        self.active_panel = RailPanel::Loadout;
+                        self.dock_open = true;
+                    }
                 }
-            }
 
-            if aqw_secondary_button(ui, s.qa_loadout, false, vec2(68.0, 22.0))
-                .on_hover_text(s.qa_loadout_tip)
-                .clicked()
-                && !busy
-            {
-                actions::equip_loadout(ctx, &self.bot, &self.bridge, &self.state, data);
-            }
-        } else {
-            ui.label(
-                egui::RichText::new(s.qa_sync_tip)
-                    .size(11.0)
-                    .color(AqwPalette::TEXT_MUTED),
-            );
+                if aqw_secondary_btn(ui, s.qa_loadout, false, 22.0)
+                    .on_hover_text(s.qa_loadout_tip)
+                    .clicked()
+                {
+                    actions::equip_loadout(ctx, &self.bot, &self.bridge, &self.state, data);
+                }
+            });
         }
     }
 
     /// Records actual multi-tab Maid push results from the host app onto the status banner
     /// (replacing optimistic client-side messages).
     pub fn report_maid_push_result(&self, report: &MaidPushReport) {
+        let is_id = self.locale == Locale::IdId;
+        let s = strings(self.locale);
         let mut parts = Vec::new();
         if !report.updated.is_empty() {
-            parts.push(format!(
-                "Updated {} tab(s): {}",
-                report.updated.len(),
-                report.updated.join(", ")
-            ));
+            if is_id {
+                parts.push(format!(
+                    "Diperbarui {} tab: {}",
+                    report.updated.len(),
+                    report.updated.join(", ")
+                ));
+            } else {
+                parts.push(format!(
+                    "Updated {} tab(s): {}",
+                    report.updated.len(),
+                    report.updated.join(", ")
+                ));
+            }
         }
         if !report.not_found.is_empty() {
-            parts.push(format!("Not found: {}", report.not_found.join(", ")));
+            let lbl = if is_id {
+                "Tidak ditemukan"
+            } else {
+                "Not found"
+            };
+            parts.push(format!("{lbl}: {}", report.not_found.join(", ")));
         }
         if !report.not_logged_in.is_empty() {
-            parts.push(format!(
-                "Not logged in: {}",
-                report.not_logged_in.join(", ")
-            ));
+            let lbl = if is_id {
+                "Belum login"
+            } else {
+                "Not logged in"
+            };
+            parts.push(format!("{lbl}: {}", report.not_logged_in.join(", ")));
         }
         if !report.failed.is_empty() {
-            parts.push(format!("Failed: {}", report.failed.join(", ")));
+            let lbl = if is_id { "Gagal" } else { "Failed" };
+            parts.push(format!("{lbl}: {}", report.failed.join(", ")));
         }
         if parts.is_empty() {
-            self.bridge
-                .set_error_message("No follower tabs were updated.");
+            self.bridge.set_error_message(s.msg_no_follower_tabs);
             return;
         }
-        let msg = format!("Maid Party Push — {}", parts.join(" | "));
-        if report.updated.is_empty()
-            || !report.failed.is_empty()
-            || !report.not_found.is_empty()
-            || !report.not_logged_in.is_empty()
-        {
-            if report.updated.is_empty() {
-                self.bridge.set_error_message(msg);
-            } else {
-                self.bridge.set_ready_message(msg);
-            }
+        let prefix = if is_id {
+            "Kirim Maid Party:"
+        } else {
+            "Maid Party Push -"
+        };
+        let msg = format!("{prefix} {}", parts.join(" | "));
+        if report.updated.is_empty() {
+            self.bridge.set_error_message(msg);
         } else {
             self.bridge.set_ready_message(msg);
         }
     }
 
     fn poll_dialog_events(&self) {
+        let s = strings(self.locale);
         while let Ok(event) = self.dialog_rx.try_recv() {
             match event {
                 GbotDialogEvent::PickedForPatch { file_name, result } => match result {
@@ -469,9 +485,7 @@ impl GrimForgeShell {
                                 Err(err) => self.bridge.set_error_message(err.to_string()),
                             }
                         } else {
-                            self.bridge.set_error_message(
-                                "Sync account telemetry before patching a .gbot file.",
-                            );
+                            self.bridge.set_error_message(s.msg_sync_before_patch);
                         }
                     }
                     Err(err) => self.bridge.set_error_message(err),
@@ -479,7 +493,7 @@ impl GrimForgeShell {
                 GbotDialogEvent::SavedCompiled { result } => match result {
                     Ok(path_display) => self
                         .bridge
-                        .set_ready_message(format!("Saved compiled .gbot to {path_display}")),
+                        .set_ready_message(format!("{} {path_display}", s.msg_saved_compiled)),
                     Err(err) => self.bridge.set_error_message(err),
                 },
             }
@@ -576,8 +590,10 @@ impl GrimForgeShell {
                         false,
                         ctx.clone(),
                     );
-                    self.bridge
-                        .push_toast(ToastLevel::Info, "Bot finished — account re-audited.");
+                    self.bridge.push_toast(
+                        ToastLevel::Info,
+                        strings(self.locale).msg_bot_finished_reaudit,
+                    );
                 }
             }
             self.last_bot_running = bot_running_now;
@@ -667,7 +683,7 @@ impl GrimForgeShell {
                         let btn = ui
                             .add(
                                 egui::Button::new(
-                                    RichText::new("Exit Zen (Ctrl+F12)")
+                                    RichText::new(s.zen_exit_pill)
                                         .size(10.5)
                                         .strong()
                                         .color(AqwPalette::GOLD_SOFT),
@@ -722,6 +738,7 @@ impl GrimForgeShell {
 
         let opened_this_frame = !was_open && self.dock_open;
         let s = strings(self.locale);
+        let active_wide = &mut self.panel_wide_modes[self.active_panel.index()];
         let dock_rect = panels::show_dock_panel(
             ctx,
             rail_event.rail_rect,
@@ -731,7 +748,7 @@ impl GrimForgeShell {
             all_tab_snapshots,
             &mut self.state,
             self.active_panel,
-            &mut self.wide_mode,
+            active_wide,
             &mut self.dock_pinned,
             &mut self.dock_open,
             self.locale,
@@ -742,9 +759,11 @@ impl GrimForgeShell {
         if let Some(next_panel) = output.switch_panel.take() {
             self.active_panel = next_panel;
             self.dock_open = true;
-            if next_panel == RailPanel::Bot {
-                self.wide_mode = true;
-            }
+        }
+        if let Some(sub_tab) = output.switch_options_sub_tab.take() {
+            self.active_panel = RailPanel::Options;
+            self.state.options_sub_tab = sub_tab;
+            self.dock_open = true;
         }
 
         // Auto-close unpinned dock cleanly when the player clicks back onto the game stage
@@ -789,7 +808,7 @@ impl GrimForgeShell {
         }
 
         if let Some(wide) = output.request_wide_mode {
-            self.wide_mode = wide;
+            self.set_panel_wide(self.active_panel, wide);
         }
 
         if output.open_protocol_recorder {
@@ -812,6 +831,7 @@ impl GrimForgeShell {
         let Some(data) = self.bridge.analysis() else {
             return;
         };
+        let is_id = self.locale == Locale::IdId;
         let alerts = evaluate_near_cap_alerts(&data.snapshot, live_gold);
         if let Some(gold) = alerts.gold {
             if !self.notified_gold_near_cap {
@@ -819,18 +839,32 @@ impl GrimForgeShell {
                 let (level, msg) = if alerts.gold_is_full {
                     (
                         ToastLevel::Error,
-                        format!(
-                            "Gold Cap 100M FULL ({:.1}M)! Spend Gold to avoid wasting drops.",
-                            gold as f64 / 1_000_000.0
-                        ),
+                        if is_id {
+                            format!(
+                                "Gold Cap 100M PENUH ({:.1}M). Belanjakan Gold agar drop tidak terbuang.",
+                                gold as f64 / 1_000_000.0
+                            )
+                        } else {
+                            format!(
+                                "Gold Cap 100M FULL ({:.1}M)! Spend Gold to avoid wasting drops.",
+                                gold as f64 / 1_000_000.0
+                            )
+                        },
                     )
                 } else {
                     (
                         ToastLevel::Warning,
-                        format!(
-                            "Gold near 100M cap ({:.1}M / 100M).",
-                            gold as f64 / 1_000_000.0
-                        ),
+                        if is_id {
+                            format!(
+                                "Gold mendekati batas 100M ({:.1}M / 100M).",
+                                gold as f64 / 1_000_000.0
+                            )
+                        } else {
+                            format!(
+                                "Gold near 100M cap ({:.1}M / 100M).",
+                                gold as f64 / 1_000_000.0
+                            )
+                        },
                     )
                 };
                 self.bridge.push_toast(level, msg);
@@ -845,18 +879,32 @@ impl GrimForgeShell {
                 let (level, msg) = if item.is_full {
                     (
                         ToastLevel::Error,
-                        format!(
-                            "{} is 100% FULL ({}/{}) in Inventory!",
-                            item.name, item.quantity, item.max_stack
-                        ),
+                        if is_id {
+                            format!(
+                                "{} sudah 100% PENUH ({}/{}) di Inventory.",
+                                item.name, item.quantity, item.max_stack
+                            )
+                        } else {
+                            format!(
+                                "{} is 100% FULL ({}/{}) in Inventory!",
+                                item.name, item.quantity, item.max_stack
+                            )
+                        },
                     )
                 } else {
                     (
                         ToastLevel::Warning,
-                        format!(
-                            "{} near stack cap ({}/{} - {}%) in Inventory.",
-                            item.name, item.quantity, item.max_stack, item.percent
-                        ),
+                        if is_id {
+                            format!(
+                                "{} hampir penuh ({}/{} - {}%) di Inventory.",
+                                item.name, item.quantity, item.max_stack, item.percent
+                            )
+                        } else {
+                            format!(
+                                "{} near stack cap ({}/{} - {}%) in Inventory.",
+                                item.name, item.quantity, item.max_stack, item.percent
+                            )
+                        },
                     )
                 };
                 self.bridge.push_toast(level, msg);
@@ -959,11 +1007,16 @@ mod tests {
     fn rail_groups_have_eight_split_panels() {
         assert_eq!(RailPanel::UPPER_GROUP.len(), 3);
         assert_eq!(RailPanel::LOWER_GROUP.len(), 5);
-        assert!(RailPanel::Party.supports_wide_dock());
-        assert!(RailPanel::Bot.supports_wide_dock());
-        assert!(RailPanel::Packets.supports_wide_dock());
-        assert!(RailPanel::Tools.supports_wide_dock());
-        assert!(!RailPanel::Audit.supports_wide_dock());
+        for panel in RailPanel::ALL {
+            assert!(
+                panel.supports_wide_dock(),
+                "all 8 panels must consistently support Wider/Compact dock mode"
+            );
+        }
+        assert!(RailPanel::Bot.default_wide_dock());
+        assert!(RailPanel::Packets.default_wide_dock());
+        assert!(!RailPanel::Audit.default_wide_dock());
+        assert!(!RailPanel::Loadout.default_wide_dock());
     }
 
     #[test]
@@ -1589,5 +1642,129 @@ mod tests {
             shell.is_dock_open(),
             "Unpinned Bot dock must stay open while floating Command Editor is active"
         );
+    }
+
+    #[test]
+    fn per_panel_wide_mode_is_independent_and_preserves_user_toggles() {
+        let mut shell = GrimForgeShell::new(Bot::new());
+
+        // Default widths: Bot & Packets start Wide (760px); all other 6 start Compact (480px).
+        for panel in RailPanel::ALL {
+            assert!(
+                panel.supports_wide_dock(),
+                "Every Left Rail panel must support Compact/Wide toggle"
+            );
+            assert_eq!(shell.is_panel_wide(panel), panel.default_wide_dock());
+        }
+
+        // Toggling Audit to Wide must not change Loadout or Options.
+        shell.select_panel(RailPanel::Audit);
+        assert_eq!(
+            shell.occupied_left_width(),
+            RAIL_WIDTH + panels::DOCK_WIDTH_COMPACT
+        );
+        shell.set_panel_wide(RailPanel::Audit, true);
+        assert_eq!(
+            shell.occupied_left_width(),
+            RAIL_WIDTH + panels::DOCK_WIDTH_WIDE
+        );
+        shell.select_panel(RailPanel::Loadout);
+        assert!(!shell.is_panel_wide(RailPanel::Loadout));
+        assert_eq!(
+            shell.occupied_left_width(),
+            RAIL_WIDTH + panels::DOCK_WIDTH_COMPACT
+        );
+
+        // Toggling Bot to Compact must stick when switching away and back to Bot.
+        shell.select_panel(RailPanel::Bot);
+        assert_eq!(
+            shell.occupied_left_width(),
+            RAIL_WIDTH + panels::DOCK_WIDTH_WIDE
+        );
+        shell.set_panel_wide(RailPanel::Bot, false);
+        assert_eq!(
+            shell.occupied_left_width(),
+            RAIL_WIDTH + panels::DOCK_WIDTH_COMPACT
+        );
+        shell.select_panel(RailPanel::Audit);
+        assert_eq!(
+            shell.occupied_left_width(),
+            RAIL_WIDTH + panels::DOCK_WIDTH_WIDE
+        );
+        shell.select_panel(RailPanel::Bot);
+        assert!(
+            !shell.is_panel_wide(RailPanel::Bot),
+            "Selecting Bot must never overwrite the user's Compact preference"
+        );
+        assert_eq!(
+            shell.occupied_left_width(),
+            RAIL_WIDTH + panels::DOCK_WIDTH_COMPACT
+        );
+    }
+
+    #[test]
+    fn all_eight_panels_render_cleanly_in_compact_and_wide_modes_across_locales() {
+        let fixture = include_str!("../../tests/fixtures/veteran-mid.raw.json");
+        let raw: RawTelemetryBundle = serde_json::from_str(fixture).unwrap();
+        let catalog = embedded_catalog().unwrap();
+        let prefs = AccountPreferences::for_username("veteran_hero");
+        let mut shell = GrimForgeShell::new(Bot::new());
+        shell.bridge().load_raw_bundle(
+            &raw,
+            &NormalizeOptions {
+                captured_at: "2026-12-26T00:00:00Z".to_string(),
+                char_page_badges: vec!["11 Years Played".to_string()],
+            },
+            catalog,
+            &prefs,
+        );
+
+        let ctx = egui::Context::default();
+        let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1280.0, 720.0));
+
+        for locale in ["en-US", "id-ID"] {
+            shell.sync_locale_tag(locale);
+            for wide in [false, true] {
+                let expected_w = if wide {
+                    panels::DOCK_WIDTH_WIDE
+                } else {
+                    panels::DOCK_WIDTH_COMPACT
+                };
+                for panel in RailPanel::ALL {
+                    shell.select_panel(panel);
+                    shell.set_panel_wide(panel, wide);
+                    assert_eq!(
+                        shell.occupied_left_width(),
+                        RAIL_WIDTH + expected_w,
+                        "Unexpected width for {panel:?} (locale={locale}, wide={wide})"
+                    );
+
+                    let mut captured_output = ShellOutput::default();
+                    let mut out = ctx.run_ui(
+                        egui::RawInput {
+                            screen_rect: Some(viewport),
+                            ..Default::default()
+                        },
+                        |ui| {
+                            captured_output = shell.show(&ctx, ui, &[]);
+                        },
+                    );
+                    out.textures_delta.clear();
+
+                    if let Some((_, slot_rect)) = captured_output.hosted_tool {
+                        let dock_right = RAIL_WIDTH + expected_w;
+                        assert!(
+                            slot_rect.left() >= RAIL_WIDTH - 1.0
+                                && slot_rect.right() <= dock_right + 1.0,
+                            "Inline host slot {slot_rect:?} escaped horizontal dock bounds [{RAIL_WIDTH}, {dock_right}] for {panel:?}"
+                        );
+                        assert!(
+                            slot_rect.bottom() <= viewport.bottom() - 20.0,
+                            "Inline host slot {slot_rect:?} overlapped the 24px dock footer for {panel:?}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

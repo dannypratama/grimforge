@@ -19,7 +19,8 @@ use crate::i18n::Strings;
 use crate::rail::RailPanel;
 use crate::storage::BotRecoveryMetadata;
 use crate::theme::{
-    AqwPalette, aqw_primary_button, aqw_secondary_button, display_font, paint_vertical_gradient,
+    AqwPalette, aqw_primary_btn, aqw_secondary_btn, aqw_secondary_button, display_font,
+    paint_vertical_gradient,
 };
 use egui::{
     Area, Color32, Context, CornerRadius, Id, Margin, Order, Rect, RichText, ScrollArea, Shadow,
@@ -33,10 +34,10 @@ use grimlite_bot::Bot;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-/// Default left dock width (`455px`).
-pub const DOCK_WIDTH_COMPACT: f32 = 455.0;
+/// Default left dock width (`480px`) — balanced for 4-tab headers and side-by-side controls.
+pub const DOCK_WIDTH_COMPACT: f32 = 480.0;
 
-/// Expanded left dock width for dense Bot, Packet, Tools, Maid, and Options views (`760px`).
+/// Expanded left dock width (`760px`) — unlocks 2-column responsive layouts and full-width native tools.
 pub const DOCK_WIDTH_WIDE: f32 = 760.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -285,10 +286,10 @@ impl Default for PanelState {
 
 /// Allocates the remaining dock height for an inline hosted native tool and registers it on `output`.
 pub(crate) fn host_inline_tool(ui: &mut Ui, tool_key: &'static str, output: &mut ShellOutput) {
-    let avail = ui.available_rect_before_wrap();
-    let size = vec2(avail.width().max(120.0), avail.height().max(120.0));
+    let avail = ui.available_rect_before_wrap().intersect(ui.clip_rect());
+    let size = vec2(avail.width().max(120.0), avail.height().max(96.0));
     let (slot_rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-    output.hosted_tool = Some((tool_key, slot_rect));
+    output.hosted_tool = Some((tool_key, slot_rect.intersect(ui.clip_rect())));
 }
 
 /// Renders the collapsible left overlay dock immediately right of the `64px` left rail.
@@ -316,7 +317,7 @@ pub fn show_dock_panel(
 
     let content_rect = ctx.content_rect();
     let max_dock_w = (content_rect.width() - rail_rect.width() - 16.0).max(280.0);
-    let desired_w = if *wide_mode && active_panel.supports_wide_dock() {
+    let desired_w = if *wide_mode {
         DOCK_WIDTH_WIDE
     } else {
         DOCK_WIDTH_COMPACT
@@ -324,6 +325,7 @@ pub fn show_dock_panel(
     let width = desired_w.min(max_dock_w);
     let height = rail_rect.height().max(240.0);
     let origin = pos2(rail_rect.right(), rail_rect.top());
+    let is_wide_layout = width >= 620.0;
 
     let analysis = bridge.analysis();
     let status = bridge.status();
@@ -378,97 +380,135 @@ pub fn show_dock_panel(
                     show_status_banner(ui, &status);
 
                     let footer_h = 24.0;
+                    let body_avail_h = (ui.available_height() - footer_h).max(120.0);
+                    let (body_rect, _) =
+                        ui.allocate_exact_size(vec2(width, body_avail_h), egui::Sense::hover());
+                    let mut body_ui = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(body_rect)
+                            .layout(egui::Layout::top_down(egui::Align::LEFT)),
+                    );
+                    body_ui.set_clip_rect(body_rect);
+
                     if uses_inline_host {
-                        egui::Frame::NONE
-                            .inner_margin(Margin::symmetric(8, 6))
-                            .show(ui, |ui| {
-                                ui.set_min_size(vec2(
-                                    (width - 16.0).max(200.0),
-                                    (ui.available_height() - footer_h - 4.0).max(120.0),
-                                ));
+                        let inner_rect = body_rect.shrink2(vec2(8.0, 6.0));
+                        let mut host_ui = body_ui.new_child(
+                            egui::UiBuilder::new()
+                                .max_rect(inner_rect)
+                                .layout(egui::Layout::top_down(egui::Align::LEFT)),
+                        );
+                        host_ui.set_clip_rect(inner_rect);
+                        host_ui.spacing_mut().item_spacing.y = 6.0;
+                        match active_panel {
+                            RailPanel::Bot => {
+                                bot_panel::show(
+                                    &mut host_ui,
+                                    bot,
+                                    catalog,
+                                    bridge,
+                                    state,
+                                    s,
+                                    output,
+                                );
+                            }
+                            RailPanel::Packets => {
+                                packets::show(&mut host_ui, bridge, state, s, output);
+                            }
+                            RailPanel::Tools => {
+                                tools::show(ctx, &mut host_ui, bot, bridge, state, s, output);
+                            }
+                            RailPanel::Maid => maid::show(&mut host_ui, bot, s, output),
+                            RailPanel::Options => {
+                                options::show(
+                                    ctx,
+                                    &mut host_ui,
+                                    bot,
+                                    catalog,
+                                    bridge,
+                                    state,
+                                    is_wide_layout,
+                                    locale,
+                                    s,
+                                    output,
+                                );
+                            }
+                            _ => {}
+                        }
+                    } else {
+                        let inner_rect = body_rect.shrink2(vec2(12.0, 8.0));
+                        let mut scroll_host = body_ui.new_child(
+                            egui::UiBuilder::new()
+                                .max_rect(inner_rect)
+                                .layout(egui::Layout::top_down(egui::Align::LEFT)),
+                        );
+                        ScrollArea::vertical()
+                            .id_salt(("grimforge_dock_scroll", active_panel))
+                            .max_height(inner_rect.height().max(80.0))
+                            .auto_shrink([false, false])
+                            .show(&mut scroll_host, |ui| {
+                                ui.set_max_width((inner_rect.width() - 4.0).max(200.0));
                                 ui.spacing_mut().item_spacing.y = 6.0;
                                 match active_panel {
-                                    RailPanel::Bot => {
-                                        bot_panel::show(ui, bot, catalog, bridge, state, s, output);
-                                    }
-                                    RailPanel::Packets => {
-                                        packets::show(ui, bridge, state, s, output);
-                                    }
+                                    RailPanel::Audit => audit::show(
+                                        ctx,
+                                        ui,
+                                        bot,
+                                        catalog,
+                                        bridge,
+                                        analysis.as_ref(),
+                                        state,
+                                        is_wide_layout,
+                                        s,
+                                        output,
+                                    ),
+                                    RailPanel::Loadout => loadout::show(
+                                        ctx,
+                                        ui,
+                                        bot,
+                                        catalog,
+                                        bridge,
+                                        analysis.as_ref(),
+                                        state,
+                                        is_wide_layout,
+                                        s,
+                                        output,
+                                    ),
+                                    RailPanel::Party => party::show(
+                                        ctx,
+                                        ui,
+                                        bot,
+                                        catalog,
+                                        bridge,
+                                        analysis.as_deref(),
+                                        all_tab_snapshots,
+                                        state,
+                                        is_wide_layout,
+                                        s,
+                                        output,
+                                    ),
                                     RailPanel::Tools => {
                                         tools::show(ctx, ui, bot, bridge, state, s, output);
                                     }
-                                    RailPanel::Maid => maid::show(ui, bot, s, output),
                                     RailPanel::Options => {
                                         options::show(
-                                            ctx, ui, bot, catalog, bridge, state, locale, s, output,
+                                            ctx,
+                                            ui,
+                                            bot,
+                                            catalog,
+                                            bridge,
+                                            state,
+                                            is_wide_layout,
+                                            locale,
+                                            s,
+                                            output,
                                         );
                                     }
                                     _ => {}
                                 }
                             });
-                    } else {
-                        let remaining_h = (ui.available_height() - footer_h - 12.0).max(120.0);
-                        egui::Frame::NONE
-                            .inner_margin(Margin::symmetric(12, 8))
-                            .show(ui, |ui| {
-                                ScrollArea::vertical()
-                                    .id_salt(("grimforge_dock_scroll", active_panel))
-                                    .max_height(remaining_h)
-                                    .auto_shrink([false, false])
-                                    .show(ui, |ui| {
-                                        ui.set_max_width((width - 28.0).max(200.0));
-                                        ui.spacing_mut().item_spacing.y = 6.0;
-                                        match active_panel {
-                                            RailPanel::Audit => audit::show(
-                                                ctx,
-                                                ui,
-                                                bot,
-                                                catalog,
-                                                bridge,
-                                                analysis.as_ref(),
-                                                state,
-                                                s,
-                                                output,
-                                            ),
-                                            RailPanel::Loadout => loadout::show(
-                                                ctx,
-                                                ui,
-                                                bot,
-                                                catalog,
-                                                bridge,
-                                                analysis.as_ref(),
-                                                state,
-                                                s,
-                                            ),
-                                            RailPanel::Party => party::show(
-                                                ctx,
-                                                ui,
-                                                bot,
-                                                catalog,
-                                                bridge,
-                                                analysis.as_deref(),
-                                                all_tab_snapshots,
-                                                state,
-                                                *wide_mode,
-                                                s,
-                                                output,
-                                            ),
-                                            RailPanel::Tools => {
-                                                tools::show(ctx, ui, bot, bridge, state, s, output);
-                                            }
-                                            RailPanel::Options => {
-                                                options::show(
-                                                    ctx, ui, bot, catalog, bridge, state, locale,
-                                                    s, output,
-                                                );
-                                            }
-                                            _ => {}
-                                        }
-                                    });
-                            });
                     }
 
-                    show_dock_footer(ui, bot, bridge);
+                    show_dock_footer(ui, bot, bridge, s);
                 });
         });
 
@@ -522,18 +562,22 @@ fn show_dock_header(
     } else {
         s.pin_panel
     };
-    if aqw_secondary_button(&mut header_ui, pin_label, *dock_pinned, vec2(62.0, 24.0))
+    if aqw_secondary_btn(&mut header_ui, pin_label, *dock_pinned, 24.0)
         .on_hover_text(s.pin_panel_tip)
         .clicked()
     {
         *dock_pinned = !*dock_pinned;
     }
-    if active_panel.supports_wide_dock() {
-        let wide_label = if *wide_mode { s.compact } else { s.wider };
-        if aqw_secondary_button(&mut header_ui, wide_label, *wide_mode, vec2(66.0, 24.0)).clicked()
-        {
-            *wide_mode = !*wide_mode;
-        }
+    let (wide_label, wide_tip) = if *wide_mode {
+        (s.compact, s.compact_tip)
+    } else {
+        (s.wider, s.wider_tip)
+    };
+    if aqw_secondary_btn(&mut header_ui, wide_label, *wide_mode, 24.0)
+        .on_hover_text(wide_tip)
+        .clicked()
+    {
+        *wide_mode = !*wide_mode;
     }
     if matches!(
         active_panel,
@@ -541,10 +585,15 @@ fn show_dock_header(
     ) && catalog.is_some()
     {
         let busy = bridge.is_busy();
-        let sync_label = if busy { s.syncing } else { s.sync_account };
-        if aqw_primary_button(&mut header_ui, sync_label, vec2(102.0, 24.0)).clicked() && !busy {
-            actions::sync(ctx, bot, catalog, bridge, state);
-        }
+        let sync_label = if busy { s.syncing } else { s.sync_short };
+        header_ui.add_enabled_ui(!busy, |ui| {
+            if aqw_primary_btn(ui, sync_label, 24.0)
+                .on_hover_text(s.qa_sync_tip)
+                .clicked()
+            {
+                actions::sync(ctx, bot, catalog, bridge, state);
+            }
+        });
     }
 
     header_ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -582,7 +631,7 @@ fn show_status_banner(ui: &mut Ui, status: &BridgeStatus) {
 }
 
 /// Compact runtime status pill in the dock footer displaying live `map · cell / pad` (`OSS-17`).
-fn show_dock_footer(ui: &mut Ui, bot: &Arc<Bot>, bridge: &FlashBridge) {
+fn show_dock_footer(ui: &mut Ui, bot: &Arc<Bot>, bridge: &FlashBridge, s: &Strings) {
     let footer_h = 24.0;
     let (rect, _) = ui.allocate_exact_size(
         vec2(ui.available_width().max(1.0), footer_h),
@@ -600,7 +649,7 @@ fn show_dock_footer(ui: &mut Ui, bot: &Arc<Bot>, bridge: &FlashBridge) {
 
     let snap = bot.player_snapshot();
     let loc_text = if !snap.logged_in || snap.map.trim().is_empty() {
-        "Offline".to_string()
+        s.footer_offline.to_string()
     } else {
         let cell = if snap.cell.trim().is_empty() {
             "Enter"

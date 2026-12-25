@@ -72,21 +72,18 @@ impl BrandTextures {
     }
 
     pub fn wordmark(&mut self, ctx: &Context) -> (&TextureHandle, f32) {
-        if self.wordmark.is_none() {
+        let aspect = &mut self.wordmark_aspect;
+        let tex = self.wordmark.get_or_insert_with(|| {
             let image = wordmark_color_image();
             let [w, h] = image.size;
-            self.wordmark_aspect = if h > 0 { w as f32 / h as f32 } else { 4.18 };
-            self.wordmark = Some(ctx.load_texture(
+            *aspect = if h > 0 { w as f32 / h as f32 } else { 4.18 };
+            ctx.load_texture(
                 "grimforge_brand_wordmark_gold",
                 image,
                 TextureOptions::LINEAR,
-            ));
-        }
-        let tex = self
-            .wordmark
-            .as_ref()
-            .expect("wordmark texture initialized");
-        (tex, self.wordmark_aspect)
+            )
+        });
+        (tex, *aspect)
     }
 }
 

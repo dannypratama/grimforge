@@ -54,18 +54,30 @@ fn load_cache(cache_path: &Path) -> HashMap<String, IndexedBotFile> {
 }
 
 fn save_cache(cache_path: &Path, items: &[IndexedBotFile]) {
-    if let Some(parent) = cache_path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+    let Some(parent) = cache_path.parent() else {
+        return;
+    };
+    if let Err(err) = std::fs::create_dir_all(parent) {
+        tracing::warn!(path = %parent.display(), error = %err, "Failed to create bot index directory");
+        return;
     }
     let payload = BotPackIndexCache {
         schema_version: STORAGE_SCHEMA_VERSION,
         entries: items.to_vec(),
     };
-    if let Ok(json) = serde_json::to_string(&payload) {
-        let tmp = cache_path.with_extension("json.tmp");
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(&tmp, cache_path);
-        }
+    let Ok(json) = serde_json::to_string(&payload) else {
+        return;
+    };
+    let Ok(mut tmp) = tempfile::NamedTempFile::new_in(parent) else {
+        tracing::warn!(path = %parent.display(), "Failed to create temp file for bot pack index");
+        return;
+    };
+    use std::io::Write as _;
+    if tmp.write_all(json.as_bytes()).is_ok()
+        && tmp.flush().is_ok()
+        && let Err(err) = tmp.persist(cache_path)
+    {
+        tracing::warn!(path = %cache_path.display(), error = %err, "Failed to atomically persist bot pack index");
     }
 }
 
@@ -329,11 +341,21 @@ mod tests {
         assert_eq!(second.len(), 1);
         assert_eq!(std::fs::read_to_string(&bot_path).unwrap(), raw);
 
-        // Changing file content invalidates cache by size.
+        // Changing file content invalidates cache by size and atomically overwrites existing cache on Windows.
         let mut updated = gbot;
         updated["Name"] = json!("Deep Story v2 Longer");
         std::fs::write(&bot_path, serde_json::to_string(&updated).unwrap()).unwrap();
         let third = scan_and_index_bot_packs(&roots, &cache_path);
         assert_eq!(third[0].entry.name, "Deep Story v2 Longer");
+
+        // Verify the cache file on disk was actually overwritten (not stuck on the old version)
+        // and no leftover `.tmp` file was left behind.
+        let reloaded = load_cache(&cache_path);
+        assert_eq!(reloaded.len(), 1);
+        assert_eq!(
+            reloaded.values().next().unwrap().entry.name,
+            "Deep Story v2 Longer"
+        );
+        assert!(!cache_path.with_extension("json.tmp").exists());
     }
 }

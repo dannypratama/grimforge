@@ -13,6 +13,14 @@ use std::collections::{BTreeMap, HashSet};
 /// Fixed AQW server standard offset (EST = UTC-5; daily reset is 00:00 EST / 05:00 UTC).
 const AQW_EST_OFFSET_SECS: i32 = -5 * 3600;
 
+/// Returns AQW server timezone (UTC-5 EST) without panicking in release builds.
+fn aqw_est_offset() -> FixedOffset {
+    FixedOffset::east_opt(AQW_EST_OFFSET_SECS).unwrap_or_else(|| {
+        // Fallback that cannot fail because `Utc::now().fixed_offset()` carries offset 0.
+        DateTime::<Utc>::UNIX_EPOCH.fixed_offset().timezone()
+    })
+}
+
 /// Live countdowns to AQW's Daily (00:00 EST) and Weekly (Friday 00:00 EST) resets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,8 +34,7 @@ pub struct ServerResetCountdown {
 /// Computes deterministic Daily & Weekly (Friday) reset countdowns in AQW server time (EST).
 #[must_use]
 pub fn compute_est_resets(now_utc: DateTime<Utc>) -> ServerResetCountdown {
-    let est_offset = FixedOffset::east_opt(AQW_EST_OFFSET_SECS)
-        .unwrap_or_else(|| FixedOffset::east_opt(0).expect("UTC offset 0 is valid"));
+    let est_offset = aqw_est_offset();
     let now_est = now_utc.with_timezone(&est_offset);
 
     let today_est = now_est.date_naive();
@@ -343,8 +350,7 @@ pub struct ActiveServerBoosts {
 /// Parses `https://www.artix.com/calendar/` HTML into active & next upcoming AQW boosts.
 #[must_use]
 pub fn parse_artix_calendar_html(html: &str, now_utc: DateTime<Utc>) -> ActiveServerBoosts {
-    let est_offset = FixedOffset::east_opt(AQW_EST_OFFSET_SECS)
-        .unwrap_or_else(|| FixedOffset::east_opt(0).expect("UTC offset 0 is valid"));
+    let est_offset = aqw_est_offset();
     let today_est = now_utc.with_timezone(&est_offset).date_naive();
 
     let mut active_by_kind: BTreeMap<ServerBoostKind, CalendarBoostEvent> = BTreeMap::new();

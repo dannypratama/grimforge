@@ -28,14 +28,14 @@ Sebelum mulai menulis kode pada **Phase baru** atau fitur yang masih punya ruang
 
 ## 3. Peta Ringkas Repository (Hindari Full-Repo Scan)
 
-* `grimforge_core/src/` — Pure domain engine:
-  * `types.rs`, `catalog.rs`, `telemetry.rs`, `enhancements.rs`, `loadout.rs`, `auditor.rs`, `gbot.rs`, `synergy.rs`, `lib.rs`
-* `grimforge_ui/src/` — Native AQW `egui` shell & async Flash bridge:
-  * `lib.rs` (`GrimForgeShell`), `bridge.rs` (`FlashBridge`), `actions.rs`, `storage.rs` (persistence), `rail.rs`, `theme.rs`, `brand.rs`, `i18n.rs`, `panels/` (`mod.rs`, `audit.rs`, `loadout.rs`, `party.rs`, `options.rs`, `tools.rs`, `bot_panel.rs`, `maid.rs`, `packets.rs`)
-* `data/` — Embedded curated AQW knowledge JSON (`classes.json`, `enhancements.json`, `shops.json`, `milestones.json`, `secrets.json`, `ioda-picks.json`, `missions/*.json`).
-* `app/src/gui.rs` & `egui_ui/src/lib.rs` — Seam integrasi tipis ke desktop client.
-* `docs/grimforge/V07_BLUEPRINT.md` — Blueprint fitur v0.7 dan checklist progres (SSOT roadmap).
-* `docs/grimforge/DESIGN_SYSTEM.md` — Token warna AQW, layout Left Rail, tipografi, dan aturan bahasa/copy.
+* `grimforge_core/src/` — Pure domain engine (zero UI/Ruffle/I/O):
+  * `types.rs`, `catalog.rs`, `telemetry.rs`, `enhancements.rs`, `loadout.rs`, `auditor.rs`, `prerequisites.rs`, `war_room.rs`, `events.rs`, `session.rs`, `protocol_recorder.rs`, `gbot.rs`, `bot_pack.rs`, `bot_resolver.rs`, `story_resume.rs`, `relogin.rs`, `ai_bridge.rs`, `synergy.rs`, `lib.rs`
+* `grimforge_ui/src/` — Native AQW `egui` shell, async Flash bridge & runtime guards:
+  * `lib.rs` (`GrimForgeShell`), `bridge.rs` (`FlashBridge`), `actions.rs`, `storage.rs` & `bot_pack_index.rs` (atomic persistence), `gbot_gate.rs`, `guarded_host.rs`, `rail.rs`, `theme.rs`, `brand.rs`, `i18n.rs`, `panels/` (`mod.rs`, `audit.rs`, `loadout.rs`, `party.rs`, `options.rs`, `tools.rs`, `bot_panel.rs`, `maid.rs`, `packets.rs`, `codex.rs`)
+* `data/` — Embedded curated AQW knowledge JSON (`classes.json`, `enhancements.json`, `shops.json`, `milestones.json`, `secrets.json`, `ioda-picks.json`, `prerequisites.json`, `ultras.json`, `dailies-weeklies.json`, `boost-ladder.json`, `drop-rates.json`, `factions.json`, `bot-links.json`, `missions/*.json`).
+* `app/src/gui.rs` & `egui_ui/src/` — Seam integrasi tipis ke desktop client.
+* `docs/grimforge/README.md` — Indeks dokumentasi lengkap (termasuk `V07_BLUEPRINT.md`, `V08_BLUEPRINT.md`, `V09_BLUEPRINT.md`).
+* `docs/grimforge/DESIGN_SYSTEM.md` — Token warna AQW, layout Left Rail Compact (`480px`) / Wide (`760px`), tipografi, dan aturan bahasa/copy `en-US`/`id-ID`.
 * `docs/grimforge/research/aqw-mechanics.md` — Referensi mekanisme AQW, paket `%xt%`, dan aturan boost/enhancement.
 * `docs/grimforge/research/grimlite-ri-api.md` — Referensi API internal `grimlite_bot` & jembatan Flash Ruffle.
 

@@ -1186,7 +1186,12 @@ fn run_worker_loop(
 ) {
     let http_client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(6))
-        .user_agent("GrimForge/0.8 (+https://github.com/dannypratama/grimforge-client)")
+        .redirect(reqwest::redirect::Policy::limited(5))
+        .user_agent(concat!(
+            "GrimForge/",
+            env!("CARGO_PKG_VERSION"),
+            " (+https://github.com/dannypratama/grimforge-client)"
+        ))
         .build()
         .ok();
 
@@ -1719,6 +1724,20 @@ fn run_worker_loop(
     }
 }
 
+const MAX_HTTP_RESPONSE_BYTES: u64 = 2 * 1024 * 1024;
+
+fn read_response_bounded(resp: reqwest::blocking::Response, max_bytes: u64) -> Option<String> {
+    use std::io::Read as _;
+    let mut buf = Vec::new();
+    let mut limited = resp.take(max_bytes + 1);
+    limited.read_to_end(&mut buf).ok()?;
+    if buf.len() as u64 > max_bytes {
+        tracing::warn!(max_bytes, "HTTP response exceeded safety cap; ignoring");
+        return None;
+    }
+    Some(String::from_utf8_lossy(&buf).into_owned())
+}
+
 fn fetch_artix_calendar_boosts(
     client: Option<&reqwest::blocking::Client>,
     now: chrono::DateTime<Utc>,
@@ -1732,7 +1751,7 @@ fn fetch_artix_calendar_boosts(
     if !resp.status().is_success() {
         return None;
     }
-    let html = resp.text().ok()?;
+    let html = read_response_bounded(resp, MAX_HTTP_RESPONSE_BYTES)?;
     Some(parse_artix_calendar_html(&html, now))
 }
 
@@ -2284,7 +2303,7 @@ fn fetch_charpage_badges_http(
         );
         if let Ok(resp) = client.get(&page_url).send()
             && resp.status().is_success()
-            && let Ok(html) = resp.text()
+            && let Some(html) = read_response_bounded(resp, MAX_HTTP_RESPONSE_BYTES)
         {
             ccid = parse_charpage_ccid(&html);
         }
@@ -2294,7 +2313,7 @@ fn fetch_charpage_badges_http(
         let badges_url = format!("https://account.aq.com/CharPage/Badges?ccid={id}");
         if let Ok(resp) = client.get(&badges_url).send()
             && resp.status().is_success()
-            && let Ok(body) = resp.text()
+            && let Some(body) = read_response_bounded(resp, MAX_HTTP_RESPONSE_BYTES)
         {
             let parsed = parse_charpage_badges_json(&body);
             if !parsed.is_empty() {

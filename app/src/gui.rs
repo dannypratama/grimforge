@@ -153,9 +153,14 @@ fn nav_labels_for(s: &grimforge_ui::Strings) -> grimlite_egui::NavLabels {
         maid: s.nav_maid.to_string(),
         maid_tip: s.nav_maid_tip.to_string(),
         bank: s.btn_open_bank.to_string(),
+        bank_tip: s.nav_bank_tip.to_string(),
         accounts: s.nav_accounts.to_string(),
         accounts_tip: s.nav_accounts_tip.to_string(),
         refresh_tip: s.nav_refresh_tip.to_string(),
+        bot_start_tip: s.nav_bot_start_tip.to_string(),
+        bot_stop_tip: s.nav_bot_stop_tip.to_string(),
+        bot_empty_tip: s.nav_bot_empty_tip.to_string(),
+        aa_tip: s.nav_aa_tip.to_string(),
     }
 }
 

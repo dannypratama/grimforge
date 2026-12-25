@@ -8,7 +8,7 @@ use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{LogTab, PanelState, ToolsSubTab, host_inline_tool};
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_secondary_button, aqw_text_input,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_secondary_btn, aqw_text_input,
     section_header,
 };
 use chrono::Utc;
@@ -108,8 +108,8 @@ const QUICK_JUMP_CATEGORIES: &[QuickJumpCategory] = &[
                 "icestormunder",
                 "r2",
                 "Top",
-                "IceStorm r3c",
-                "Ice Storm Arena Lv 75+ XP/CP room (r3c / Top)",
+                "IceStorm r2",
+                "Ice Storm Under Lv 75+ XP/CP room (r2 / Top)",
             ),
             QuickJumpEntry::cell(
                 "timeinn",
@@ -179,10 +179,14 @@ const QUICK_JUMP_CATEGORIES: &[QuickJumpCategory] = &[
                 "icestormunder",
                 "r2",
                 "Top",
-                "Ice Storm Arena",
-                "Top Lv 75+ XP & Class Points farm (r3c / Top)",
+                "Ice Storm Under",
+                "Top Lv 75+ XP & Class Points farm (r2 / Top)",
             ),
-            QuickJumpEntry::enter("icestormunder", "Ice Storm Under", "Frost Spirit XP farm"),
+            QuickJumpEntry::enter(
+                "icestormarena",
+                "Ice Storm Arena",
+                "Lv 1-74 Frostspawn XP & CP farm",
+            ),
             QuickJumpEntry::enter(
                 "shadowbattleon",
                 "Shadow Battleon",
@@ -378,15 +382,7 @@ pub fn show(
                 );
                 for &tab in *tabs {
                     let label = tab.label(s);
-                    let width = ((label.len() as f32) * 6.5 + 18.0).clamp(58.0, 122.0);
-                    if aqw_secondary_button(
-                        ui,
-                        label,
-                        state.tools_sub_tab == tab,
-                        vec2(width, 22.0),
-                    )
-                    .clicked()
-                    {
+                    if aqw_secondary_btn(ui, label, state.tools_sub_tab == tab, 22.0).clicked() {
                         state.tools_sub_tab = tab;
                     }
                 }
@@ -402,15 +398,7 @@ pub fn show(
             } else {
                 format!("> {}", s.sec_quick_jumps)
             };
-            let toggle_w = ((toggle_txt.len() as f32) * 6.4 + 14.0).clamp(92.0, 134.0);
-            if aqw_secondary_button(
-                ui,
-                &toggle_txt,
-                state.quick_jumps_expanded,
-                vec2(toggle_w, 20.0),
-            )
-            .clicked()
-            {
+            if aqw_secondary_btn(ui, &toggle_txt, state.quick_jumps_expanded, 21.0).clicked() {
                 state.quick_jumps_expanded = !state.quick_jumps_expanded;
             }
 
@@ -419,10 +407,7 @@ pub fn show(
                     .quick_jump_category
                     .min(QUICK_JUMP_CATEGORIES.len().saturating_sub(1));
                 for (idx, cat) in QUICK_JUMP_CATEGORIES.iter().enumerate() {
-                    let w = ((cat.name.len() as f32) * 6.0 + 14.0).clamp(56.0, 96.0);
-                    if aqw_secondary_button(ui, cat.name, active_idx == idx, vec2(w, 20.0))
-                        .clicked()
-                    {
+                    if aqw_secondary_btn(ui, cat.name, active_idx == idx, 21.0).clicked() {
                         state.quick_jump_category = idx;
                     }
                 }
@@ -431,13 +416,13 @@ pub fn show(
 
         if state.quick_jumps_expanded {
             // Private Room controls (default OFF, editable room number default 9999, plain-text Rand)
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 5.0;
-                aqw_checkbox(ui, &mut state.fast_travel_private, "Private");
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                aqw_checkbox(ui, &mut state.fast_travel_private, s.opt_private_room);
                 ui.add_enabled_ui(state.fast_travel_private, |ui| {
-                    aqw_text_input(ui, &mut state.fast_travel_room, "9999", 56.0);
-                    if aqw_secondary_button(ui, "Rand", false, vec2(42.0, 20.0))
-                        .on_hover_text("Generate a random 5-digit private room number")
+                    aqw_text_input(ui, &mut state.fast_travel_room, "9999", 60.0);
+                    if aqw_secondary_btn(ui, s.btn_rand, false, 21.0)
+                        .on_hover_text(s.tip_rand_room)
                         .clicked()
                     {
                         state.fast_travel_room = generate_random_private_room();
@@ -450,20 +435,19 @@ pub fn show(
                 .min(QUICK_JUMP_CATEGORIES.len().saturating_sub(1));
             let cat = &QUICK_JUMP_CATEGORIES[active_idx];
             let busy = bridge.is_busy();
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
-                for entry in cat.entries {
-                    let w = ((entry.label.len() as f32) * 5.9 + 14.0).clamp(64.0, 128.0);
-                    let hover = if entry.cell.eq_ignore_ascii_case("Enter") {
-                        format!("/join {} - {}", entry.map, entry.note)
-                    } else {
-                        format!(
-                            "/join {} -> {} / {} - {}",
-                            entry.map, entry.cell, entry.pad, entry.note
-                        )
-                    };
-                    ui.add_enabled_ui(!busy, |ui| {
-                        if aqw_secondary_button(ui, entry.label, false, vec2(w, 20.0))
+            ui.add_enabled_ui(!busy, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
+                    for entry in cat.entries {
+                        let hover = if entry.cell.eq_ignore_ascii_case("Enter") {
+                            format!("/join {} - {}", entry.map, entry.note)
+                        } else {
+                            format!(
+                                "/join {} -> {} / {} - {}",
+                                entry.map, entry.cell, entry.pad, entry.note
+                            )
+                        };
+                        if aqw_secondary_btn(ui, entry.label, false, 21.0)
                             .on_hover_text(hover)
                             .clicked()
                         {
@@ -477,15 +461,15 @@ pub fn show(
                                 ctx, bot, bridge, entry.map, room_opt, entry.cell, entry.pad,
                             );
                         }
-                    });
-                }
+                    }
+                });
             });
         }
     });
 
     // Collapsible Live Protocol Recorder card inside Tools -> Loaders (OSS-21)
     if state.tools_sub_tab == ToolsSubTab::Loaders {
-        show_protocol_recorder_card(ctx, ui, bot, bridge, state);
+        show_protocol_recorder_card(ctx, ui, bot, bridge, state, s);
     }
 
     if state.tools_sub_tab == ToolsSubTab::Logs {
@@ -501,6 +485,7 @@ fn show_protocol_recorder_card(
     bot: &Arc<Bot>,
     bridge: &FlashBridge,
     state: &mut PanelState,
+    s: &Strings,
 ) {
     let rec_enabled = bridge.is_protocol_recorder_enabled();
     let log = bridge.protocol_record_snapshot();
@@ -510,15 +495,15 @@ fn show_protocol_recorder_card(
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
             let header_txt = if state.protocol_recorder_expanded {
-                "v Live Protocol Recorder"
+                format!("v {}", s.lbl_proto_rec)
             } else {
-                "> Live Protocol Recorder"
+                format!("> {}", s.lbl_proto_rec)
             };
-            if aqw_secondary_button(
+            if aqw_secondary_btn(
                 ui,
-                header_txt,
+                &header_txt,
                 state.protocol_recorder_expanded || rec_enabled,
-                vec2(158.0, 21.0),
+                21.0,
             )
             .clicked()
             {
@@ -526,14 +511,12 @@ fn show_protocol_recorder_card(
             }
 
             let toggle_label = if rec_enabled {
-                "Stop REC"
+                s.btn_stop_rec
             } else {
-                "Record Live IDs"
+                s.btn_record_live_ids
             };
-            if aqw_secondary_button(ui, toggle_label, rec_enabled, vec2(106.0, 21.0))
-                .on_hover_text(
-                    "Silently polls world.shopinfo, world.questTree & world.myAvatar.items every 1.5s without locking UI buttons.",
-                )
+            if aqw_secondary_btn(ui, toggle_label, rec_enabled, 21.0)
+                .on_hover_text(s.tip_record_live_ids)
                 .clicked()
             {
                 let next = !rec_enabled;
@@ -541,9 +524,9 @@ fn show_protocol_recorder_card(
                 bridge.push_toast(
                     ToastLevel::Info,
                     if next {
-                        "Live Protocol Recorder ON (polling silently every 1.5s)."
+                        format!("{} ON", s.lbl_proto_rec)
                     } else {
-                        "Live Protocol Recorder OFF."
+                        format!("{} OFF", s.lbl_proto_rec)
                     },
                 );
             }
@@ -566,40 +549,36 @@ fn show_protocol_recorder_card(
         });
 
         if state.protocol_recorder_expanded {
-            ui.label(
-                RichText::new(
-                    "Open Forge (/join forge), Awe, or any shop/quest while REC is ON to capture verified ShopID, ItemID, ShopItemID, EnhPatternID, ProcID & QuestID.",
+            ui.add(
+                egui::Label::new(
+                    RichText::new(s.msg_proto_rec_help)
+                        .size(10.5)
+                        .color(AqwPalette::TEXT_MUTED),
                 )
-                .size(10.5)
-                .color(AqwPalette::TEXT_MUTED),
+                .wrap(),
             );
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
                 let has_data = log.total_entries() > 0;
                 ui.add_enabled_ui(has_data, |ui| {
-                    if aqw_secondary_button(ui, "Copy Verified JSON", false, vec2(126.0, 21.0))
-                        .clicked()
-                    {
+                    if aqw_secondary_btn(ui, s.btn_copy_verified_json, false, 21.0).clicked() {
                         let json =
                             log.export_verified_json(&Utc::now().format("%Y-%m-%d").to_string());
                         ctx.copy_text(json);
                         bridge.push_toast(
                             ToastLevel::Success,
-                            format!(
-                                "Copied verified protocol JSON ({} entries).",
-                                log.total_entries()
-                            ),
+                            format!("{} ({})", s.btn_copy_verified_json, log.total_entries()),
                         );
                     }
-                    if aqw_secondary_button(ui, "Save to File", false, vec2(88.0, 21.0))
+                    if aqw_secondary_btn(ui, s.btn_save_file, false, 21.0)
                         .on_hover_text("Save to <AppData>/GrimForge/recorded_protocol.json")
                         .clicked()
                     {
                         bridge.spawn_save_protocol_record(Arc::clone(bot), ctx.clone());
                     }
-                    if aqw_secondary_button(ui, "Clear", false, vec2(54.0, 21.0)).clicked() {
+                    if aqw_secondary_btn(ui, s.btn_clear, false, 21.0).clicked() {
                         bridge.clear_protocol_record();
-                        bridge.push_toast(ToastLevel::Info, "Cleared recorded protocol entries.");
+                        bridge.push_toast(ToastLevel::Info, s.btn_clear);
                     }
                 });
             });
@@ -611,6 +590,17 @@ fn show_centralized_logs(ui: &mut Ui, bot: &Arc<Bot>, state: &mut PanelState, s:
     section_header(ui, s.sec_live_logs);
     aqw_card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 5.0;
+        let raw_lines = match state.log_tab {
+            LogTab::Debug => bot.logs.debug_lines(),
+            LogTab::Script => bot.logs.script_lines(),
+            LogTab::Chat => bot.logs.chat_lines(),
+        };
+        let q = state.logs_filter.trim().to_ascii_lowercase();
+        let filtered: Vec<String> = raw_lines
+            .into_iter()
+            .filter(|line| q.is_empty() || line.to_ascii_lowercase().contains(&q))
+            .collect();
+
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
             for (tab, label) in [
@@ -618,27 +608,15 @@ fn show_centralized_logs(ui: &mut Ui, bot: &Arc<Bot>, state: &mut PanelState, s:
                 (LogTab::Script, s.tab_log_script),
                 (LogTab::Chat, s.tab_log_chat),
             ] {
-                if aqw_secondary_button(ui, label, state.log_tab == tab, vec2(74.0, 22.0)).clicked()
-                {
+                if aqw_secondary_btn(ui, label, state.log_tab == tab, 22.0).clicked() {
                     state.log_tab = tab;
                 }
             }
 
-            let raw_lines = match state.log_tab {
-                LogTab::Debug => bot.logs.debug_lines(),
-                LogTab::Script => bot.logs.script_lines(),
-                LogTab::Chat => bot.logs.chat_lines(),
-            };
-            let q = state.logs_filter.trim().to_ascii_lowercase();
-            let filtered: Vec<String> = raw_lines
-                .into_iter()
-                .filter(|line| q.is_empty() || line.to_ascii_lowercase().contains(&q))
-                .collect();
-
-            if aqw_secondary_button(ui, s.btn_copy_logs, false, vec2(84.0, 22.0)).clicked() {
+            if aqw_secondary_btn(ui, s.btn_copy_logs, false, 22.0).clicked() {
                 ui.ctx().copy_text(filtered.join("\n"));
             }
-            if aqw_secondary_button(ui, s.btn_clear, false, vec2(66.0, 22.0)).clicked() {
+            if aqw_secondary_btn(ui, s.btn_clear, false, 22.0).clicked() {
                 match state.log_tab {
                     LogTab::Debug => bot.logs.clear_debug(),
                     LogTab::Script => bot.logs.clear_script(),
@@ -654,17 +632,6 @@ fn show_centralized_logs(ui: &mut Ui, bot: &Arc<Bot>, state: &mut PanelState, s:
             ui.available_width(),
         );
 
-        let lines = match state.log_tab {
-            LogTab::Debug => bot.logs.debug_lines(),
-            LogTab::Script => bot.logs.script_lines(),
-            LogTab::Chat => bot.logs.chat_lines(),
-        };
-        let q = state.logs_filter.trim().to_ascii_lowercase();
-        let filtered: Vec<String> = lines
-            .into_iter()
-            .filter(|line| q.is_empty() || line.to_ascii_lowercase().contains(&q))
-            .collect();
-
         aqw_inset_box(ui, |ui| {
             ScrollArea::vertical()
                 .id_salt(("grimforge_tools_logs_scroll", state.log_tab))
@@ -672,18 +639,17 @@ fn show_centralized_logs(ui: &mut Ui, bot: &Arc<Bot>, state: &mut PanelState, s:
                 .stick_to_bottom(true)
                 .show(ui, |ui| {
                     if filtered.is_empty() {
-                        ui.label(
-                            RichText::new("No log entries yet.")
-                                .size(11.5)
-                                .color(Color32::GRAY),
-                        );
+                        ui.label(RichText::new(s.msg_no_logs).size(11.5).color(Color32::GRAY));
                     } else {
                         for line in &filtered {
-                            ui.label(
-                                RichText::new(line)
-                                    .monospace()
-                                    .size(11.0)
-                                    .color(AqwPalette::TEXT_SECONDARY),
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(line)
+                                        .monospace()
+                                        .size(11.0)
+                                        .color(AqwPalette::TEXT_SECONDARY),
+                                )
+                                .wrap(),
                             );
                         }
                     }

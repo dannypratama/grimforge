@@ -406,10 +406,65 @@ impl BotManagerWindow {
                 // Keyboard shortcuts for the list (Cmd/Ctrl+Up/Down, Cmd/Ctrl+C/V, Delete)
                 dirty |= self.handle_list_shortcuts(ui, &mut cfg);
 
+                let narrow_dock = ui.available_width() < 560.0;
                 if right_collapsed {
                     ui.spacing_mut().item_spacing = egui::vec2(4.0, 3.0);
                     ui.spacing_mut().button_padding = egui::vec2(5.0, 2.0);
                     dirty |= self.show_left_explorer(ui, &mut cfg);
+                } else if narrow_dock {
+                    // Responsive narrow mode (Compact 480px dock): stack Explorer & Builder cleanly
+                    // so inputs and buttons are never crushed into unusable slivers.
+                    let switch_id = egui::Id::new("bot_mgr_narrow_view");
+                    let mut show_builder = ui
+                        .ctx()
+                        .data(|d| d.get_temp::<bool>(switch_id))
+                        .unwrap_or(false);
+                    ui.horizontal(|ui| {
+                        if ui.selectable_label(!show_builder, "Explorer").clicked() {
+                            show_builder = false;
+                        }
+                        if ui.selectable_label(show_builder, "Builder").clicked() {
+                            show_builder = true;
+                        }
+                    });
+                    ui.ctx().data_mut(|d| d.insert_temp(switch_id, show_builder));
+                    ui.separator();
+
+                    if !show_builder {
+                        ui.spacing_mut().item_spacing = egui::vec2(4.0, 3.0);
+                        ui.spacing_mut().button_padding = egui::vec2(5.0, 2.0);
+                        dirty |= self.show_left_explorer(ui, &mut cfg);
+                    } else {
+                        ui.spacing_mut().item_spacing = egui::vec2(5.0, 4.0);
+                        ui.spacing_mut().button_padding = egui::vec2(6.0, 2.0);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = 2.0;
+                            for &t in RightTab::ALL {
+                                ui.selectable_value(&mut self.tab, t, t.label());
+                            }
+                        });
+                        ui.separator();
+
+                        ScrollArea::vertical()
+                            .id_salt("bot_mgr_right_scroll")
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                let inner_w = (ui.available_width() - 2.0).floor().max(60.0);
+                                ui.set_max_width(inner_w);
+                                match self.tab {
+                                    RightTab::Combat => dirty |= self.show_combat_tab(ui, &mut cfg),
+                                    RightTab::Skills => dirty |= self.show_skills_tab(ui, &mut cfg),
+                                    RightTab::Map => dirty |= self.show_map_tab(ui, &mut cfg),
+                                    RightTab::Item => dirty |= self.show_item_tab(ui, &mut cfg),
+                                    RightTab::Quest => dirty |= self.show_quest_tab(ui, &mut cfg),
+                                    RightTab::Misc => dirty |= self.show_misc_tab(ui, &mut cfg),
+                                    RightTab::Misc2 => dirty |= self.show_misc2_tab(ui, &mut cfg),
+                                    RightTab::Options => dirty |= self.show_options_tab(ui, &mut cfg),
+                                    RightTab::Bots => self.show_bots_tab(ui, &mut cfg, &mut dirty),
+                                    RightTab::Info => self.show_info_tab(ui, &cfg),
+                                }
+                            });
+                    }
                 } else {
                     // Left column: List Explorer (Commands / Skills / Quests / Drops)
                     egui::Panel::left("bot_mgr_left_list")

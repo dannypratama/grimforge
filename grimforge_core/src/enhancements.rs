@@ -281,7 +281,16 @@ fn resolve_target_for_slot(
         };
     }
 
-    let slot_recipe = recipe_slot_for(recipe, slot).expect("non-class slot has recipe");
+    let Some(slot_recipe) = recipe_slot_for(recipe, slot) else {
+        let std_name = &recipe.class_slot.standard;
+        let (shop_id, verified) = resolve_standard_shop(catalog, std_name, reference_level);
+        return ResolvedTarget {
+            target_enhancement: std_name.clone(),
+            target_tier: EnhancementTier::Standard,
+            shop_id,
+            verified,
+        };
+    };
     if reference_level >= 60
         && let Some(forge_list) = &slot_recipe.forge
     {

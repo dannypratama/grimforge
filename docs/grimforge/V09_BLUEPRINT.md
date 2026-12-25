@@ -215,7 +215,7 @@ Prinsip:
   cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot
   ```
 - [x] Verifikasi `git diff --stat`: 0 perubahan di `ruffle/`, `host/`, `bot/`, `frontend/`, `android/`, `headless/`.
-- [ ] Build release (siap dijalankan kapan saja):
+- [x] Build release (siap dijalankan kapan saja — tervalidasi di `dist/windows/release/GrimForge.exe`):
   ```powershell
   scripts/build-windows-exe.ps1 -Profile release -Target app
   ```

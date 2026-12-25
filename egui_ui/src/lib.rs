@@ -973,6 +973,7 @@ pub fn show_detached_window_sized_ex(
             .fill(theme::Palette::BG_BASE)
             .inner_margin(egui::Margin::symmetric(6, 4));
         let inner_size = (host.rect.size() - frame.total_margin().sum()).max(egui::vec2(120.0, 80.0));
+        let needs_h_scroll = min_size.is_some_and(|[mw, _]| mw > inner_size.x + 12.0 && id != "grimlite_bot_manager");
         let resp = egui::Area::new(egui::Id::new(id).with("docked"))
             .order(egui::Order::Middle)
             .fixed_pos(host.rect.min)
@@ -983,12 +984,26 @@ pub fn show_detached_window_sized_ex(
                     ui.set_min_size(inner_size);
                     ui.set_max_size(inner_size);
                     ui.set_clip_rect(ui.max_rect());
-                    ui.horizontal(|ui| {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            header_extra(ui);
+                    if id == "grimlite_bot_manager" {
+                        ui.horizontal(|ui| {
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                header_extra(ui);
+                            });
                         });
-                    });
-                    add_contents(ui);
+                    }
+                    if needs_h_scroll {
+                        let min_w = min_size.map_or(inner_size.x, |[mw, _]| mw);
+                        ScrollArea::horizontal()
+                            .id_salt((id, "docked_h_scroll"))
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.set_min_width(min_w);
+                                ui.set_max_width(min_w);
+                                add_contents(ui);
+                            });
+                    } else {
+                        add_contents(ui);
+                    }
                 });
             });
         ctx.move_to_top(resp.response.layer_id);
@@ -1168,9 +1183,14 @@ pub struct NavLabels {
     pub maid: String,
     pub maid_tip: String,
     pub bank: String,
+    pub bank_tip: String,
     pub accounts: String,
     pub accounts_tip: String,
     pub refresh_tip: String,
+    pub bot_start_tip: String,
+    pub bot_stop_tip: String,
+    pub bot_empty_tip: String,
+    pub aa_tip: String,
 }
 
 impl Default for NavLabels {
@@ -1182,9 +1202,14 @@ impl Default for NavLabels {
             maid: "Maid".into(),
             maid_tip: "Start / Stop Maid".into(),
             bank: "Bank".into(),
+            bank_tip: "Open Bank".into(),
             accounts: "Accounts".into(),
             accounts_tip: "Open Account Manager (quick fill / direct login)".into(),
             refresh_tip: "Refresh cells & re-sync current cell/pad".into(),
+            bot_start_tip: "Start loaded bot".into(),
+            bot_stop_tip: "Stop running bot".into(),
+            bot_empty_tip: "Load or add bot commands first".into(),
+            aa_tip: "Toggle Auto Attack".into(),
         }
     }
 }
@@ -1693,7 +1718,7 @@ impl GrimliteUi {
                     ui.horizontal_centered(|ui| {
                         self.show_nav_menu_items(ui, snap.logged_in);
                         if snap.logged_in
-                            && full_w >= 1000.0
+                            && full_w >= 920.0
                             && let Some(extra) = extra.take()
                         {
                             ui.separator();
@@ -1728,6 +1753,12 @@ impl GrimliteUi {
                         ui.spacing_mut().item_spacing.y = 4.0;
                         ui.horizontal_wrapped(|ui| {
                             self.show_nav_menu_items(ui, snap.logged_in);
+                            if snap.logged_in
+                                && let Some(extra) = extra.take()
+                            {
+                                ui.separator();
+                                extra(ui);
+                            }
                         });
                         if snap.logged_in {
                             ui.horizontal_wrapped(|ui| {
@@ -1975,7 +2006,7 @@ impl GrimliteUi {
 
     fn show_nav_bank_button(&self, ui: &mut Ui, qa_h: f32) {
         if theme::toolbar_action_button(ui, &self.nav_labels.bank, qa_h)
-            .on_hover_text("Open Bank")
+            .on_hover_text(&self.nav_labels.bank_tip)
             .clicked()
         {
             self.bot.spawn_flash_action("openBank", vec![]);
@@ -1999,11 +2030,11 @@ impl GrimliteUi {
                     qa_h,
                 )
                 .on_hover_text(if bot_running {
-                    "Stop running bot"
+                    self.nav_labels.bot_stop_tip.as_str()
                 } else if has_cmds {
-                    "Start loaded bot"
+                    self.nav_labels.bot_start_tip.as_str()
                 } else {
-                    "Load or add bot commands first"
+                    self.nav_labels.bot_empty_tip.as_str()
                 })
                 .clicked()
                 {
@@ -2024,7 +2055,7 @@ impl GrimliteUi {
                     false,
                     qa_h,
                 )
-                .on_hover_text("Toggle Auto Attack")
+                .on_hover_text(&self.nav_labels.aa_tip)
                 .clicked()
                 {
                     self.bot.auto_attack.toggle(self.bot.clone());
@@ -2165,7 +2196,7 @@ impl GrimliteUi {
                     _ => {
                         // Refresh cells & re-sync jump to current cell/pad
                         if theme::refresh_icon_button(ui, qa_h)
-                            .on_hover_text("Refresh cells & re-sync current cell/pad")
+                            .on_hover_text(&self.nav_labels.refresh_tip)
                             .clicked()
                         {
                             self.bot.refresh_map_cells();
