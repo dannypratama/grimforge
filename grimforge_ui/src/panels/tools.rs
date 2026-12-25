@@ -8,7 +8,8 @@ use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{LogTab, PanelState, ToolsSubTab, host_inline_tool};
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_pill, aqw_secondary_btn, aqw_text_input,
+    AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_toggle, aqw_inset_box,
+    aqw_map_jump_btn, aqw_pill, aqw_secondary_btn, aqw_status_badge, aqw_text_input,
     section_header,
 };
 use chrono::Utc;
@@ -399,14 +400,7 @@ pub fn show(
         ui.add_space(3.0);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
-            let toggle_txt = if state.quick_jumps_expanded {
-                format!("v {}", s.sec_quick_jumps)
-            } else {
-                format!("> {}", s.sec_quick_jumps)
-            };
-            if aqw_secondary_btn(ui, &toggle_txt, state.quick_jumps_expanded, 21.0).clicked() {
-                state.quick_jumps_expanded = !state.quick_jumps_expanded;
-            }
+            aqw_collapsible_toggle(ui, s.sec_quick_jumps, &mut state.quick_jumps_expanded);
 
             if state.quick_jumps_expanded {
                 let active_idx = state
@@ -503,21 +497,7 @@ fn show_protocol_recorder_card(
         ui.spacing_mut().item_spacing.y = 4.0;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
-            let header_txt = if state.protocol_recorder_expanded {
-                format!("v {}", s.lbl_proto_rec)
-            } else {
-                format!("> {}", s.lbl_proto_rec)
-            };
-            if aqw_secondary_btn(
-                ui,
-                &header_txt,
-                state.protocol_recorder_expanded || rec_enabled,
-                21.0,
-            )
-            .clicked()
-            {
-                state.protocol_recorder_expanded = !state.protocol_recorder_expanded;
-            }
+            aqw_collapsible_toggle(ui, s.lbl_proto_rec, &mut state.protocol_recorder_expanded);
 
             let toggle_label = if rec_enabled {
                 s.btn_stop_rec
@@ -612,14 +592,8 @@ fn show_id_lookup_card(
         ui.spacing_mut().item_spacing.y = 4.0;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
-            let header_txt = if state.id_lookup_expanded {
-                format!("v {} ({})", s.sec_id_lookup, unified.len())
-            } else {
-                format!("> {} ({})", s.sec_id_lookup, unified.len())
-            };
-            if aqw_secondary_btn(ui, &header_txt, state.id_lookup_expanded, 21.0).clicked() {
-                state.id_lookup_expanded = !state.id_lookup_expanded;
-            }
+            let header_txt = format!("{} ({})", s.sec_id_lookup, unified.len());
+            aqw_collapsible_toggle(ui, &header_txt, &mut state.id_lookup_expanded);
             if state.id_lookup_expanded {
                 for (kind, label) in [
                     (LookupKindFilter::All, s.btn_all),
@@ -680,15 +654,19 @@ fn show_id_lookup_card(
                                 kind_color,
                             );
 
-                            let (ver_label, ver_color) = match entry.verification {
-                                LookupVerification::LiveVerified => {
-                                    (s.badge_live_verified, AqwPalette::ONLINE_GREEN)
-                                }
-                                LookupVerification::Advisory => {
-                                    (s.badge_advisory, AqwPalette::LATENCY_YELLOW)
-                                }
+                            let (ver_icon, ver_label, ver_color) = match entry.verification {
+                                LookupVerification::LiveVerified => (
+                                    StatusIcon::Ok,
+                                    s.badge_live_verified,
+                                    AqwPalette::ONLINE_GREEN,
+                                ),
+                                LookupVerification::Advisory => (
+                                    StatusIcon::Info,
+                                    s.badge_advisory,
+                                    AqwPalette::LATENCY_YELLOW,
+                                ),
                             };
-                            aqw_pill(ui, ver_label, ver_color);
+                            aqw_status_badge(ui, ver_icon, ver_label, ver_color);
 
                             ui.add(
                                 Label::new(
@@ -699,11 +677,19 @@ fn show_id_lookup_card(
                                 )
                                 .wrap(),
                             );
-                            if let Some(map) = &entry.map {
-                                ui.label(
-                                    RichText::new(format!("/join {map}"))
-                                        .size(10.0)
-                                        .color(AqwPalette::TEXT_MUTED),
+                            if let Some(map) = &entry.map
+                                && ui
+                                    .add_enabled_ui(logged_in, |ui| aqw_map_jump_btn(ui, map))
+                                    .inner
+                                    .clicked()
+                            {
+                                bot.spawn_flash_action(
+                                    "joinMap",
+                                    vec![
+                                        FlashArg::from(map.as_str()),
+                                        FlashArg::from("Enter"),
+                                        FlashArg::from("Spawn"),
+                                    ],
                                 );
                             }
                         });

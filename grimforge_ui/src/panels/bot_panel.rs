@@ -8,10 +8,11 @@ use crate::i18n::Strings;
 use crate::panels::{PanelState, host_inline_tool};
 use crate::storage::BotRecoveryMetadata;
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_pill, aqw_primary_btn,
-    aqw_secondary_btn, aqw_steel_btn, aqw_text_input,
+    AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_toggle, aqw_dropdown,
+    aqw_inset_box, aqw_pill, aqw_primary_btn, aqw_secondary_btn, aqw_status_badge, aqw_steel_btn,
+    aqw_text_input,
 };
-use egui::{Color32, ComboBox, CornerRadius, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
+use egui::{Color32, CornerRadius, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
 use grimforge_core::{
     BotPackEntry, BotPackSearchFilter, BotPackStatusFilter, DropRateEntry, GameCatalog,
     collect_bot_pack_categories, format_active_duration, format_rate_per_hour,
@@ -289,14 +290,8 @@ fn show_smart_bot_library_card(
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
             let count = state.bot_pack_entries.len();
-            let toggle_lbl = if state.quick_load_expanded {
-                format!("v {} ({count})", s.lbl_smart_bot_lib)
-            } else {
-                format!("> {} ({count})", s.lbl_smart_bot_lib)
-            };
-            if aqw_secondary_btn(ui, &toggle_lbl, state.quick_load_expanded, 21.0).clicked() {
-                state.quick_load_expanded = !state.quick_load_expanded;
-            }
+            let toggle_lbl = format!("{} ({count})", s.lbl_smart_bot_lib);
+            aqw_collapsible_toggle(ui, &toggle_lbl, &mut state.quick_load_expanded);
             ui.add_enabled_ui(!is_scanning, |ui| {
                 if aqw_secondary_btn(
                     ui,
@@ -345,36 +340,35 @@ fn show_smart_bot_library_card(
 
             let selected_cat = state
                 .bot_pack_category_filter
-                .as_deref()
-                .unwrap_or(s.lbl_all_categories);
-            ComboBox::from_id_salt("gf_bot_pack_cat_filter")
-                .selected_text(selected_cat)
-                .width(120.0)
-                .show_ui(ui, |ui| {
-                    if ui
-                        .selectable_label(
-                            state.bot_pack_category_filter.is_none(),
-                            s.lbl_all_categories,
-                        )
-                        .clicked()
-                    {
-                        state.bot_pack_category_filter = None;
+                .clone()
+                .unwrap_or_else(|| s.lbl_all_categories.to_string());
+            aqw_dropdown(ui, "gf_bot_pack_cat_filter", &selected_cat, 126.0, |ui| {
+                if ui
+                    .selectable_label(
+                        state.bot_pack_category_filter.is_none(),
+                        s.lbl_all_categories,
+                    )
+                    .clicked()
+                {
+                    state.bot_pack_category_filter = None;
+                }
+                for cat in &categories {
+                    let active = state
+                        .bot_pack_category_filter
+                        .as_deref()
+                        .is_some_and(|c| c.eq_ignore_ascii_case(cat));
+                    if ui.selectable_label(active, cat).clicked() {
+                        state.bot_pack_category_filter = Some(cat.clone());
                     }
-                    for cat in &categories {
-                        let active = state
-                            .bot_pack_category_filter
-                            .as_deref()
-                            .is_some_and(|c| c.eq_ignore_ascii_case(cat));
-                        if ui.selectable_label(active, cat).clicked() {
-                            state.bot_pack_category_filter = Some(cat.clone());
-                        }
-                    }
-                });
+                }
+            });
 
-            ComboBox::from_id_salt("gf_bot_pack_status_filter")
-                .selected_text(state.bot_pack_status_filter.label())
-                .width(86.0)
-                .show_ui(ui, |ui| {
+            aqw_dropdown(
+                ui,
+                "gf_bot_pack_status_filter",
+                state.bot_pack_status_filter.label(),
+                92.0,
+                |ui| {
                     for st in BotPackStatusFilter::ALL {
                         if ui
                             .selectable_label(state.bot_pack_status_filter == st, st.label())
@@ -383,7 +377,8 @@ fn show_smart_bot_library_card(
                             state.bot_pack_status_filter = st;
                         }
                     }
-                });
+                },
+            );
         });
 
         let filter = BotPackSearchFilter {
@@ -496,26 +491,30 @@ fn show_smart_bot_library_card(
                                 }
                             }
 
-                            let (status_lbl, status_col) = if !e.valid {
-                                ("[ERR]", AqwPalette::DANGER_RED)
+                            let (status_icon, badge_text, status_col, badge_tip) = if !e.valid {
+                                (
+                                    StatusIcon::Error,
+                                    "Invalid".to_string(),
+                                    AqwPalette::DANGER_RED,
+                                    "Invalid JSON/schema - bot disabled until fixed.",
+                                )
                             } else if e.warning_count > 0 {
-                                ("[W]", AqwPalette::LATENCY_YELLOW)
+                                (
+                                    StatusIcon::Warn,
+                                    format!("{}", e.warning_count),
+                                    AqwPalette::LATENCY_YELLOW,
+                                    "Validator warnings (e.g. dynamic goto label or raw packet). Bot is valid and runnable.",
+                                )
                             } else {
-                                ("[OK]", AqwPalette::ONLINE_GREEN)
+                                (
+                                    StatusIcon::Ok,
+                                    "Ready".to_string(),
+                                    AqwPalette::ONLINE_GREEN,
+                                    "Valid bot with 0 validator warnings.",
+                                )
                             };
-                            let badge_text = if e.valid && e.warning_count > 0 {
-                                format!("[W:{}]", e.warning_count)
-                            } else {
-                                status_lbl.to_string()
-                            };
-                            let badge_tip = if !e.valid {
-                                "Invalid JSON/schema - bot disabled until fixed."
-                            } else if e.warning_count > 0 {
-                                "Validator warning count (e.g. dynamic goto label or raw packet). Bot is valid and runnable."
-                            } else {
-                                "Valid bot with 0 validator warnings."
-                            };
-                            rate_pill(ui, &badge_text, status_col).on_hover_text(badge_tip);
+                            aqw_status_badge(ui, status_icon, &badge_text, status_col)
+                                .on_hover_text(badge_tip);
                             rate_pill(ui, &e.category, AqwPalette::TEXT_SECONDARY);
                             if e.is_story {
                                 rate_pill(ui, "Story", AqwPalette::CLASS_CYAN);
@@ -568,19 +567,12 @@ fn show_live_farm_monitor_card(
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
 
-            let toggle_lbl = if state.farm_monitor_expanded {
-                format!("v {}", s.lbl_farm_monitor)
-            } else {
-                format!("> {}", s.lbl_farm_monitor)
-            };
-            if aqw_secondary_btn(ui, &toggle_lbl, state.farm_monitor_expanded, 21.0).clicked() {
-                state.farm_monitor_expanded = !state.farm_monitor_expanded;
-            }
+            aqw_collapsible_toggle(ui, s.lbl_farm_monitor, &mut state.farm_monitor_expanded);
 
             let state_tag = if metrics.is_paused {
-                " [PAUSED]"
+                " · Paused"
             } else if metrics.is_idle_paused {
-                " [IDLE]"
+                " · Idle"
             } else {
                 ""
             };

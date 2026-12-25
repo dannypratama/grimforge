@@ -606,15 +606,519 @@ pub fn aqw_pill(ui: &mut Ui, text: &str, color: Color32) -> Response {
     let desired = galley.size() + pad * 2.0;
     let (rect, resp) = ui.allocate_exact_size(desired, Sense::hover());
     if ui.is_rect_visible(rect) {
+        let border = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 155);
         ui.painter().rect(
             rect,
             CornerRadius::same(3),
             bg,
-            Stroke::new(1.0, color),
+            Stroke::new(1.0, border),
             StrokeKind::Inside,
         );
         let text_pos = Pos2::new(rect.left() + pad.x, rect.center().y - galley.size().y * 0.5);
         ui.painter().galley(text_pos, galley, color);
+    }
+    resp
+}
+
+/// Semantic vector status icon types replacing raw ASCII bracket tags (`[OK]`, `[W:n]`, `[ERR]`, `[X]`, `[?]`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatusIcon {
+    Ok,
+    Missing,
+    Warn,
+    Error,
+    Manual,
+    Info,
+}
+
+/// Paints a crisp vector chevron (`>` collapsed, `v` expanded) centered at `center`.
+pub fn draw_chevron(
+    painter: &egui::Painter,
+    center: Pos2,
+    size: f32,
+    expanded: bool,
+    color: Color32,
+) {
+    let stroke = Stroke::new(1.65, color);
+    if expanded {
+        let p0 = Pos2::new(center.x - size, center.y - size * 0.45);
+        let p1 = Pos2::new(center.x, center.y + size * 0.55);
+        let p2 = Pos2::new(center.x + size, center.y - size * 0.45);
+        painter.line_segment([p0, p1], stroke);
+        painter.line_segment([p1, p2], stroke);
+    } else {
+        let p0 = Pos2::new(center.x - size * 0.45, center.y - size);
+        let p1 = Pos2::new(center.x + size * 0.55, center.y);
+        let p2 = Pos2::new(center.x - size * 0.45, center.y + size);
+        painter.line_segment([p0, p1], stroke);
+        painter.line_segment([p1, p2], stroke);
+    }
+}
+
+/// Paints a clean geometric vector status icon (zero ASCII brackets).
+pub fn draw_status_icon(
+    painter: &egui::Painter,
+    center: Pos2,
+    radius: f32,
+    icon: StatusIcon,
+    color: Color32,
+) {
+    let soft_bg = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 34);
+    let ring_stroke = Stroke::new(1.2, color);
+    let glyph_stroke = Stroke::new(1.6, color);
+
+    match icon {
+        StatusIcon::Ok => {
+            painter.circle_filled(center, radius, soft_bg);
+            painter.circle_stroke(center, radius, ring_stroke);
+            let p0 = Pos2::new(center.x - radius * 0.48, center.y + radius * 0.04);
+            let p1 = Pos2::new(center.x - radius * 0.12, center.y + radius * 0.42);
+            let p2 = Pos2::new(center.x + radius * 0.52, center.y - radius * 0.38);
+            painter.line_segment([p0, p1], glyph_stroke);
+            painter.line_segment([p1, p2], glyph_stroke);
+        }
+        StatusIcon::Missing | StatusIcon::Error => {
+            painter.circle_filled(center, radius, soft_bg);
+            painter.circle_stroke(center, radius, ring_stroke);
+            let d = radius * 0.42;
+            painter.line_segment(
+                [
+                    Pos2::new(center.x - d, center.y - d),
+                    Pos2::new(center.x + d, center.y + d),
+                ],
+                glyph_stroke,
+            );
+            painter.line_segment(
+                [
+                    Pos2::new(center.x + d, center.y - d),
+                    Pos2::new(center.x - d, center.y + d),
+                ],
+                glyph_stroke,
+            );
+        }
+        StatusIcon::Warn => {
+            let tri = vec![
+                Pos2::new(center.x, center.y - radius * 1.05),
+                Pos2::new(center.x + radius * 1.05, center.y + radius * 0.85),
+                Pos2::new(center.x - radius * 1.05, center.y + radius * 0.85),
+            ];
+            painter.add(Shape::convex_polygon(tri.clone(), soft_bg, Stroke::NONE));
+            painter.add(Shape::closed_line(tri, ring_stroke));
+            painter.line_segment(
+                [
+                    Pos2::new(center.x, center.y - radius * 0.42),
+                    Pos2::new(center.x, center.y + radius * 0.18),
+                ],
+                glyph_stroke,
+            );
+            painter.circle_filled(Pos2::new(center.x, center.y + radius * 0.50), 1.05, color);
+        }
+        StatusIcon::Manual => {
+            painter.circle_filled(center, radius, soft_bg);
+            painter.circle_stroke(center, radius, ring_stroke);
+            painter.text(
+                Pos2::new(center.x, center.y + 0.3),
+                egui::Align2::CENTER_CENTER,
+                "?",
+                FontId::proportional(radius * 1.55),
+                color,
+            );
+        }
+        StatusIcon::Info => {
+            painter.circle_filled(center, radius, soft_bg);
+            painter.circle_stroke(center, radius, ring_stroke);
+            painter.circle_filled(Pos2::new(center.x, center.y - radius * 0.36), 1.0, color);
+            painter.line_segment(
+                [
+                    Pos2::new(center.x, center.y - radius * 0.05),
+                    Pos2::new(center.x, center.y + radius * 0.48),
+                ],
+                glyph_stroke,
+            );
+        }
+    }
+}
+
+/// Renders a standalone 16x16 crisp vector status icon.
+pub fn aqw_status_icon(ui: &mut Ui, icon: StatusIcon, color: Color32) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+    if ui.is_rect_visible(rect) {
+        draw_status_icon(ui.painter(), rect.center(), 6.5, icon, color);
+    }
+    resp
+}
+
+/// Renders a refined soft-tinted badge pairing a crisp vector [`StatusIcon`] with optional text.
+pub fn aqw_status_badge(ui: &mut Ui, icon: StatusIcon, label: &str, color: Color32) -> Response {
+    let bg = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 26);
+    let border = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 145);
+    let icon_d = 11.5_f32;
+    let pad_x = 6.0_f32;
+    let pad_y = 2.5_f32;
+
+    let galley = if label.is_empty() {
+        None
+    } else {
+        Some(
+            egui::WidgetText::from(RichText::new(label).size(10.5).strong().color(color))
+                .into_galley(
+                    ui,
+                    Some(egui::TextWrapMode::Extend),
+                    f32::INFINITY,
+                    egui::TextStyle::Body,
+                ),
+        )
+    };
+
+    let gap = if galley.is_some() { 4.5 } else { 0.0 };
+    let text_w = galley.as_ref().map_or(0.0, |g| g.size().x);
+    let text_h = galley.as_ref().map_or(icon_d, |g| g.size().y);
+    let desired = vec2(
+        pad_x * 2.0 + icon_d + gap + text_w,
+        text_h.max(icon_d) + pad_y * 2.0,
+    );
+    let (rect, resp) = ui.allocate_exact_size(desired, Sense::hover());
+
+    if ui.is_rect_visible(rect) {
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(4),
+            bg,
+            Stroke::new(1.0, border),
+            StrokeKind::Inside,
+        );
+        let icon_center = Pos2::new(rect.left() + pad_x + icon_d * 0.5, rect.center().y);
+        draw_status_icon(ui.painter(), icon_center, icon_d * 0.47, icon, color);
+        if let Some(g) = galley {
+            let text_pos = Pos2::new(
+                rect.left() + pad_x + icon_d + gap,
+                rect.center().y - g.size().y * 0.5,
+            );
+            ui.painter().galley(text_pos, g, color);
+        }
+    }
+    resp
+}
+
+/// Compact inline collapsible section toggle with painted vector chevron and distinct accordion chrome.
+pub fn aqw_collapsible_toggle(ui: &mut Ui, title: &str, expanded: &mut bool) -> Response {
+    let text_color = if *expanded {
+        AqwPalette::GOLD_SOFT
+    } else {
+        AqwPalette::TEXT_PRIMARY
+    };
+    let galley = egui::WidgetText::from(RichText::new(title).size(11.5).strong().color(text_color))
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Extend),
+            f32::INFINITY,
+            egui::TextStyle::Body,
+        );
+    let h = 23.0_f32;
+    let w = (galley.size().x + 30.0).ceil();
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if resp.clicked() {
+        *expanded = !*expanded;
+    }
+
+    if ui.is_rect_visible(rect) {
+        let hovered = resp.hovered();
+        let fill = if *expanded {
+            AqwPalette::BG_CARD
+        } else if hovered {
+            AqwPalette::BG_PANEL
+        } else {
+            AqwPalette::BG_LIST
+        };
+        let border = if hovered || *expanded {
+            AqwPalette::GOLD_DARK
+        } else {
+            AqwPalette::BORDER_CTRL
+        };
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(4),
+            fill,
+            Stroke::new(1.0, border),
+            StrokeKind::Inside,
+        );
+        if *expanded {
+            let accent = Rect::from_min_size(
+                Pos2::new(rect.left() + 1.0, rect.top() + 3.0),
+                vec2(2.5, rect.height() - 6.0),
+            );
+            ui.painter()
+                .rect_filled(accent, CornerRadius::same(1), AqwPalette::GOLD_TRIM);
+        }
+        let chev_color = if *expanded || hovered {
+            AqwPalette::GOLD_BRIGHT
+        } else {
+            AqwPalette::TEXT_SECONDARY
+        };
+        draw_chevron(
+            ui.painter(),
+            Pos2::new(rect.left() + 12.5, rect.center().y),
+            3.6,
+            *expanded,
+            chev_color,
+        );
+        let text_pos = Pos2::new(rect.left() + 22.0, rect.center().y - galley.size().y * 0.5);
+        ui.painter().galley(text_pos, galley, text_color);
+    }
+    resp
+}
+
+/// Full-width sleek AQW accordion header bar with left vector chevron, bold title,
+/// and optional right-aligned status summary pill.
+pub fn aqw_collapsible_header(
+    ui: &mut Ui,
+    title: &str,
+    expanded: &mut bool,
+    right_badge: Option<(StatusIcon, &str, Color32)>,
+) -> Response {
+    let w = ui.available_width().max(120.0);
+    let h = 28.0_f32;
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if resp.clicked() {
+        *expanded = !*expanded;
+    }
+
+    if ui.is_rect_visible(rect) {
+        let hovered = resp.hovered();
+        let fill = if *expanded {
+            Color32::from_rgb(35, 29, 22)
+        } else if hovered {
+            AqwPalette::BG_CARD
+        } else {
+            AqwPalette::BG_LIST
+        };
+        let border = if hovered {
+            AqwPalette::GOLD_TRIM
+        } else if *expanded {
+            AqwPalette::GOLD_DARK
+        } else {
+            AqwPalette::BORDER_HAIR
+        };
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(4),
+            fill,
+            Stroke::new(1.0, border),
+            StrokeKind::Inside,
+        );
+        if *expanded {
+            let accent = Rect::from_min_size(
+                Pos2::new(rect.left() + 1.0, rect.top() + 4.0),
+                vec2(2.5, rect.height() - 8.0),
+            );
+            ui.painter()
+                .rect_filled(accent, CornerRadius::same(1), AqwPalette::GOLD_BRIGHT);
+        }
+
+        let chev_color = if *expanded || hovered {
+            AqwPalette::GOLD_BRIGHT
+        } else {
+            AqwPalette::TEXT_MUTED
+        };
+        draw_chevron(
+            ui.painter(),
+            Pos2::new(rect.left() + 13.0, rect.center().y),
+            3.8,
+            *expanded,
+            chev_color,
+        );
+
+        let mut right_reserved = 10.0_f32;
+        if let Some((icon, badge_text, badge_color)) = right_badge {
+            let badge_galley = egui::WidgetText::from(
+                RichText::new(badge_text)
+                    .size(10.0)
+                    .strong()
+                    .color(badge_color),
+            )
+            .into_galley(
+                ui,
+                Some(egui::TextWrapMode::Extend),
+                f32::INFINITY,
+                egui::TextStyle::Body,
+            );
+            let icon_d = 10.5_f32;
+            let badge_w = 12.0 + icon_d + 4.0 + badge_galley.size().x;
+            let badge_h = 18.0_f32;
+            let badge_rect = Rect::from_min_size(
+                Pos2::new(
+                    rect.right() - badge_w - 7.0,
+                    rect.center().y - badge_h * 0.5,
+                ),
+                vec2(badge_w, badge_h),
+            );
+            let bg = Color32::from_rgba_unmultiplied(
+                badge_color.r(),
+                badge_color.g(),
+                badge_color.b(),
+                24,
+            );
+            let bdr = Color32::from_rgba_unmultiplied(
+                badge_color.r(),
+                badge_color.g(),
+                badge_color.b(),
+                135,
+            );
+            ui.painter().rect(
+                badge_rect,
+                CornerRadius::same(3),
+                bg,
+                Stroke::new(1.0, bdr),
+                StrokeKind::Inside,
+            );
+            draw_status_icon(
+                ui.painter(),
+                Pos2::new(
+                    badge_rect.left() + 6.0 + icon_d * 0.5,
+                    badge_rect.center().y,
+                ),
+                icon_d * 0.46,
+                icon,
+                badge_color,
+            );
+            ui.painter().galley(
+                Pos2::new(
+                    badge_rect.left() + 6.0 + icon_d + 4.0,
+                    badge_rect.center().y - badge_galley.size().y * 0.5,
+                ),
+                badge_galley,
+                badge_color,
+            );
+            right_reserved = badge_w + 16.0;
+        }
+
+        let title_color = if *expanded {
+            AqwPalette::GOLD_SOFT
+        } else {
+            AqwPalette::TEXT_PRIMARY
+        };
+        let max_title_w = (rect.width() - 26.0 - right_reserved).max(40.0);
+        let title_galley =
+            egui::WidgetText::from(RichText::new(title).size(12.0).strong().color(title_color))
+                .into_galley(
+                    ui,
+                    Some(egui::TextWrapMode::Truncate),
+                    max_title_w,
+                    egui::TextStyle::Body,
+                );
+        ui.painter().galley(
+            Pos2::new(
+                rect.left() + 24.0,
+                rect.center().y - title_galley.size().y * 0.5,
+            ),
+            title_galley,
+            title_color,
+        );
+    }
+    resp
+}
+
+/// Styled AQW dropdown wrapper matching `aqw_text_input` height (`24px`) with obsidian-gold chrome.
+pub fn aqw_dropdown<R>(
+    ui: &mut Ui,
+    id_salt: impl std::hash::Hash + std::fmt::Debug,
+    selected_text: &str,
+    width: f32,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) {
+    ui.scope(|ui| {
+        let style = ui.style_mut();
+        style.spacing.button_padding = vec2(8.0, 4.0);
+        style.spacing.interact_size.y = 24.0;
+        style.visuals.widgets.inactive.bg_fill = AqwPalette::BG_INPUT;
+        style.visuals.widgets.inactive.weak_bg_fill = AqwPalette::BG_INPUT;
+        style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, AqwPalette::GOLD_DARK);
+        style.visuals.widgets.hovered.bg_fill = AqwPalette::BG_CARD;
+        style.visuals.widgets.hovered.weak_bg_fill = AqwPalette::BG_CARD;
+        style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, AqwPalette::GOLD_BRIGHT);
+        style.visuals.widgets.open.bg_fill = AqwPalette::BG_CARD;
+        style.visuals.widgets.open.weak_bg_fill = AqwPalette::BG_CARD;
+        style.visuals.widgets.open.bg_stroke = Stroke::new(1.2, AqwPalette::GOLD_TRIM);
+        style.visuals.popup_shadow = egui::Shadow {
+            offset: [0, 4],
+            blur: 12,
+            spread: 0,
+            color: Color32::from_black_alpha(170),
+        };
+
+        egui::ComboBox::from_id_salt(id_salt)
+            .selected_text(
+                RichText::new(selected_text)
+                    .size(11.5)
+                    .color(AqwPalette::TEXT_PRIMARY),
+            )
+            .width(width)
+            .height(220.0)
+            .show_ui(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                add_contents(ui);
+            });
+    });
+}
+
+/// Compact obsidian-cyan map teleport chip with painted vector arrow icon (replaces noisy `/join ...` buttons).
+pub fn aqw_map_jump_btn(ui: &mut Ui, map: &str) -> Response {
+    let clean_map = map.trim();
+    let galley = egui::WidgetText::from(
+        RichText::new(clean_map)
+            .size(10.5)
+            .strong()
+            .color(AqwPalette::CLASS_CYAN),
+    )
+    .into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Body,
+    );
+    let h = 20.0_f32;
+    let w = (galley.size().x + 24.0).ceil();
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
+    let resp = resp
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(format!("/join {clean_map}"));
+
+    if ui.is_rect_visible(rect) {
+        let hovered = resp.hovered();
+        let fill = if hovered {
+            Color32::from_rgba_unmultiplied(51, 181, 255, 36)
+        } else {
+            Color32::from_rgba_unmultiplied(51, 181, 255, 16)
+        };
+        let border = if hovered {
+            AqwPalette::CLASS_CYAN
+        } else {
+            Color32::from_rgba_unmultiplied(51, 181, 255, 110)
+        };
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(4),
+            fill,
+            Stroke::new(1.0, border),
+            StrokeKind::Inside,
+        );
+        // Tiny vector portal/arrow icon on left
+        let cx = rect.left() + 8.5;
+        let cy = rect.center().y;
+        let st = Stroke::new(1.3, AqwPalette::CLASS_CYAN);
+        ui.painter()
+            .line_segment([Pos2::new(cx - 3.5, cy), Pos2::new(cx + 3.0, cy)], st);
+        ui.painter()
+            .line_segment([Pos2::new(cx + 0.5, cy - 2.6), Pos2::new(cx + 3.2, cy)], st);
+        ui.painter()
+            .line_segment([Pos2::new(cx + 0.5, cy + 2.6), Pos2::new(cx + 3.2, cy)], st);
+        ui.painter().galley(
+            Pos2::new(rect.left() + 16.5, rect.center().y - galley.size().y * 0.5),
+            galley,
+            AqwPalette::CLASS_CYAN,
+        );
     }
     resp
 }

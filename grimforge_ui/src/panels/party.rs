@@ -10,14 +10,13 @@ use crate::i18n::Strings;
 use crate::panels::{PanelState, PartySubTab};
 use crate::rail::RailPanel;
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_pill, aqw_primary_btn,
-    aqw_secondary_btn, aqw_secondary_button, help_tooltip, kv_row, responsive_two_columns,
-    section_header,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_dropdown, aqw_inset_box, aqw_map_jump_btn, aqw_pill,
+    aqw_primary_btn, aqw_secondary_btn, aqw_secondary_button, help_tooltip, kv_row,
+    responsive_two_columns, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
 use egui::{
-    Color32, ComboBox, Context, CornerRadius, Grid, Label, Margin, RichText, ScrollArea, Stroke,
-    Ui, vec2,
+    Color32, Context, CornerRadius, Grid, Label, Margin, RichText, ScrollArea, Stroke, Ui, vec2,
 };
 use grimforge_core::{
     BotAdaptContext, ConsumableStockStatus, GameCatalog, LfgCalloutInput, NormalizedSnapshot,
@@ -195,18 +194,19 @@ fn show_ultra_war_room(
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
             let prev_id = state.selected_ultra_id.clone();
-            let join_lbl = format!("/join {}", ultra.map);
-            let join_est = crate::theme::measure_button_width(ui, &join_lbl, 84.0);
-            ComboBox::from_id_salt("gf_ultra_boss_selector")
-                .selected_text(&ultra.name)
-                .width((ui.available_width() - join_est - 12.0).clamp(180.0, 360.0))
-                .show_ui(ui, |ui| {
+            let join_est = (ultra.map.len() as f32 * 6.5 + 32.0).max(76.0);
+            aqw_dropdown(
+                ui,
+                "gf_ultra_boss_selector",
+                &ultra.name,
+                (ui.available_width() - join_est - 12.0).clamp(180.0, 360.0),
+                |ui| {
                     for entry in &cat.ultras.ultras {
                         let cadence_tag = match entry.cadence {
                             TaskCadence::Daily => s.lbl_daily,
                             TaskCadence::Weekly => s.lbl_weekly,
                         };
-                        let label = format!("[{cadence_tag}] {}", entry.name);
+                        let label = format!("{cadence_tag} · {}", entry.name);
                         let selected = entry.id == state.selected_ultra_id;
                         if ui.selectable_label(selected, label).clicked() {
                             state.selected_ultra_id = entry.id.clone();
@@ -215,9 +215,10 @@ fn show_ultra_war_room(
                             }
                         }
                     }
-                });
+                },
+            );
 
-            if aqw_secondary_btn(ui, &join_lbl, false, 23.0).clicked() {
+            if aqw_map_jump_btn(ui, &ultra.map).clicked() {
                 bot.spawn_flash_action(
                     "joinMap",
                     vec![

@@ -359,7 +359,7 @@ fn eval_condition<'a>(
                 detail: if manual_done {
                     "Marked done manually".to_string()
                 } else {
-                    "Story progress cannot be read live — check manually".to_string()
+                    "Manual check (use Check Story Progress or tick once done)".to_string()
                 },
                 status: if manual_done {
                     TriState::Satisfied

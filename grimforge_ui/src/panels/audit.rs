@@ -8,15 +8,16 @@ use crate::i18n::Strings;
 use crate::panels::{AuditTab, PanelState};
 use crate::rail::RailPanel;
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_metric_tile, aqw_pill, aqw_primary_btn,
-    aqw_primary_button, aqw_secondary_btn, aqw_secondary_button, aqw_text_input, help_tooltip,
-    kv_row, responsive_two_columns, section_header,
+    AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_header, aqw_collapsible_toggle,
+    aqw_dropdown, aqw_inset_box, aqw_map_jump_btn, aqw_metric_tile, aqw_pill, aqw_primary_btn,
+    aqw_primary_button, aqw_secondary_btn, aqw_secondary_button, aqw_status_badge, aqw_status_icon,
+    aqw_text_input, help_tooltip, kv_row, responsive_two_columns, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
 use chrono::Utc;
 use egui::{
-    Color32, ComboBox, Context, CornerRadius, Label, Margin, Response, RichText, ScrollArea,
-    Stroke, TextEdit, Ui, vec2,
+    Color32, Context, CornerRadius, Label, Margin, Response, RichText, ScrollArea, Stroke,
+    TextEdit, Ui, vec2,
 };
 use grimforge_core::catalog::{ClassTier, MissionStep};
 use grimforge_core::{
@@ -428,14 +429,8 @@ fn show_daily_hub_card(
         ui.spacing_mut().item_spacing.y = 4.0;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
-            let toggle_lbl = if state.daily_hub_expanded {
-                format!("v {} ({pending_count} {})", s.lbl_daily_hub, s.lbl_pending)
-            } else {
-                format!("> {} ({pending_count} {})", s.lbl_daily_hub, s.lbl_pending)
-            };
-            if aqw_secondary_btn(ui, &toggle_lbl, state.daily_hub_expanded, 21.0).clicked() {
-                state.daily_hub_expanded = !state.daily_hub_expanded;
-            }
+            let toggle_lbl = format!("{} ({pending_count} {})", s.lbl_daily_hub, s.lbl_pending);
+            aqw_collapsible_toggle(ui, &toggle_lbl, &mut state.daily_hub_expanded);
 
             let build_lbl = format!("{} ({})", s.btn_build_daily_gbot, eligible_selected.len());
             ui.add_enabled_ui(!eligible_selected.is_empty(), |ui| {
@@ -524,50 +519,83 @@ fn show_daily_hub_card(
                         }
                     };
 
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
-                        if entry.bot_eligible {
-                            let mut checked = state.selected_daily_ids.contains(&entry.task.id);
-                            if aqw_checkbox(ui, &mut checked, "").changed() {
-                                if checked {
-                                    state.selected_daily_ids.insert(entry.task.id.clone());
-                                } else {
-                                    state.selected_daily_ids.remove(&entry.task.id);
+                    let row_frame = egui::Frame::new()
+                        .fill(AqwPalette::BG_ROW)
+                        .stroke(Stroke::new(1.0, AqwPalette::BORDER_HAIR))
+                        .corner_radius(CornerRadius::same(3))
+                        .inner_margin(Margin::symmetric(8, 4));
+                    let row_w = (ui.available_width() - row_frame.total_margin().sum().x)
+                        .floor()
+                        .max(120.0);
+                    row_frame.show(ui, |ui| {
+                        ui.set_width(row_w);
+                        ui.set_max_width(row_w);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            if entry.bot_eligible {
+                                let mut checked = state.selected_daily_ids.contains(&entry.task.id);
+                                if aqw_checkbox(ui, &mut checked, "").changed() {
+                                    if checked {
+                                        state.selected_daily_ids.insert(entry.task.id.clone());
+                                    } else {
+                                        state.selected_daily_ids.remove(&entry.task.id);
+                                    }
                                 }
                             }
-                        }
-                        pill(ui, &badge_txt, badge_col);
-                        ui.label(RichText::new(&entry.task.name).size(11.0).color(
-                            if entry.bot_eligible {
-                                AqwPalette::TEXT_PRIMARY
-                            } else {
-                                AqwPalette::TEXT_SECONDARY
-                            },
-                        ))
-                        .on_hover_text(&entry.task.summary);
+                            let (badge_icon, status_col) = match entry.skip_reason {
+                                None => (StatusIcon::Ok, badge_col),
+                                Some(DailySkipReason::ManualOnly) => {
+                                    (StatusIcon::Manual, badge_col)
+                                }
+                                Some(_) => (StatusIcon::Info, badge_col),
+                            };
+                            aqw_status_badge(ui, badge_icon, &badge_txt, status_col);
 
-                        if let (Some(owned), Some(max)) =
-                            (entry.owned_stack_qty, entry.task.max_stack_qty)
-                            && entry.skip_reason.is_none()
-                        {
-                            ui.label(
-                                RichText::new(format!("{owned}/{max}"))
-                                    .size(10.0)
-                                    .color(AqwPalette::TEXT_MUTED),
-                            );
-                        }
+                            let map_w = (entry.task.map.len() as f32 * 6.5 + 30.0).max(64.0);
+                            let text_w = (ui.available_width() - map_w - 8.0).max(80.0);
+                            ui.vertical(|ui| {
+                                ui.set_max_width(text_w);
+                                ui.spacing_mut().item_spacing.y = 1.0;
+                                ui.add(
+                                    Label::new(RichText::new(&entry.task.name).size(11.0).color(
+                                        if entry.bot_eligible {
+                                            AqwPalette::TEXT_PRIMARY
+                                        } else {
+                                            AqwPalette::TEXT_SECONDARY
+                                        },
+                                    ))
+                                    .wrap(),
+                                )
+                                .on_hover_text(&entry.task.summary);
 
-                        let join_lbl = format!("/join {}", entry.task.map);
-                        if aqw_secondary_btn(ui, &join_lbl, false, 19.0).clicked() {
-                            bot.spawn_flash_action(
-                                "joinMap",
-                                vec![
-                                    FlashArg::from(entry.task.map.as_str()),
-                                    FlashArg::from("Enter"),
-                                    FlashArg::from("Spawn"),
-                                ],
+                                if let (Some(owned), Some(max)) =
+                                    (entry.owned_stack_qty, entry.task.max_stack_qty)
+                                    && entry.skip_reason.is_none()
+                                {
+                                    ui.label(
+                                        RichText::new(format!("{owned}/{max}"))
+                                            .size(9.8)
+                                            .color(AqwPalette::TEXT_MUTED),
+                                    );
+                                }
+                            });
+
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if aqw_map_jump_btn(ui, &entry.task.map).clicked() {
+                                        bot.spawn_flash_action(
+                                            "joinMap",
+                                            vec![
+                                                FlashArg::from(entry.task.map.as_str()),
+                                                FlashArg::from("Enter"),
+                                                FlashArg::from("Spawn"),
+                                            ],
+                                        );
+                                    }
+                                },
                             );
-                        }
+                        });
                     });
                 }
             });
@@ -609,18 +637,16 @@ fn show_overview_tab(
                     (step2_done, s.qs_step2),
                     (step3_done, s.qs_step3),
                 ] {
-                    let prefix = if done { "[OK]" } else { "[  ]" };
-                    let color = if done {
-                        AqwPalette::ONLINE_GREEN
+                    let (icon, color) = if done {
+                        (StatusIcon::Ok, AqwPalette::ONLINE_GREEN)
                     } else {
-                        AqwPalette::TEXT_PRIMARY
+                        (StatusIcon::Info, AqwPalette::TEXT_PRIMARY)
                     };
-                    wrap_label(
-                        ui,
-                        RichText::new(format!("{prefix} {text}"))
-                            .size(11.5)
-                            .color(color),
-                    );
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        aqw_status_icon(ui, icon, color);
+                        wrap_label(ui, RichText::new(text).size(11.5).color(color));
+                    });
                 }
                 ui.add_space(2.0);
                 ui.horizontal_wrapped(|ui| {
@@ -1957,12 +1983,17 @@ fn show_prerequisite_tree_section(
             }
         });
 
-        wrap_label(
-            ui,
-            RichText::new(s.lbl_prereq_legend)
-                .size(10.0)
-                .color(AqwPalette::TEXT_MUTED),
-        );
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
+            aqw_status_badge(ui, StatusIcon::Ok, "Met", AqwPalette::ONLINE_GREEN);
+            aqw_status_badge(ui, StatusIcon::Missing, "Missing", AqwPalette::DANGER_RED);
+            aqw_status_badge(
+                ui,
+                StatusIcon::Manual,
+                "Manual Check",
+                AqwPalette::LATENCY_YELLOW,
+            );
+        });
 
         let mut story_toggles: Vec<(String, bool)> = Vec::new();
         let mut shown_count = 0usize;
@@ -1979,32 +2010,32 @@ fn show_prerequisite_tree_section(
             }
             shown_count += 1;
 
-            let expanded = state.prereq_expanded_targets.contains(&target.id);
-            let toggle_prefix = if expanded { "v" } else { ">" };
-            let status_col = if target.already_completed || target.status == TriState::Satisfied {
-                AqwPalette::ONLINE_GREEN
-            } else if target.missing_count > 0 {
-                tri_state_color(target.status)
-            } else {
-                AqwPalette::LATENCY_YELLOW
-            };
+            let mut expanded = state.prereq_expanded_targets.contains(&target.id);
+            let (header_icon, status_col) =
+                if target.already_completed || target.status == TriState::Satisfied {
+                    (StatusIcon::Ok, AqwPalette::ONLINE_GREEN)
+                } else if target.missing_count > 0 {
+                    (StatusIcon::Missing, tri_state_color(target.status))
+                } else {
+                    (StatusIcon::Manual, AqwPalette::LATENCY_YELLOW)
+                };
             let progress_badge = if target.already_completed {
                 s.badge_done.to_string()
             } else {
                 let mut parts = Vec::new();
                 if target.ok_count > 0 {
-                    parts.push(format!("{} OK", target.ok_count));
+                    parts.push(format!("{} Met", target.ok_count));
                 }
                 if target.missing_count > 0 {
                     parts.push(format!("{} Need", target.missing_count));
                 }
                 if target.manual_count > 0 {
-                    parts.push(format!("{} ?", target.manual_count));
+                    parts.push(format!("{} Check", target.manual_count));
                 }
                 parts.join(" · ")
             };
             let badge_tip = format!(
-                "{} OK, {} Need, {} ?",
+                "{} met, {} missing, {} manual check",
                 target.ok_count, target.missing_count, target.manual_count
             );
 
@@ -2026,39 +2057,25 @@ fn show_prerequisite_tree_section(
                 None
             };
 
-            aqw_inset_box(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 4.0;
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
-                    let btn_lbl = format!("{toggle_prefix} {}", target.name);
-                    if aqw_secondary_btn(ui, &btn_lbl, expanded, 22.0).clicked() {
-                        if expanded {
-                            state.prereq_expanded_targets.remove(&target.id);
-                        } else {
-                            state.prereq_expanded_targets.insert(target.id.clone());
-                        }
-                    }
-                    pill(ui, &progress_badge, status_col).on_hover_text(badge_tip);
-                    if let Some((matched_idx, matched_name)) = matched_bot_idx {
-                        let bot_tip = format!("{}: '{matched_name}'", s.btn_adapt_run_bot);
-                        if aqw_secondary_btn(ui, s.btn_run_bot, false, 21.0)
-                            .on_hover_text(bot_tip)
-                            .clicked()
-                        {
-                            load_resolved_bot_for_review(
-                                bot,
-                                cat,
-                                bridge,
-                                data,
-                                state,
-                                matched_idx,
-                                output,
-                            );
-                        }
-                    }
-                });
-
+            let was_expanded = expanded;
+            aqw_collapsible_header(
+                ui,
+                &target.name,
+                &mut expanded,
+                Some((header_icon, &progress_badge, status_col)),
+            )
+            .on_hover_text(badge_tip);
+            if expanded != was_expanded {
                 if expanded {
+                    state.prereq_expanded_targets.insert(target.id.clone());
+                } else {
+                    state.prereq_expanded_targets.remove(&target.id);
+                }
+            }
+
+            if expanded {
+                aqw_inset_box(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 5.0;
                     wrap_label(
                         ui,
                         RichText::new(&target.summary)
@@ -2069,8 +2086,7 @@ fn show_prerequisite_tree_section(
                     // Direct action shortcuts for this target.
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
-                        let join_lbl = format!("/join {}", target.action_map);
-                        if aqw_secondary_btn(ui, &join_lbl, false, 20.0).clicked() {
+                        if aqw_map_jump_btn(ui, &target.action_map).clicked() {
                             bot.spawn_flash_action(
                                 "joinMap",
                                 vec![
@@ -2087,6 +2103,23 @@ fn show_prerequisite_tree_section(
                             state.audit_tab = AuditTab::Builder;
                             rebuild_selected_mission(Some(cat.as_ref()), data, state, bridge);
                         }
+                        if let Some((matched_idx, matched_name)) = matched_bot_idx {
+                            let bot_tip = format!("{}: '{matched_name}'", s.btn_adapt_run_bot);
+                            if aqw_secondary_btn(ui, s.btn_run_bot, false, 20.0)
+                                .on_hover_text(bot_tip)
+                                .clicked()
+                            {
+                                load_resolved_bot_for_review(
+                                    bot,
+                                    cat,
+                                    bridge,
+                                    data,
+                                    state,
+                                    matched_idx,
+                                    output,
+                                );
+                            }
+                        }
                         if target.category == PrerequisiteCategory::Forge
                             && aqw_secondary_btn(ui, s.btn_open_forge, false, 20.0).clicked()
                         {
@@ -2094,12 +2127,19 @@ fn show_prerequisite_tree_section(
                         }
                     });
 
-                    // Recursive Tri-State prerequisite nodes.
+                    // Structured 2-zone checklist rows (deduplicates parent action_map).
                     for node in &target.nodes {
-                        render_prereq_node(ui, bot, node, 0, s, &mut story_toggles);
+                        render_prereq_node(
+                            ui,
+                            bot,
+                            node,
+                            0,
+                            Some(target.action_map.as_str()),
+                            &mut story_toggles,
+                        );
                     }
-                }
-            });
+                });
+            }
         }
 
         if shown_count == 0 {
@@ -2125,58 +2165,89 @@ fn render_prereq_node(
     bot: &Arc<Bot>,
     node: &EvaluatedPrereqNode,
     depth: usize,
-    s: &Strings,
+    parent_map: Option<&str>,
     story_toggles: &mut Vec<(String, bool)>,
 ) {
     let indent = (depth as f32) * 14.0;
     let col = tri_state_color(node.status);
-    let tag = if node.manual_override {
-        s.badge_ok_manual
-    } else {
-        node.status.tag()
+    let status_icon = match node.status {
+        TriState::Satisfied => StatusIcon::Ok,
+        TriState::Missing => StatusIcon::Missing,
+        TriState::ManualCheck => StatusIcon::Manual,
     };
 
-    ui.horizontal_wrapped(|ui| {
+    // Only show a row-level map jump button when the requirement points to a distinct map.
+    let row_map = node.action_map.as_deref().filter(|m| {
+        !m.trim().is_empty() && !parent_map.is_some_and(|pm| pm.eq_ignore_ascii_case(m.trim()))
+    });
+
+    ui.horizontal(|ui| {
         if indent > 0.0 {
             ui.add_space(indent);
         }
-        ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
-        if let Some(story_id) = &node.story_id {
-            let mut checked = node.manual_override;
-            if aqw_checkbox(ui, &mut checked, "").changed() {
-                story_toggles.push((story_id.clone(), checked));
-            }
-        }
-        pill(ui, tag, col);
-        ui.label(
-            RichText::new(&node.label)
-                .size(11.0)
-                .color(AqwPalette::TEXT_PRIMARY),
-        );
-        if !node.detail.is_empty() {
-            ui.label(
-                RichText::new(format!("({})", node.detail))
-                    .size(10.0)
-                    .color(AqwPalette::TEXT_MUTED),
-            );
-        }
-        if let Some(map) = &node.action_map {
-            let lbl = format!("/join {map}");
-            if aqw_secondary_btn(ui, &lbl, false, 18.0).clicked() {
-                bot.spawn_flash_action(
-                    "joinMap",
-                    vec![
-                        FlashArg::from(map.as_str()),
-                        FlashArg::from("Enter"),
-                        FlashArg::from("Spawn"),
-                    ],
-                );
-            }
-        }
+        let frame = egui::Frame::new()
+            .fill(AqwPalette::BG_ROW)
+            .stroke(Stroke::new(1.0, AqwPalette::BORDER_HAIR))
+            .corner_radius(CornerRadius::same(3))
+            .inner_margin(Margin::symmetric(8, 5));
+        let target_w = (ui.available_width() - frame.total_margin().sum().x)
+            .floor()
+            .max(120.0);
+        frame.show(ui, |ui| {
+            ui.set_width(target_w);
+            ui.set_max_width(target_w);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 7.0;
+                if let Some(story_id) = &node.story_id {
+                    let mut checked = node.manual_override;
+                    if aqw_checkbox(ui, &mut checked, "").changed() {
+                        story_toggles.push((story_id.clone(), checked));
+                    }
+                }
+                aqw_status_icon(ui, status_icon, col);
+
+                let right_reserve =
+                    row_map.map_or(0.0, |m| (m.len() as f32 * 6.5 + 32.0).max(66.0));
+                let text_w = (ui.available_width() - right_reserve - 6.0).max(80.0);
+                ui.vertical(|ui| {
+                    ui.set_max_width(text_w);
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    wrap_label(
+                        ui,
+                        RichText::new(&node.label)
+                            .size(11.5)
+                            .color(AqwPalette::TEXT_PRIMARY),
+                    );
+                    if !node.detail.is_empty() {
+                        wrap_label(
+                            ui,
+                            RichText::new(&node.detail)
+                                .size(10.0)
+                                .color(AqwPalette::TEXT_MUTED),
+                        );
+                    }
+                });
+
+                if let Some(map) = row_map {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if aqw_map_jump_btn(ui, map).clicked() {
+                            bot.spawn_flash_action(
+                                "joinMap",
+                                vec![
+                                    FlashArg::from(map),
+                                    FlashArg::from("Enter"),
+                                    FlashArg::from("Spawn"),
+                                ],
+                            );
+                        }
+                    });
+                }
+            });
+        });
     });
 
     for child in &node.children {
-        render_prereq_node(ui, bot, child, depth + 1, s, story_toggles);
+        render_prereq_node(ui, bot, child, depth + 1, parent_map, story_toggles);
     }
 }
 
@@ -2289,56 +2360,56 @@ fn show_hard_farm_calculator_section(
 
         let logged_in = bot.player_snapshot().logged_in;
         for target in &evaluated {
-            let expanded = state.hard_farm_expanded_targets.contains(&target.id);
-            aqw_inset_box(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 4.0;
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
-                    let chevron = if expanded { "v" } else { ">" };
-                    if aqw_secondary_btn(ui, &format!("{chevron} {}", target.name), expanded, 21.0)
-                        .clicked()
-                    {
-                        if expanded {
-                            state.hard_farm_expanded_targets.remove(&target.id);
-                        } else {
-                            state.hard_farm_expanded_targets.insert(target.id.clone());
-                        }
-                    }
-
-                    if target.target_owned {
-                        pill(ui, s.lbl_farm_owned, AqwPalette::ONLINE_GREEN);
+            let mut expanded = state.hard_farm_expanded_targets.contains(&target.id);
+            let (badge_icon, badge_text, badge_color) = if target.target_owned {
+                (
+                    StatusIcon::Ok,
+                    s.lbl_farm_owned.to_string(),
+                    AqwPalette::ONLINE_GREEN,
+                )
+            } else {
+                let pct_color = if target.completion_pct >= 75.0 {
+                    AqwPalette::ONLINE_GREEN
+                } else if target.completion_pct >= 30.0 {
+                    AqwPalette::GOLD_SOFT
+                } else {
+                    AqwPalette::TEXT_SECONDARY
+                };
+                (
+                    if target.completion_pct >= 75.0 {
+                        StatusIcon::Info
                     } else {
-                        let pct_color = if target.completion_pct >= 75.0 {
-                            AqwPalette::ONLINE_GREEN
-                        } else if target.completion_pct >= 30.0 {
-                            AqwPalette::GOLD_SOFT
-                        } else {
-                            AqwPalette::TEXT_SECONDARY
-                        };
-                        pill(
-                            ui,
-                            &format!(
-                                "{:.0}% ({}/{})",
-                                target.completion_pct,
-                                target.satisfied_materials,
-                                target.total_materials
-                            ),
-                            pct_color,
-                        );
-                    }
+                        StatusIcon::Missing
+                    },
+                    format!(
+                        "{:.0}% · {}/{}",
+                        target.completion_pct, target.satisfied_materials, target.total_materials
+                    ),
+                    pct_color,
+                )
+            };
 
-                    if target.requires_member {
-                        pill(ui, "Legend", AqwPalette::LATENCY_YELLOW);
-                    }
-                    if target.ac {
-                        pill(ui, "AC", AqwPalette::CLASS_CYAN);
-                    }
-                });
-
-                if !expanded {
-                    return;
+            let was_expanded = expanded;
+            aqw_collapsible_header(
+                ui,
+                &target.name,
+                &mut expanded,
+                Some((badge_icon, &badge_text, badge_color)),
+            );
+            if expanded != was_expanded {
+                if expanded {
+                    state.hard_farm_expanded_targets.insert(target.id.clone());
+                } else {
+                    state.hard_farm_expanded_targets.remove(&target.id);
                 }
+            }
 
+            if !expanded {
+                continue;
+            }
+
+            aqw_inset_box(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 5.0;
                 wrap_label(
                     ui,
                     RichText::new(&target.summary)
@@ -2348,15 +2419,14 @@ fn show_hard_farm_calculator_section(
 
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                    if target.requires_member {
+                        pill(ui, "Legend", AqwPalette::LATENCY_YELLOW);
+                    }
+                    if target.ac {
+                        pill(ui, "AC", AqwPalette::CLASS_CYAN);
+                    }
                     ui.add_enabled_ui(logged_in, |ui| {
-                        if aqw_secondary_btn(
-                            ui,
-                            &format!("/join {}", target.action_map),
-                            false,
-                            21.0,
-                        )
-                        .clicked()
-                        {
+                        if aqw_map_jump_btn(ui, &target.action_map).clicked() {
                             bot.spawn_flash_action(
                                 "joinMap",
                                 vec![
@@ -2369,7 +2439,7 @@ fn show_hard_farm_calculator_section(
                     });
                     if let Some(mid) = &target.mission_id
                         && catalog.missions.iter().any(|m| m.id == *mid)
-                        && aqw_primary_btn(ui, s.btn_open_builder_mission, 21.0).clicked()
+                        && aqw_primary_btn(ui, s.btn_open_builder_mission, 20.0).clicked()
                     {
                         state.selected_mission_id = mid.clone();
                         state.audit_tab = AuditTab::Builder;
@@ -2377,60 +2447,108 @@ fn show_hard_farm_calculator_section(
                 });
 
                 for mat in &target.materials {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
-                        let status_color = if mat.is_satisfied() {
-                            AqwPalette::ONLINE_GREEN
-                        } else if mat.owned_total > 0 {
-                            AqwPalette::GOLD_SOFT
-                        } else {
-                            AqwPalette::DANGER_RED
-                        };
-                        let icon = if mat.is_satisfied() { "[OK]" } else { "[-]" };
-                        ui.label(RichText::new(icon).size(10.5).strong().color(status_color));
-                        ui.label(
-                            RichText::new(&mat.name)
-                                .size(11.0)
-                                .strong()
-                                .color(Color32::WHITE),
-                        );
+                    let (mat_icon, status_color) = if mat.is_satisfied() {
+                        (StatusIcon::Ok, AqwPalette::ONLINE_GREEN)
+                    } else if mat.owned_total > 0 {
+                        (StatusIcon::Warn, AqwPalette::GOLD_SOFT)
+                    } else {
+                        (StatusIcon::Missing, AqwPalette::DANGER_RED)
+                    };
 
-                        let count_txt = if mat.owned_bank > 0 {
-                            format!(
-                                "{}/{} (Inv {} + Bank {})",
-                                mat.owned_total, mat.needed, mat.owned_inv, mat.owned_bank
-                            )
-                        } else {
-                            format!("{}/{}", mat.owned_total, mat.needed)
-                        };
-                        ui.label(RichText::new(count_txt).size(10.5).color(status_color));
+                    let frame = egui::Frame::new()
+                        .fill(AqwPalette::BG_ROW)
+                        .stroke(Stroke::new(1.0, AqwPalette::BORDER_HAIR))
+                        .corner_radius(CornerRadius::same(3))
+                        .inner_margin(Margin::symmetric(8, 5));
+                    let target_w = (ui.available_width() - frame.total_margin().sum().x)
+                        .floor()
+                        .max(120.0);
+                    frame.show(ui, |ui| {
+                        ui.set_width(target_w);
+                        ui.set_max_width(target_w);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 7.0;
+                            aqw_status_icon(ui, mat_icon, status_color);
 
-                        if mat.missing > 0 {
-                            pill(ui, &format!("-{}", mat.missing), AqwPalette::DANGER_RED);
-                            ui.add_enabled_ui(logged_in, |ui| {
-                                if aqw_secondary_btn(ui, &format!("/join {}", mat.map), false, 19.0)
-                                    .clicked()
-                                {
-                                    bot.spawn_flash_action(
-                                        "joinMap",
-                                        vec![
-                                            FlashArg::from(mat.map.as_str()),
-                                            FlashArg::from("Enter"),
-                                            FlashArg::from("Spawn"),
-                                        ],
+                            let show_map = mat.missing > 0
+                                && !mat.map.trim().is_empty()
+                                && !mat.map.eq_ignore_ascii_case(&target.action_map);
+                            let right_reserve = if mat.missing > 0 {
+                                let map_w = if show_map {
+                                    (mat.map.len() as f32 * 6.5 + 32.0).max(66.0)
+                                } else {
+                                    0.0
+                                };
+                                map_w + 54.0
+                            } else {
+                                0.0
+                            };
+                            let text_w = (ui.available_width() - right_reserve - 6.0).max(80.0);
+
+                            ui.vertical(|ui| {
+                                ui.set_max_width(text_w);
+                                ui.spacing_mut().item_spacing.y = 1.0;
+                                let count_txt = if mat.owned_bank > 0 {
+                                    format!(
+                                        "{}/{} (Inv {} + Bank {})",
+                                        mat.owned_total, mat.needed, mat.owned_inv, mat.owned_bank
+                                    )
+                                } else {
+                                    format!("{}/{}", mat.owned_total, mat.needed)
+                                };
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing = vec2(6.0, 1.0);
+                                    ui.label(
+                                        RichText::new(&mat.name)
+                                            .size(11.0)
+                                            .strong()
+                                            .color(Color32::WHITE),
+                                    );
+                                    ui.label(
+                                        RichText::new(count_txt).size(10.5).color(status_color),
+                                    );
+                                });
+                                if let Some(note) = &mat.note {
+                                    wrap_label(
+                                        ui,
+                                        RichText::new(note).size(9.8).color(AqwPalette::TEXT_MUTED),
                                     );
                                 }
                             });
-                        }
+
+                            if mat.missing > 0 {
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.spacing_mut().item_spacing.x = 5.0;
+                                        if show_map
+                                            && ui
+                                                .add_enabled_ui(logged_in, |ui| {
+                                                    aqw_map_jump_btn(ui, &mat.map)
+                                                })
+                                                .inner
+                                                .clicked()
+                                        {
+                                            bot.spawn_flash_action(
+                                                "joinMap",
+                                                vec![
+                                                    FlashArg::from(mat.map.as_str()),
+                                                    FlashArg::from("Enter"),
+                                                    FlashArg::from("Spawn"),
+                                                ],
+                                            );
+                                        }
+                                        aqw_status_badge(
+                                            ui,
+                                            StatusIcon::Missing,
+                                            &format!("-{}", mat.missing),
+                                            AqwPalette::DANGER_RED,
+                                        );
+                                    },
+                                );
+                            }
+                        });
                     });
-                    if let Some(note) = &mat.note {
-                        wrap_label(
-                            ui,
-                            RichText::new(format!("    {note}"))
-                                .size(9.8)
-                                .color(AqwPalette::TEXT_MUTED),
-                        );
-                    }
                 }
             });
         }
@@ -2650,10 +2768,12 @@ fn show_builder_tab(
                             .builder_class_override
                             .as_deref()
                             .unwrap_or(s.lbl_auto_best_owned);
-                        ComboBox::from_id_salt("gf_builder_class_override")
-                            .selected_text(format!("Class: {current_cls}"))
-                            .width(175.0)
-                            .show_ui(ui, |ui| {
+                        aqw_dropdown(
+                            ui,
+                            "gf_builder_class_override",
+                            &format!("Class: {current_cls}"),
+                            175.0,
+                            |ui| {
                                 if ui
                                     .selectable_label(
                                         state.builder_class_override.is_none(),
@@ -2672,16 +2792,19 @@ fn show_builder_tab(
                                         override_changed = true;
                                     }
                                 }
-                            });
+                            },
+                        );
 
                         let current_preset = state
                             .builder_preset_override
                             .map(|p| p.as_str())
                             .unwrap_or(s.lbl_auto);
-                        ComboBox::from_id_salt("gf_builder_preset_override")
-                            .selected_text(format!("Preset: {current_preset}"))
-                            .width(126.0)
-                            .show_ui(ui, |ui| {
+                        aqw_dropdown(
+                            ui,
+                            "gf_builder_preset_override",
+                            &format!("Preset: {current_preset}"),
+                            128.0,
+                            |ui| {
                                 if ui
                                     .selectable_label(
                                         state.builder_preset_override.is_none(),
@@ -2699,16 +2822,19 @@ fn show_builder_tab(
                                         override_changed = true;
                                     }
                                 }
-                            });
+                            },
+                        );
 
                         let current_mode = state
                             .builder_mode_override
                             .map(|m| m.as_str())
                             .unwrap_or(s.lbl_account_default);
-                        ComboBox::from_id_salt("gf_builder_mode_override")
-                            .selected_text(format!("Mode: {current_mode}"))
-                            .width(114.0)
-                            .show_ui(ui, |ui| {
+                        aqw_dropdown(
+                            ui,
+                            "gf_builder_mode_override",
+                            &format!("Mode: {current_mode}"),
+                            116.0,
+                            |ui| {
                                 if ui
                                     .selectable_label(
                                         state.builder_mode_override.is_none(),
@@ -2726,7 +2852,8 @@ fn show_builder_tab(
                                         override_changed = true;
                                     }
                                 }
-                            });
+                            },
+                        );
                     });
 
                     if aqw_checkbox(

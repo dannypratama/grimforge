@@ -58,11 +58,15 @@ Agar incremental compilation tidak rusak dan build tetap cepat:
 
 ---
 
-## 5. Self-Review & Auto-Advance Protocol
+## 5. Self-Review, UI Craft & Auto-Advance Protocol
 
-Setiap menyelesaikan satu Phase atau sub-fitur di `docs/grimforge/V07_BLUEPRINT.md`:
-1. Jalankan seluruh perintah **Validasi akhir Phase** di atas.
-2. Cek `git diff --stat` untuk memastikan `ruffle/`, `host/`, `bot/`, dan `frontend/` memiliki **0 perubahan**.
-3. Jika semua hijau:
-   * Centang item yang selesai di `docs/grimforge/V07_BLUEPRINT.md`.
+Setiap menyelesaikan satu Phase atau sub-fitur baru:
+1. **UI Craft Guardrail (Wajib):** Dilarang menggunakan tag ASCII seperti `[OK]`, `[W:n]`, `[ERR]`, `[X]`, `[?]`, `[-]`, atau prefix teks `v ` / `> ` sebagai tombol dropdown. Wajib pakai widget vektor di `grimforge_ui/src/theme.rs` (`aqw_status_badge`, `aqw_status_icon`, `aqw_collapsible_header`, `aqw_collapsible_toggle`, `aqw_dropdown`, `aqw_map_jump_btn`).
+2. **Release, Guide & Branding Sync (Anti-Drift):** Setiap merilis versi atau fitur user-facing baru:
+   * Perbarui `GRIMFORGE_RELEASE_VERSION` di `grimforge_core/src/updater.rs` (Single Source of Truth untuk About modal, Codex, dan Update Notifier).
+   * Perbarui bab panduan di `grimforge_ui/src/panels/codex.rs` (`en-US` & `id-ID`) dan `docs/grimforge/LANDING_PAGE_BRIEF.md`.
+3. Jalankan seluruh perintah **Validasi akhir Phase** di atas (`fmt`, `clippy`, `test`).
+4. Cek `git diff --stat` untuk memastikan `ruffle/`, `host/`, `bot/`, dan `frontend/` memiliki **0 perubahan**.
+5. Jika semua hijau:
+   * Centang item yang selesai di blueprint aktif (`docs/grimforge/V*_BLUEPRINT.md`).
    * Laporkan hasil ringkas ke user (apa yang berubah, cara coba langsung di `GrimForge.exe`), lalu tawarkan untuk masuk ke Phase berikutnya dengan `grill-me`.

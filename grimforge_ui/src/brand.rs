@@ -2,12 +2,13 @@
 
 use crate::i18n::Strings;
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_primary_button, display_font, paint_vertical_gradient,
+    AqwPalette, aqw_card, aqw_pill, aqw_primary_button, display_font, paint_vertical_gradient,
 };
 use egui::{
     Align2, Color32, ColorImage, Context, CornerRadius, Grid, Margin, Order, RichText, Stroke,
     TextureHandle, TextureOptions, vec2,
 };
+use grimforge_core::{GRIMFORGE_RELEASE_VERSION, GRIMFORGE_RELEASES_PAGE};
 
 /// 256x256 transparent GrimForge open-book gold emblem PNG.
 pub const EMBLEM_256_PNG: &[u8] = include_bytes!("../../assets/brand/grimforge-emblem-256.png");
@@ -20,9 +21,12 @@ pub const WORDMARK_GOLD_PNG: &[u8] =
     include_bytes!("../../assets/brand/grimforge-wordmark-gold.png");
 
 pub const APP_NAME: &str = "GrimForge";
+/// Single Source of Truth release version mirrored from `grimforge_core::GRIMFORGE_RELEASE_VERSION`.
+pub const RELEASE_VERSION: &str = GRIMFORGE_RELEASE_VERSION;
 pub const AUTHOR_DISPLAY: &str = "Danny Pratama (@dannypratama / dansverine)";
 pub const REPO_DISPLAY: &str = "github.com/dannypratama/grimforge-client";
 pub const REPO_URL: &str = "https://github.com/dannypratama/grimforge-client";
+pub const RELEASES_URL: &str = GRIMFORGE_RELEASES_PAGE;
 pub const UPSTREAM_DISPLAY: &str = "Froztt13/Grimlite-Ri (GPL-3.0-or-later)";
 pub const UPSTREAM_URL: &str = "https://github.com/Froztt13/Grimlite-Ri";
 pub const RUFFLE_DISPLAY: &str = "Ruffle (AQW)";
@@ -144,9 +148,10 @@ pub fn show_about_modal(ctx: &Context, open: &mut bool, textures: &mut BrandText
             );
             h_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
-                    RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
+                    RichText::new(format!("v{RELEASE_VERSION}"))
                         .size(11.5)
-                        .color(AqwPalette::TEXT_MUTED),
+                        .strong()
+                        .color(AqwPalette::GOLD_SOFT),
                 );
             });
 
@@ -157,12 +162,27 @@ pub fn show_about_modal(ctx: &Context, open: &mut bool, textures: &mut BrandText
                         ui.image((emblem_id, vec2(68.0, 68.0)));
                         ui.add_space(6.0);
                         ui.image((wordmark_id, vec2(wordmark_w, wordmark_h)));
-                        ui.add_space(8.0);
+                        ui.add_space(6.0);
                         ui.label(
                             RichText::new(s.about_tagline)
                                 .size(12.0)
                                 .color(AqwPalette::TEXT_SECONDARY),
                         );
+                        ui.add_space(6.0);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+                            aqw_pill(
+                                ui,
+                                &format!("GrimForge v{RELEASE_VERSION}"),
+                                AqwPalette::GOLD_SOFT,
+                            );
+                            aqw_pill(
+                                ui,
+                                &format!("Core Engine v{}", env!("CARGO_PKG_VERSION")),
+                                AqwPalette::CLASS_CYAN,
+                            );
+                            aqw_pill(ui, "Offline · Zero API Keys", AqwPalette::ONLINE_GREEN);
+                        });
                     });
 
                     ui.add_space(10.0);
@@ -282,5 +302,11 @@ mod tests {
             has_gold,
             "wordmark must be rendered in metallic gold, not plain white"
         );
+    }
+
+    #[test]
+    fn about_version_matches_core_release_ssot() {
+        assert_eq!(RELEASE_VERSION, grimforge_core::GRIMFORGE_RELEASE_VERSION);
+        assert_eq!(RELEASES_URL, grimforge_core::GRIMFORGE_RELEASES_PAGE);
     }
 }

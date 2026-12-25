@@ -10,6 +10,7 @@ Welcome to the GrimForge documentation index (`dannypratama/grimforge-client`). 
 - **[Architecture Blueprint](architecture.md)** — Complete native Rust workspace map (`grimforge_core`, `grimforge_ui`, `data/`, thin `app/` & `egui_ui/` seams) and verification gates.
 - **[Design System & UI Guidelines](DESIGN_SYSTEM.md)** — Authentic AQW obsidian/gold/crimson palette, unified `480px` Compact / `760px` Wide per-panel dock system, zero-overflow button rules, and `en-US` / `id-ID` copy standards.
 - **[Domain Glossary](glossary.md)** — Canonical AQW and GrimForge terminology.
+- **[Landing Page Context Brief](LANDING_PAGE_BRIEF.md)** — Complete brand identity, AQW palette tokens, v0.10 feature inventory, and starter prompt for building the official GrimForge website.
 
 ---
 
