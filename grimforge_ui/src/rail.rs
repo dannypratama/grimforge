@@ -125,6 +125,7 @@ pub fn show_left_rail(
     egui_ui: &mut Ui,
     active_panel: RailPanel,
     dock_open: bool,
+    options_update_badge: bool,
     locale: Locale,
     s: &Strings,
 ) -> RailInteraction {
@@ -145,7 +146,7 @@ pub fn show_left_rail(
                 ui.spacing_mut().item_spacing.y = 4.0;
 
                 for panel in RailPanel::UPPER_GROUP {
-                    if rail_button(ui, panel, dock_open && active_panel == panel, s) {
+                    if rail_button(ui, panel, dock_open && active_panel == panel, false, s) {
                         interaction.clicked_panel = Some(panel);
                     }
                 }
@@ -161,7 +162,8 @@ pub fn show_left_rail(
                 ui.add_space(3.0);
 
                 for panel in RailPanel::LOWER_GROUP {
-                    if rail_button(ui, panel, dock_open && active_panel == panel, s) {
+                    let show_badge = options_update_badge && panel == RailPanel::Options;
+                    if rail_button(ui, panel, dock_open && active_panel == panel, show_badge, s) {
                         interaction.clicked_panel = Some(panel);
                     }
                 }
@@ -203,7 +205,13 @@ pub fn show_left_rail(
     interaction
 }
 
-fn rail_button(ui: &mut Ui, panel: RailPanel, is_active: bool, s: &Strings) -> bool {
+fn rail_button(
+    ui: &mut Ui,
+    panel: RailPanel,
+    is_active: bool,
+    show_badge: bool,
+    s: &Strings,
+) -> bool {
     let size = vec2(54.0, 44.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let resp = resp
@@ -278,6 +286,14 @@ fn rail_button(ui: &mut Ui, panel: RailPanel, is_active: bool, s: &Strings) -> b
             egui::FontId::proportional(10.0),
             label_color,
         );
+
+        if show_badge {
+            let dot_center = pos2(rect.right() - 7.0, rect.top() + 7.0);
+            ui.painter()
+                .circle_filled(dot_center, 3.6, AqwPalette::ONLINE_GREEN);
+            ui.painter()
+                .circle_stroke(dot_center, 3.6, Stroke::new(1.0, AqwPalette::BG_LIST));
+        }
     }
 
     resp.clicked()

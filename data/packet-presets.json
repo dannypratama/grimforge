@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": true,
+    "source": "live-dump",
+    "verifiedAt": "2026-12-26",
+    "notes": "Safe, standard AQW QoL and crafting client->server (%xt%zm%...) packet presets for OSS-20. Normal gameplay actions only (shop open, bank load, quest accept/turn-in, Spellcraft/Alchemy crafting) with explicit room/parameter placeholders."
+  },
+  "presets": [
+    {
+      "id": "load-shop",
+      "name": "Load Shop by ID",
+      "category": "utility",
+      "description": "Opens any accessible AQW shop window by numeric Shop ID.",
+      "template": "%xt%zm%loadShop%{room}%{param1}%",
+      "param1Label": "Shop ID",
+      "param1Default": "763",
+      "requiresRoom": true,
+      "safeNote": "Standard shop open packet (uses current room ID automatically)."
+    },
+    {
+      "id": "load-bank",
+      "name": "Silent Bank Sync (Load Bank)",
+      "category": "utility",
+      "description": "Requests your Bank inventory from the server without opening the physical Bank NPC.",
+      "template": "%xt%zm%loadBank%{room}%All%",
+      "requiresRoom": true,
+      "safeNote": "Read-only bank inventory refresh packet."
+    },
+    {
+      "id": "accept-quest",
+      "name": "Accept Quest by ID",
+      "category": "quest",
+      "description": "Accepts a single AQW quest by numeric Quest ID.",
+      "template": "%xt%zm%acceptQuest%{room}%{param1}%",
+      "param1Label": "Quest ID",
+      "param1Default": "8736",
+      "requiresRoom": true,
+      "safeNote": "Standard quest accept packet."
+    },
+    {
+      "id": "complete-quest",
+      "name": "Complete Quest by ID",
+      "category": "quest",
+      "description": "Turns in a completed AQW quest by numeric Quest ID (must be out of combat).",
+      "template": "%xt%zm%tryQuestComplete%{room}%{param1}%-1%false%1%wvz%",
+      "param1Label": "Quest ID",
+      "param1Default": "8736",
+      "requiresRoom": true,
+      "safeNote": "Standard turn-in packet (requires all quest items & non-combat)."
+    },
+    {
+      "id": "alchemy-craft-run",
+      "name": "Alchemy Craft (Dragon Runestone + Reagent)",
+      "category": "crafting",
+      "description": "Crafts a potion/elixir/tonic at /join alchemy using Jera rune and your selected reagents.",
+      "template": "%xt%zm%crafting%1%getAlchWait%11475%11478%false%Ready to Mix%Dragon Scale%Ice Vapor%Gebo%Moose%",
+      "requiresRoom": false,
+      "safeNote": "Use inside /join alchemy while holding the required reagents + Dragon Runestone."
+    },
+    {
+      "id": "spellcraft-enrage",
+      "name": "Spellcraft: Scroll of Enrage",
+      "category": "crafting",
+      "description": "Crafts Scroll of Enrage (Ultra Boss taunt scroll) inside /join spellcraft using Mystic Parchment + Zealous Ink.",
+      "template": "%xt%zm%crafting%1%spellComplete%6%2325%",
+      "requiresRoom": false,
+      "safeNote": "Use inside /join spellcraft while holding Zealous Ink (requires Spellcraft Rank 1+)."
+    },
+    {
+      "id": "spellcraft-decay",
+      "name": "Spellcraft: Scroll of Decay",
+      "category": "crafting",
+      "description": "Crafts Scroll of Decay (anti-heal scroll for Ultra Dage / bosses) inside /join spellcraft.",
+      "template": "%xt%zm%crafting%1%spellComplete%13%2307%",
+      "requiresRoom": false,
+      "safeNote": "Use inside /join spellcraft while holding Archmage Ink."
+    },
+    {
+      "id": "rest-player",
+      "name": "Rest (Recover HP & MP)",
+      "category": "utility",
+      "description": "Triggers standard character rest out of combat to regenerate HP and Mana.",
+      "template": "%xt%zm%restRequest%{room}%%",
+      "requiresRoom": true,
+      "safeNote": "Works out of combat; equivalent to clicking the Rest button."
+    }
+  ]
+}

@@ -9,7 +9,9 @@ use chrono::{DateTime, Duration, Utc};
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
-use grimforge_core::{AccountPreferences, ActiveServerBoosts, NormalizedSnapshot};
+use grimforge_core::{
+    AccountPreferences, ActiveServerBoosts, GitHubReleaseSummary, NormalizedSnapshot,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
@@ -19,6 +21,7 @@ use tempfile::NamedTempFile;
 pub const STORAGE_SCHEMA_VERSION: u32 = 1;
 pub const CHARPAGE_CACHE_TTL_HOURS: i64 = 12;
 pub const SERVER_BOOSTS_CACHE_TTL_HOURS: i64 = 12;
+pub const RELEASE_CHECK_TTL_HOURS: i64 = 24;
 
 const WINDOWS_RESERVED_NAMES: &[&str] = &[
     "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
@@ -54,6 +57,34 @@ pub struct CharPageCacheEntry {
 struct PersistedServerBoosts {
     schema_version: u32,
     boosts: ActiveServerBoosts,
+}
+
+/// Cached GitHub Release check state persisted atomically across sessions (`OSS-16`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseCacheEntry {
+    pub schema_version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skipped_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latest_release: Option<GitHubReleaseSummary>,
+}
+
+impl ReleaseCacheEntry {
+    /// Returns `true` when `checked_at` is valid and younger than 24 hours at `now`.
+    #[must_use]
+    pub fn is_fresh(&self, now: DateTime<Utc>) -> bool {
+        let Some(raw) = self.checked_at.as_deref() else {
+            return false;
+        };
+        let Ok(dt) = DateTime::parse_from_rfc3339(raw) else {
+            return false;
+        };
+        let age = now.signed_duration_since(dt.with_timezone(&Utc));
+        age >= Duration::zero() && age < Duration::hours(RELEASE_CHECK_TTL_HOURS)
+    }
 }
 
 /// Per-account crash recovery metadata stored separately from user `.gbot` files (`OSS-15`).
@@ -169,6 +200,10 @@ impl StorageRoot {
 
     pub fn server_boosts_cache_path(&self) -> PathBuf {
         self.base_dir.join("cache").join("server_boosts.json")
+    }
+
+    pub fn release_cache_path(&self) -> PathBuf {
+        self.base_dir.join("cache").join("release_check.json")
     }
 
     pub fn recorded_protocol_path(&self) -> PathBuf {
@@ -415,6 +450,42 @@ impl StorageRoot {
         };
         let bytes = serde_json::to_vec_pretty(&wrapper)
             .map_err(|e| format!("Failed to serialize server boosts cache: {e}"))?;
+        atomic_write_bytes(&path, &bytes)?;
+        Ok(path)
+    }
+
+    /// Loads cached GitHub release check metadata (preserving `skipped_version` even after TTL).
+    pub fn load_release_cache(&self) -> Option<ReleaseCacheEntry> {
+        let path = self.release_cache_path();
+        let raw = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return None,
+            Err(err) => {
+                tracing::warn!("Failed reading release cache at {}: {err}", path.display());
+                return None;
+            }
+        };
+        let entry: ReleaseCacheEntry = match serde_json::from_str(&raw) {
+            Ok(e) => e,
+            Err(err) => {
+                tracing::warn!(
+                    "Corrupt release cache JSON at {} (ignoring): {err}",
+                    path.display()
+                );
+                return None;
+            }
+        };
+        if entry.schema_version != STORAGE_SCHEMA_VERSION {
+            return None;
+        }
+        Some(entry)
+    }
+
+    /// Persists GitHub release check cache atomically.
+    pub fn save_release_cache(&self, entry: &ReleaseCacheEntry) -> Result<PathBuf, String> {
+        let path = self.release_cache_path();
+        let bytes = serde_json::to_vec_pretty(entry)
+            .map_err(|e| format!("Failed to serialize release cache: {e}"))?;
         atomic_write_bytes(&path, &bytes)?;
         Ok(path)
     }
@@ -800,5 +871,24 @@ mod tests {
         ]);
         let names: Vec<&str> = scanned.iter().map(|e| e.display_name.as_str()).collect();
         assert_eq!(names, vec!["LR/a.gbot", "LR/Nested/b.gbot", "root.gbot"]);
+    }
+
+    #[test]
+    fn release_cache_roundtrips_and_enforces_24h_ttl() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = StorageRoot::from_path(dir.path().to_path_buf());
+        let now = Utc::now();
+        let entry = ReleaseCacheEntry {
+            schema_version: STORAGE_SCHEMA_VERSION,
+            checked_at: Some(now.to_rfc3339()),
+            skipped_version: Some("0.11.0".to_string()),
+            latest_release: None,
+        };
+        storage.save_release_cache(&entry).unwrap();
+
+        let loaded = storage.load_release_cache().expect("cached release");
+        assert_eq!(loaded.skipped_version.as_deref(), Some("0.11.0"));
+        assert!(loaded.is_fresh(now + Duration::hours(12)));
+        assert!(!loaded.is_fresh(now + Duration::hours(25)));
     }
 }

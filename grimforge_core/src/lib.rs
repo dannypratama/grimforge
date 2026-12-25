@@ -10,7 +10,9 @@ pub mod catalog;
 pub mod enhancements;
 pub mod events;
 pub mod gbot;
+pub mod hard_farms;
 pub mod loadout;
+pub mod lookup;
 pub mod prerequisites;
 pub mod protocol_recorder;
 pub mod relogin;
@@ -19,6 +21,7 @@ pub mod story_resume;
 pub mod synergy;
 pub mod telemetry;
 pub mod types;
+pub mod updater;
 pub mod war_room;
 
 use thiserror::Error;
@@ -90,10 +93,21 @@ pub use gbot::{
     find_matching_server_boosts, inspect_cmd_packet_safety, normalize_gbot_for_engine, patch_gbot,
     prepare_gbot_for_engine, validate_gbot,
 };
+pub use hard_farms::{
+    EvaluatedHardFarm, EvaluatedMaterial, HardFarmCategory, HardFarmFilter, HardFarmMaterialSpec,
+    HardFarmTargetSpec, HardFarmsCatalog, embedded_hard_farms, evaluate_hard_farms,
+    load_embedded_hard_farms, normalize_wiki_item_name, parse_hard_farms_catalog,
+};
 pub use loadout::{
     BagBreakdown, EffectiveMultipliers, EnhancementCandidate, GearReadiness, GearSlot,
     LoadoutBundle, LoadoutPreset, PresetKey, ProtectionPolicySummary, RoleKey, SelectedGearItem,
     SolveLoadoutsInput, compute_bag_breakdown, render_lua_manifest, solve_loadouts,
+};
+pub use lookup::{
+    LookupCatalogEntry, LookupEntry, LookupFilter, LookupIndexCatalog, LookupKind,
+    LookupKindFilter, LookupVerification, PacketPreset, PacketPresetCategory, PacketPresetsCatalog,
+    build_unified_lookup, embedded_lookup_index, embedded_packet_presets, filter_lookup_entries,
+    parse_lookup_index, parse_packet_presets, render_packet_preset,
 };
 pub use prerequisites::{
     EvaluatedPrereqNode, EvaluatedPrereqTarget, TriState, evaluate_prerequisite_tree,
@@ -127,6 +141,11 @@ pub use types::{
     EnhanceableSlot, EnhancementOverride, EquipmentSlot, ItemLocation, LoadoutPolicy, MonsterRace,
     NormalizedFaction, NormalizedItem, NormalizedSnapshot, Priority, RoleClassPreferences,
     SnapshotDiff, TelemetrySource,
+};
+pub use updater::{
+    GRIMFORGE_RELEASE_VERSION, GRIMFORGE_RELEASES_API, GRIMFORGE_RELEASES_PAGE,
+    GitHubReleaseSummary, ReleaseUpdateDecision, evaluate_release_update, is_newer_semver,
+    is_valid_sha256_hex, parse_github_release_json, parse_semver, parse_sha256_for_asset,
 };
 pub use war_room::{
     ConsumableStockStatus, EvaluatedConsumable, LfgCalloutInput, UltraConsumablesReport,

@@ -1,0 +1,300 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": false,
+    "source": "aqw-hub",
+    "verifiedAt": "2026-12-26",
+    "notes": "Curated 14 iconic AQW endgame hard-farm and merge recipes for the OSS-03 Material Calculator and OSS-04 Collection Filter. Item names use canonical AQW sName matched via OSS-05 Wiki suffix normalization."
+  },
+  "targets": [
+    {
+      "id": "nsod",
+      "name": "Necrotic Sword of Doom (NSoD)",
+      "category": "boost_weapon",
+      "summary": "+51% damage to All Monsters weapon; unlocks multiple dual/variant +51% weapons.",
+      "targetItem": "Necrotic Sword of Doom",
+      "actionMap": "shadowfall",
+      "missionId": "void-aura-daily",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Void Aura", "needed": 7500, "map": "shadowfall", "note": "Commanding Shadow Essences (SDKA) / Daily Shadowfall / Retrieve Void Auras" },
+        { "name": "Barium of Doom", "needed": 4, "map": "necropolis", "note": "Mine Crafting daily (Artix) -> Doom Merge" },
+        { "name": "Bone Dust", "needed": 5100, "map": "battleunderb", "note": "Skeleton Warrior / Fighter" },
+        { "name": "Undead Energy", "needed": 10000, "map": "battleunderb", "note": "Requires Blade of Awe / Necropolis questline unlocked" },
+        { "name": "Cavern Celestite", "needed": 1600, "map": "battleunderc", "note": "Crystalline / Undead monsters" },
+        { "name": "Primarch's Hilt", "needed": 1, "map": "bosschallenge", "note": "Colossal Primarch boss drop" },
+        { "name": "Blade Essence", "needed": 2, "map": "shadowrealm", "note": "Shadow Lord boss drop" },
+        { "name": "Chaorrupted Hourglass", "needed": 31, "map": "timespace", "note": "Iadoa / Chaos Lord boss" }
+      ]
+    },
+    {
+      "id": "blod",
+      "name": "Blinding Light of Destiny (BLoD)",
+      "category": "boost_weapon",
+      "summary": "+75% damage to Undead weapon; unlocks faster Spirit Orb & Forge Valiance/Elysium prerequisites.",
+      "targetItem": "Blinding Light of Destiny",
+      "actionMap": "necropolis",
+      "missionId": "blod-spirit-orbs",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Spirit Orb", "needed": 10500, "map": "battleunderb", "note": "Bone Dust & Undead Essence turn-ins at Artix" },
+        { "name": "Loyal Spirit Orb", "needed": 250, "map": "necropolis", "note": "Merge 100 Spirit Orbs or Blinding Weapons quests" },
+        { "name": "Bright Aura", "needed": 125, "map": "necropolis", "note": "Blinding Mace / Bow / Blade quests" },
+        { "name": "Brilliant Aura", "needed": 75, "map": "necropolis", "note": "Finding Fragments with Blinding Mace" },
+        { "name": "Blinding Aura", "needed": 1, "map": "necropolis", "note": "Random drop from Finding Fragments quests" },
+        { "name": "Sanctified Silver of Destiny", "needed": 1, "map": "necropolis", "note": "Silver from Mine Crafting daily" },
+        { "name": "Glorious Gold of Destiny", "needed": 1, "map": "necropolis", "note": "Gold from Mine Crafting daily" },
+        { "name": "Celestial Copper of Destiny", "needed": 1, "map": "necropolis", "note": "Copper from Mine Crafting daily" }
+      ]
+    },
+    {
+      "id": "vhl",
+      "name": "Void HighLord (VHL)",
+      "category": "endgame_class",
+      "summary": "Top tanky physical soloer (Roentgenium of Nulgath x15 + Void Crystals A & B).",
+      "targetItem": "Void HighLord",
+      "actionMap": "tercessuinotlim",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Roentgenium of Nulgath", "needed": 15, "map": "tercessuinotlim", "note": "Void Highlord's Challenge quest (15 turn-ins) or Ultra Nulgath" },
+        { "name": "Void Crystal A", "needed": 1, "map": "tercessuinotlim", "note": "Merge: Unidentified 10 x200, Gem x150, Dark Crystal Shard x200, Tainted Gem x200" },
+        { "name": "Void Crystal B", "needed": 1, "map": "tercessuinotlim", "note": "Merge: Diamond x200, Blood Gem x30, Totem x15, Elders' Blood x2" },
+        { "name": "Elders' Blood", "needed": 17, "map": "arcangrove", "note": "Daily quest at Reens (/join arcangrove) or Tendurrr" },
+        { "name": "Gem of Nulgath", "needed": 450, "map": "tercessuinotlim", "note": "Supplies / Swindle / Crag" },
+        { "name": "Tainted Gem", "needed": 1700, "map": "tercessuinotlim", "note": "Cube Reagent / Swindle" },
+        { "name": "Dark Crystal Shard", "needed": 500, "map": "tercessuinotlim", "note": "Essence of Defeat Reagent / Swindle" },
+        { "name": "Blood Gem of the Archfiend", "needed": 60, "map": "tercessuinotlim", "note": "Kiss the Void / Bloody Chaos / Swindle" },
+        { "name": "Emblem of Nulgath", "needed": 300, "map": "shadowblast", "note": "Nation Allegiance quest" }
+      ]
+    },
+    {
+      "id": "lr",
+      "name": "Legion Revenant (LR)",
+      "category": "endgame_class",
+      "summary": "Universal endgame all-rounder (farm, solo, Ultra support) via Fealty 1-3 or Ultra Dage.",
+      "targetItem": "Legion Revenant",
+      "actionMap": "revenant",
+      "missionId": "legion-dark-token",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Revenant's Spellscroll", "needed": 20, "map": "revenant", "note": "Legion Fealty 1 (x20) or Dage the Evil Insignia merge" },
+        { "name": "Conquest Wreath", "needed": 6, "map": "revenant", "note": "Legion Fealty 2 (x6) or Dage the Evil Insignia merge" },
+        { "name": "Exalted Crown", "needed": 10, "map": "revenant", "note": "Legion Fealty 3 (x10) or Dage the Evil Insignia merge" },
+        { "name": "Legion Token", "needed": 40000, "map": "legionarena", "note": "Required for Exalted Crowns (4,000 per Crown)" },
+        { "name": "Dark Token", "needed": 1000, "map": "seraphicwardage", "note": "Required for Exalted Crowns (100 per Crown)" },
+        { "name": "Diamond Token of Dage", "needed": 300, "map": "tercessuinotlim", "note": "Required for Exalted Crowns (30 per Crown)" },
+        { "name": "Dage's Favor", "needed": 3000, "map": "evilwardage", "note": "Required for Exalted Crowns (300 per Crown)" },
+        { "name": "Dage the Evil Insignia", "needed": 30, "map": "ultradage", "note": "Weekly Ultra Dage shortcut (5 insignia = 2 scrolls / 1 wreath / 1 crown)" }
+      ]
+    },
+    {
+      "id": "archmage",
+      "name": "ArchMage (AM)",
+      "category": "endgame_class",
+      "summary": "Premier multi-target magical farmer with Corporeal & Astral stances.",
+      "targetItem": "ArchMage",
+      "actionMap": "archmage",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Book of Arcana", "needed": 1, "map": "archmage", "note": "Reward from Book of Arcana quest" },
+        { "name": "Book of Fire", "needed": 1, "map": "archmage", "note": "Reward from Book of Fire quest" },
+        { "name": "Book of Ice", "needed": 1, "map": "archmage", "note": "Reward from Book of Ice quest" },
+        { "name": "Book of Aether", "needed": 1, "map": "archmage", "note": "Reward from Book of Aether quest" },
+        { "name": "Book of Life", "needed": 1, "map": "archmage", "note": "Reward from Book of Life quest" },
+        { "name": "Prismatic Seams", "needed": 250, "map": "streamwar", "note": "War Medal / Prismatic Seams quest" },
+        { "name": "Unbound Tome", "needed": 30, "map": "archmage", "note": "Mystic Quills + Parchment + Mystic Shards" },
+        { "name": "Astral Ephemerite Essence", "needed": 100, "map": "astravia", "note": "Astral Ephemerite boss" }
+      ]
+    },
+    {
+      "id": "vdk",
+      "name": "Verus DoomKnight (VDK)",
+      "category": "endgame_class",
+      "summary": "Top physical shredder / debuffer for fast Ultra Boss kills and solos.",
+      "targetItem": "Verus DoomKnight",
+      "actionMap": "terminatemple",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Doom Spikes", "needed": 1, "map": "terminatemple", "note": "Quest 1: Life Carries On" },
+        { "name": "DoomSquire's Blade", "needed": 1, "map": "terminatemple", "note": "Quest 2: Dead Weight" },
+        { "name": "DoomKnight's Armor", "needed": 1, "map": "terminatemple", "note": "Quest 3: Soul Searching" },
+        { "name": "DoomTech Necromancer", "needed": 1, "map": "terminatemple", "note": "Quest 4: Doom Spikes / Armor progression" },
+        { "name": "Void Aura", "needed": 200, "map": "shadowfall", "note": "Needed during final Verus DoomKnight quest" },
+        { "name": "Fragment of the Queen", "needed": 13, "map": "transformation", "note": "Queen of Monsters / Doom bosses" },
+        { "name": "Xan's Lava Glob", "needed": 20, "map": "xancave", "note": "Xan boss drop" }
+      ]
+    },
+    {
+      "id": "rgow",
+      "name": "Radiant Goddess of War (RGoW)",
+      "category": "boost_armor",
+      "summary": "Best-in-slot +50% to all tagged races & +50% Gold/XP/CP/Rep armor (Ultra Speaker endgame).",
+      "targetItem": "Radiant Goddess of War",
+      "actionMap": "ultraspeaker",
+      "missionId": "malgor-acquiescence",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Goddess Of War", "needed": 1, "map": "ultraspeaker", "note": "Base armor merged from Malgor Insignias + Fire Champion's Armor" },
+        { "name": "Malgor Insignia", "needed": 35, "map": "ultraspeaker", "note": "Weekly Ultra First Speaker (5 per week; 7 weeks total)" },
+        { "name": "Acquiescence", "needed": 100, "map": "manacradle", "note": "Mainyu / Mana Cradle farm" },
+        { "name": "Elemental Core", "needed": 100, "map": "manacradle", "note": "Mana Cradle quest drops" },
+        { "name": "Goddess of War Prestige Cloak", "needed": 1, "map": "ultraspeaker", "note": "Ultra Speaker merge item" },
+        { "name": "War Blade of Strength", "needed": 1, "map": "ultraspeaker", "note": "Required for Prestige / RGoW merge" }
+      ]
+    },
+    {
+      "id": "exalted-apotheosis",
+      "name": "Exalted Apotheosis (+51% All)",
+      "category": "boost_weapon",
+      "summary": "Fastest free-to-play +51% dmgAll weapon via 24 days of /join timeinn daily Ultra Trio.",
+      "targetItem": "Exalted Apotheosis",
+      "actionMap": "timeinn",
+      "missionId": "timeinn-exalted-apotheosis",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Ezrajal Insignia", "needed": 24, "map": "timeinn", "note": "Daily Ultra Ezrajal (1 per day)" },
+        { "name": "Warden Insignia", "needed": 24, "map": "timeinn", "note": "Daily Ultra Warden (1 per day)" },
+        { "name": "Engineer Insignia", "needed": 24, "map": "timeinn", "note": "Daily Ultra Engineer (1 per day)" },
+        { "name": "Exalted Node", "needed": 300, "map": "timeinn", "note": "Trash mobs in /join timeinn" },
+        { "name": "Exalted Relic Piece", "needed": 10, "map": "timeinn", "note": "TimeInn merge prerequisite" }
+      ]
+    },
+    {
+      "id": "dragon-of-time",
+      "name": "Dragon of Time (DoT)",
+      "category": "endgame_class",
+      "summary": "High-HP true-damage hybrid class; also required for Forge Valiance and Elysium unlocks.",
+      "targetItem": "Dragon of Time",
+      "actionMap": "classhalla",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Mysterious Egg", "needed": 1, "map": "classhalla", "note": "Unlocked via Class Hall / Dragon of Time questline" },
+        { "name": "Hero's Heartbeat", "needed": 1, "map": "classhalla", "note": "Final Dragon of Time storyline turn-in" },
+        { "name": "Darkon's Receipt", "needed": 100, "map": "astravia", "note": "Useful alongside Darkon/Astravia story progress" },
+        { "name": "Ice Vapor", "needed": 1, "map": "icestormarena", "note": "Mid-chain Dragon of Time boss drop" }
+      ]
+    },
+    {
+      "id": "chaos-avenger",
+      "name": "Chaos Avenger (CAv)",
+      "category": "endgame_class",
+      "summary": "Top melee tank/DPS with built-in taunt; requires 4 weeks of Champion Drakath.",
+      "targetItem": "Chaos Avenger",
+      "actionMap": "championdrakath",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Champion Drakath Insignia", "needed": 20, "map": "championdrakath", "note": "Weekly Champion Drakath (5 per week; 4 weeks)" },
+        { "name": "Parallel Chaos Amulet", "needed": 1, "map": "championdrakath", "note": "In the Spotlight quest (13 Lords of Chaos bosses)" },
+        { "name": "Chaos Avenger's Greatsword", "needed": 1, "map": "championdrakath", "note": "Optional quest weapon along the CAv chain" }
+      ]
+    },
+    {
+      "id": "sdka",
+      "name": "Sepulchure's DoomKnight Armor (SDKA)",
+      "category": "boost_armor",
+      "summary": "+51% to Human armor; unlocks the 3x faster Commanding Shadow Essences quest for NSoD.",
+      "targetItem": "Sepulchure's DoomKnight Armor",
+      "actionMap": "necropolis",
+      "ac": true,
+      "requiresMember": true,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Dark Spirit Orb", "needed": 10500, "map": "shadowfall", "note": "A Penny for Your Foughts / Dark Spirit Orb quests" },
+        { "name": "Corrupt Spirit Orb", "needed": 250, "map": "necropolis", "note": "Merge 100 Dark Spirit Orbs or DoomKnight weapon quests" },
+        { "name": "Ominous Aura", "needed": 125, "map": "necropolis", "note": "Summoning Sepulchure's Armor quests" },
+        { "name": "Diabolical Aura", "needed": 75, "map": "necropolis", "note": "DoomKnight Broadsword / Bow quests" },
+        { "name": "Doom Aura", "needed": 1, "map": "necropolis", "note": "Rare drop from Pinpoint the Pieces quests" },
+        { "name": "Necrotic Daggers of Doom", "needed": 1, "map": "necropolis", "note": "Requires Rhodium / Barium from Hard Core Metals daily" }
+      ]
+    },
+    {
+      "id": "forge-valiance",
+      "name": "Forge Weapon: Valiance",
+      "category": "forge",
+      "summary": "Universal +30% all-stats Weapon Forge for solos, farming, and Ultra supports.",
+      "targetItem": "Hero's Valiance",
+      "actionMap": "forge",
+      "missionId": "rep-blacksmithing",
+      "ac": false,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Dragon of Time", "needed": 1, "map": "classhalla", "note": "Required class prerequisite for Hero's Valiance" },
+        { "name": "Blinding Light of Destiny", "needed": 1, "map": "necropolis", "note": "Iconic gear requirement (or Drakath's Armor / SDKA)" },
+        { "name": "Lord of Order", "needed": 1, "map": "battleoff", "note": "10-day daily class prerequisite" },
+        { "name": "ArchPaladin", "needed": 1, "map": "darkthronehub", "note": "Required class prerequisite" },
+        { "name": "Fire Champion's Armor", "needed": 1, "map": "warfury", "note": "Required iconic gear for Valiance turn-in" }
+      ]
+    },
+    {
+      "id": "forge-dauntless",
+      "name": "Forge Weapon: Dauntless",
+      "category": "forge",
+      "summary": "Best physical burst / lifesteal Weapon Forge (VHL, VDK, CAv); requires Malgor story & Ultra Speaker.",
+      "targetItem": "Dauntless",
+      "actionMap": "forge",
+      "missionId": "malgor-prismatic-seams",
+      "ac": false,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Malgor Insignia", "needed": 5, "map": "ultraspeaker", "note": "1 week of Ultra First Speaker (5 insignias)" },
+        { "name": "Acquiescence", "needed": 30, "map": "manacradle", "note": "Mana Cradle farm" },
+        { "name": "Prismatic Seams", "needed": 100, "map": "streamwar", "note": "Streamwar farm" },
+        { "name": "ShadowFlame Blade", "needed": 1, "map": "shadowbattleon", "note": "Malgor ShadowFlame storyline item" }
+      ]
+    },
+    {
+      "id": "forge-elysium",
+      "name": "Forge Weapon: Elysium",
+      "category": "forge",
+      "summary": "Best magical mana-regen & nuke Weapon Forge (ArchMage, Shaman, Dragon of Time).",
+      "targetItem": "Elysium",
+      "actionMap": "forge",
+      "missionId": "rep-blacksmithing",
+      "ac": false,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Blinding Light of Destiny", "needed": 1, "map": "necropolis", "note": "Required weapon unlock" },
+        { "name": "Dragon of Time", "needed": 1, "map": "classhalla", "note": "Required class unlock" },
+        { "name": "Bones from the Void Realm", "needed": 50, "map": "voidxyfrag", "note": "Void bosses (Xyfrag / Flibbitiestgibbet)" },
+        { "name": "The Divine Will", "needed": 1, "map": "celestialpast", "note": "Azalith / Celestial Past questline" }
+      ]
+    }
+  ]
+}

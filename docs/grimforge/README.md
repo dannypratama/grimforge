@@ -20,6 +20,7 @@ Welcome to the GrimForge documentation index (`dannypratama/grimforge-client`). 
 | [V07_BLUEPRINT.md](V07_BLUEPRINT.md) | Native AQW Left Rail Companion, Account Audit, Boost Stack Solver, Verified Auto-Enhance, `.gbot` Compiler/Patcher, Multi-Tab Synergy | Completed |
 | [V08_BLUEPRINT.md](V08_BLUEPRINT.md) | 2026 Meta Core, Live Server Boosts & 4x Stacker, Protocol Recorder, Precision Fast Travel, Live Farm Monitor & Near-Cap Alerts, Tri-State Dependency Tree, Ultra War Room, Actionable Dailies & Zen Mode | Completed |
 | [V09_BLUEPRINT.md](V09_BLUEPRINT.md) | Account-Aware Smart Bot Library, Strict `.gbot` Validator/Normalizer, Load Gate, Options Guard, Disconnect-Only Tiered Auto-Relogin, Story Resume & Auto Re-Audit | Completed |
+| [V10_BLUEPRINT.md](V10_BLUEPRINT.md) | Hard-Farm Material Calculator & Collection Filter (`OSS-03`/`04`/`05`), GitHub Release Notifier + SHA-256 (`OSS-16`), Quest & Shop ID Lookup (`OSS-19`), User-Friendly Packet Presets (`OSS-20`) | Completed |
 | [master-plan.md](master-plan.md) & [vision.md](vision.md) | Long-term product direction and platform roadmap | Reference |
 
 ---

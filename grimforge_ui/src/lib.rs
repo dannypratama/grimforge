@@ -11,6 +11,7 @@ pub mod guarded_host;
 pub mod i18n;
 pub mod panels;
 pub mod rail;
+pub mod release_checker;
 pub mod storage;
 pub mod theme;
 
@@ -136,6 +137,7 @@ pub struct GrimForgeShell {
     bot: Arc<Bot>,
     catalog: Option<Arc<GameCatalog>>,
     bridge: FlashBridge,
+    release_checker: release_checker::ReleaseChecker,
     state: panels::PanelState,
     brand_textures: brand::BrandTextures,
     active_panel: RailPanel,
@@ -189,10 +191,12 @@ impl GrimForgeShell {
         bot.capture
             .add_interceptor(Arc::clone(&session_interceptor));
         let bridge = FlashBridge::for_bot(Arc::clone(&bot));
+        let release_checker = release_checker::ReleaseChecker::new(bridge.storage().clone());
         Self {
             bot,
             catalog: shared_embedded_catalog(),
             bridge,
+            release_checker,
             state: panels::PanelState::default(),
             brand_textures: brand::BrandTextures::default(),
             active_panel: RailPanel::Audit,
@@ -529,6 +533,7 @@ impl GrimForgeShell {
                 self.state.session_monitor.reset();
                 self.state.pending_bot_recovery = None;
                 self.state.daily_ids_initialized = false;
+                self.state.hard_farm_filter_initialized = false;
                 self.notified_gold_near_cap = false;
                 self.notified_inv_near_cap.clear();
             }
@@ -606,6 +611,7 @@ impl GrimForgeShell {
                 self.state.cached_synergy = None;
                 self.state.session_monitor.reset();
                 self.state.daily_ids_initialized = false;
+                self.state.hard_farm_filter_initialized = false;
                 self.notified_gold_near_cap = false;
                 self.notified_inv_near_cap.clear();
                 self.last_race_map.clear();
@@ -662,6 +668,8 @@ impl GrimForgeShell {
 
         self.poll_dialog_events();
         self.poll_background_automation(ctx);
+        #[cfg(not(test))]
+        self.release_checker.maybe_auto_check(ctx.clone());
 
         let mut output = ShellOutput::default();
         let s = strings(self.locale);
@@ -703,8 +711,14 @@ impl GrimForgeShell {
 
         let was_open = self.dock_open;
 
-        let rail_event =
-            rail::show_left_rail(egui_ui, self.active_panel, self.dock_open, self.locale, s);
+        let rail_event = rail::show_left_rail(
+            egui_ui,
+            self.active_panel,
+            self.dock_open,
+            self.release_checker.has_update_badge(),
+            self.locale,
+            s,
+        );
 
         if rail_event.toggle_zen {
             self.toggle_zen_mode();
@@ -745,6 +759,7 @@ impl GrimForgeShell {
             &self.bot,
             self.catalog.as_ref(),
             &self.bridge,
+            &self.release_checker,
             all_tab_snapshots,
             &mut self.state,
             self.active_panel,

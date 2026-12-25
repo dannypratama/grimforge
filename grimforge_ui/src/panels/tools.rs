@@ -8,12 +8,17 @@ use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{LogTab, PanelState, ToolsSubTab, host_inline_tool};
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_secondary_btn, aqw_text_input,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_pill, aqw_secondary_btn, aqw_text_input,
     section_header,
 };
 use chrono::Utc;
-use egui::{Color32, Context, RichText, ScrollArea, Ui, vec2};
+use egui::{Color32, Context, Label, RichText, ScrollArea, Ui, vec2};
+use grimforge_core::{
+    GameCatalog, LookupKind, LookupKindFilter, LookupVerification, build_unified_lookup,
+    embedded_lookup_index, filter_lookup_entries,
+};
 use grimlite_bot::Bot;
+use grimlite_bot::host::FlashArg;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -339,6 +344,7 @@ pub fn show(
     ctx: &Context,
     ui: &mut Ui,
     bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
     state: &mut PanelState,
     s: &Strings,
@@ -467,9 +473,12 @@ pub fn show(
         }
     });
 
-    // Collapsible Live Protocol Recorder card inside Tools -> Loaders (OSS-21)
+    // Collapsible Live Protocol Recorder + Quest & Shop ID Lookup inside Tools -> Loaders (OSS-19, OSS-21)
     if state.tools_sub_tab == ToolsSubTab::Loaders {
         show_protocol_recorder_card(ctx, ui, bot, bridge, state, s);
+        if let Some(cat) = catalog {
+            show_id_lookup_card(ctx, ui, bot, cat, bridge, state, s);
+        }
     }
 
     if state.tools_sub_tab == ToolsSubTab::Logs {
@@ -583,6 +592,166 @@ fn show_protocol_recorder_card(
                 });
             });
         }
+    });
+}
+
+fn show_id_lookup_card(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: &GameCatalog,
+    bridge: &FlashBridge,
+    state: &mut PanelState,
+    s: &Strings,
+) {
+    let recorded = bridge.protocol_record_snapshot();
+    let unified = build_unified_lookup(catalog, embedded_lookup_index().ok(), Some(&recorded));
+    let filtered = filter_lookup_entries(&unified, &state.id_lookup_filter);
+
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+            let header_txt = if state.id_lookup_expanded {
+                format!("v {} ({})", s.sec_id_lookup, unified.len())
+            } else {
+                format!("> {} ({})", s.sec_id_lookup, unified.len())
+            };
+            if aqw_secondary_btn(ui, &header_txt, state.id_lookup_expanded, 21.0).clicked() {
+                state.id_lookup_expanded = !state.id_lookup_expanded;
+            }
+            if state.id_lookup_expanded {
+                for (kind, label) in [
+                    (LookupKindFilter::All, s.btn_all),
+                    (LookupKindFilter::Shops, s.btn_lookup_shops),
+                    (LookupKindFilter::Quests, s.btn_lookup_quests),
+                ] {
+                    if aqw_secondary_btn(ui, label, state.id_lookup_filter.kind == kind, 21.0)
+                        .clicked()
+                    {
+                        state.id_lookup_filter.kind = kind;
+                    }
+                }
+                aqw_checkbox(
+                    ui,
+                    &mut state.id_lookup_filter.verified_only,
+                    s.opt_verified_only,
+                );
+            }
+        });
+
+        if !state.id_lookup_expanded {
+            return;
+        }
+
+        aqw_text_input(
+            ui,
+            &mut state.id_lookup_filter.search,
+            s.ph_search_id_lookup,
+            ui.available_width(),
+        );
+
+        let logged_in = bot.player_snapshot().logged_in;
+        aqw_inset_box(ui, |ui| {
+            ScrollArea::vertical()
+                .id_salt("grimforge_tools_id_lookup_scroll")
+                .max_height(210.0)
+                .show(ui, |ui| {
+                    if filtered.is_empty() {
+                        ui.label(
+                            RichText::new(s.msg_no_lookup_match)
+                                .size(11.0)
+                                .color(AqwPalette::TEXT_MUTED),
+                        );
+                        return;
+                    }
+
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    for entry in filtered.iter().take(60) {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+                            let kind_color = match entry.kind {
+                                LookupKind::Shop => AqwPalette::GOLD_SOFT,
+                                LookupKind::Quest => AqwPalette::CLASS_CYAN,
+                            };
+                            aqw_pill(
+                                ui,
+                                &format!("{} #{}", entry.kind.label(), entry.id),
+                                kind_color,
+                            );
+
+                            let (ver_label, ver_color) = match entry.verification {
+                                LookupVerification::LiveVerified => {
+                                    (s.badge_live_verified, AqwPalette::ONLINE_GREEN)
+                                }
+                                LookupVerification::Advisory => {
+                                    (s.badge_advisory, AqwPalette::LATENCY_YELLOW)
+                                }
+                            };
+                            aqw_pill(ui, ver_label, ver_color);
+
+                            ui.add(
+                                Label::new(
+                                    RichText::new(&entry.name)
+                                        .size(11.0)
+                                        .strong()
+                                        .color(Color32::WHITE),
+                                )
+                                .wrap(),
+                            );
+                            if let Some(map) = &entry.map {
+                                ui.label(
+                                    RichText::new(format!("/join {map}"))
+                                        .size(10.0)
+                                        .color(AqwPalette::TEXT_MUTED),
+                                );
+                            }
+                        });
+
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+                            ui.add_enabled_ui(logged_in, |ui| match entry.kind {
+                                LookupKind::Shop => {
+                                    if aqw_secondary_btn(ui, s.btn_lookup_load_shop, false, 20.0)
+                                        .clicked()
+                                    {
+                                        bot.spawn_flash_action(
+                                            "loadShop",
+                                            vec![FlashArg::from(entry.id as i32)],
+                                        );
+                                        bridge.push_toast(
+                                            ToastLevel::Info,
+                                            format!("{} #{}", s.btn_lookup_load_shop, entry.id),
+                                        );
+                                    }
+                                }
+                                LookupKind::Quest => {
+                                    if aqw_secondary_btn(ui, s.btn_accept_quest, false, 20.0)
+                                        .clicked()
+                                    {
+                                        bot.spawn_flash_action(
+                                            "acceptQuest",
+                                            vec![FlashArg::from(entry.id as i32)],
+                                        );
+                                        bridge.push_toast(
+                                            ToastLevel::Info,
+                                            format!("{} #{}", s.btn_accept_quest, entry.id),
+                                        );
+                                    }
+                                }
+                            });
+                            if aqw_secondary_btn(ui, s.btn_copy_id, false, 20.0).clicked() {
+                                ctx.copy_text(entry.id.to_string());
+                                bridge.push_toast(
+                                    ToastLevel::Info,
+                                    format!("{} #{}", s.btn_copy_id, entry.id),
+                                );
+                            }
+                        });
+                        ui.separator();
+                    }
+                });
+        });
     });
 }
 

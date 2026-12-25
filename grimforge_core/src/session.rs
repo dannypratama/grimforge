@@ -459,6 +459,7 @@ pub fn normalize_item_lookup_key(name: &str) -> String {
         "(ac)",
         "(legend)",
         "(non-legend)",
+        "(member)",
         "(merge)",
         "(rare)",
         "(seasonal)",
@@ -469,6 +470,9 @@ pub fn normalize_item_lookup_key(name: &str) -> String {
         "(weapon)",
         "(pet)",
         "(misc)",
+        "(item)",
+        "(quest)",
+        "(shop)",
         "(monster)",
     ];
     loop {

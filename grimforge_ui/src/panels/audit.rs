@@ -21,11 +21,12 @@ use egui::{
 use grimforge_core::catalog::{ClassTier, MissionStep};
 use grimforge_core::{
     AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, DailySkipReason, DropRateEntry,
-    EnhanceableSlot, EquipmentSlot, EvaluatedPrereqNode, GameCatalog, ItemLocation,
-    MissionCategory, MissionReadiness, PrerequisiteCategory, PresetKey, Priority, SnapshotDiff,
-    TaskCadence, TipAction, TriState, YearsSource, active_seasonal_reminders, compile_daily_bundle,
-    compile_mission_spec, compute_bag_breakdown, compute_est_resets,
-    evaluate_boost_stack_opportunities, evaluate_daily_tasks, evaluate_mission_readiness,
+    EnhanceableSlot, EquipmentSlot, EvaluatedPrereqNode, GameCatalog, HardFarmCategory,
+    HardFarmFilter, ItemLocation, MissionCategory, MissionReadiness, PrerequisiteCategory,
+    PresetKey, Priority, SnapshotDiff, TaskCadence, TipAction, TriState, YearsSource,
+    active_seasonal_reminders, compile_daily_bundle, compile_mission_spec, compute_bag_breakdown,
+    compute_est_resets, embedded_hard_farms, evaluate_boost_stack_opportunities,
+    evaluate_daily_tasks, evaluate_hard_farms, evaluate_mission_readiness,
     evaluate_near_cap_alerts, evaluate_prerequisite_tree, export_ai_context_prompt_with_goal,
     format_active_duration, format_countdown, format_rate_per_hour, parse_and_compile_ai_plan,
     set_story_completed,
@@ -1517,6 +1518,8 @@ fn show_gaps_tab(
         if col == 0 {
             if let Some(cat) = catalog {
                 show_prerequisite_tree_section(ui, bot, cat, bridge, data, state, s, output);
+                ui.add_space(6.0);
+                show_hard_farm_calculator_section(ui, bot, cat, data, state, s);
             }
         } else {
             section_header(ui, s.sec_missing_classes);
@@ -2175,6 +2178,263 @@ fn render_prereq_node(
     for child in &node.children {
         render_prereq_node(ui, bot, child, depth + 1, s, story_toggles);
     }
+}
+
+fn show_hard_farm_calculator_section(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: &GameCatalog,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    s: &Strings,
+) {
+    let Ok(hf_catalog) = embedded_hard_farms() else {
+        return;
+    };
+
+    if !state.hard_farm_filter_initialized {
+        state.hard_farm_filter = HardFarmFilter::for_snapshot(&data.snapshot);
+        state.hard_farm_filter_initialized = true;
+    }
+
+    let evaluated = evaluate_hard_farms(hf_catalog, &data.snapshot, &state.hard_farm_filter);
+
+    section_header(ui, s.sec_hard_farm_calc);
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        wrap_label(
+            ui,
+            RichText::new(s.lbl_hard_farm_hint)
+                .size(10.5)
+                .color(AqwPalette::TEXT_MUTED),
+        );
+
+        aqw_text_input(
+            ui,
+            &mut state.hard_farm_filter.search,
+            s.ph_search_hard_farms,
+            ui.available_width(),
+        );
+
+        // OSS-04 Collection filters (auto-aligned with live is_member on initial sync).
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+            aqw_checkbox(
+                ui,
+                &mut state.hard_farm_filter.non_legend,
+                s.opt_filter_non_legend,
+            );
+            aqw_checkbox(
+                ui,
+                &mut state.hard_farm_filter.ac_only,
+                s.opt_filter_ac_only,
+            );
+            aqw_checkbox(
+                ui,
+                &mut state.hard_farm_filter.non_rare,
+                s.opt_filter_non_rare,
+            );
+            aqw_checkbox(
+                ui,
+                &mut state.hard_farm_filter.non_seasonal,
+                s.opt_filter_non_seasonal,
+            );
+            aqw_checkbox(
+                ui,
+                &mut state.hard_farm_filter.hide_completed,
+                s.opt_hide_completed,
+            );
+        });
+
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
+            if aqw_secondary_btn(
+                ui,
+                s.btn_all,
+                state.hard_farm_filter.category.is_none(),
+                21.0,
+            )
+            .clicked()
+            {
+                state.hard_farm_filter.category = None;
+            }
+            for cat in [
+                HardFarmCategory::EndgameClass,
+                HardFarmCategory::BoostWeapon,
+                HardFarmCategory::BoostArmor,
+                HardFarmCategory::Forge,
+            ] {
+                if aqw_secondary_btn(
+                    ui,
+                    cat.label(),
+                    state.hard_farm_filter.category == Some(cat),
+                    21.0,
+                )
+                .clicked()
+                {
+                    state.hard_farm_filter.category = Some(cat);
+                }
+            }
+        });
+
+        if evaluated.is_empty() {
+            wrap_label(
+                ui,
+                RichText::new(s.msg_no_hard_farm_match)
+                    .size(11.0)
+                    .color(AqwPalette::TEXT_MUTED),
+            );
+            return;
+        }
+
+        let logged_in = bot.player_snapshot().logged_in;
+        for target in &evaluated {
+            let expanded = state.hard_farm_expanded_targets.contains(&target.id);
+            aqw_inset_box(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                    let chevron = if expanded { "v" } else { ">" };
+                    if aqw_secondary_btn(ui, &format!("{chevron} {}", target.name), expanded, 21.0)
+                        .clicked()
+                    {
+                        if expanded {
+                            state.hard_farm_expanded_targets.remove(&target.id);
+                        } else {
+                            state.hard_farm_expanded_targets.insert(target.id.clone());
+                        }
+                    }
+
+                    if target.target_owned {
+                        pill(ui, s.lbl_farm_owned, AqwPalette::ONLINE_GREEN);
+                    } else {
+                        let pct_color = if target.completion_pct >= 75.0 {
+                            AqwPalette::ONLINE_GREEN
+                        } else if target.completion_pct >= 30.0 {
+                            AqwPalette::GOLD_SOFT
+                        } else {
+                            AqwPalette::TEXT_SECONDARY
+                        };
+                        pill(
+                            ui,
+                            &format!(
+                                "{:.0}% ({}/{})",
+                                target.completion_pct,
+                                target.satisfied_materials,
+                                target.total_materials
+                            ),
+                            pct_color,
+                        );
+                    }
+
+                    if target.requires_member {
+                        pill(ui, "Legend", AqwPalette::LATENCY_YELLOW);
+                    }
+                    if target.ac {
+                        pill(ui, "AC", AqwPalette::CLASS_CYAN);
+                    }
+                });
+
+                if !expanded {
+                    return;
+                }
+
+                wrap_label(
+                    ui,
+                    RichText::new(&target.summary)
+                        .size(10.5)
+                        .color(AqwPalette::TEXT_SECONDARY),
+                );
+
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                    ui.add_enabled_ui(logged_in, |ui| {
+                        if aqw_secondary_btn(
+                            ui,
+                            &format!("/join {}", target.action_map),
+                            false,
+                            21.0,
+                        )
+                        .clicked()
+                        {
+                            bot.spawn_flash_action(
+                                "joinMap",
+                                vec![
+                                    FlashArg::from(target.action_map.as_str()),
+                                    FlashArg::from("Enter"),
+                                    FlashArg::from("Spawn"),
+                                ],
+                            );
+                        }
+                    });
+                    if let Some(mid) = &target.mission_id
+                        && catalog.missions.iter().any(|m| m.id == *mid)
+                        && aqw_primary_btn(ui, s.btn_open_builder_mission, 21.0).clicked()
+                    {
+                        state.selected_mission_id = mid.clone();
+                        state.audit_tab = AuditTab::Builder;
+                    }
+                });
+
+                for mat in &target.materials {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+                        let status_color = if mat.is_satisfied() {
+                            AqwPalette::ONLINE_GREEN
+                        } else if mat.owned_total > 0 {
+                            AqwPalette::GOLD_SOFT
+                        } else {
+                            AqwPalette::DANGER_RED
+                        };
+                        let icon = if mat.is_satisfied() { "[OK]" } else { "[-]" };
+                        ui.label(RichText::new(icon).size(10.5).strong().color(status_color));
+                        ui.label(
+                            RichText::new(&mat.name)
+                                .size(11.0)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+
+                        let count_txt = if mat.owned_bank > 0 {
+                            format!(
+                                "{}/{} (Inv {} + Bank {})",
+                                mat.owned_total, mat.needed, mat.owned_inv, mat.owned_bank
+                            )
+                        } else {
+                            format!("{}/{}", mat.owned_total, mat.needed)
+                        };
+                        ui.label(RichText::new(count_txt).size(10.5).color(status_color));
+
+                        if mat.missing > 0 {
+                            pill(ui, &format!("-{}", mat.missing), AqwPalette::DANGER_RED);
+                            ui.add_enabled_ui(logged_in, |ui| {
+                                if aqw_secondary_btn(ui, &format!("/join {}", mat.map), false, 19.0)
+                                    .clicked()
+                                {
+                                    bot.spawn_flash_action(
+                                        "joinMap",
+                                        vec![
+                                            FlashArg::from(mat.map.as_str()),
+                                            FlashArg::from("Enter"),
+                                            FlashArg::from("Spawn"),
+                                        ],
+                                    );
+                                }
+                            });
+                        }
+                    });
+                    if let Some(note) = &mat.note {
+                        wrap_label(
+                            ui,
+                            RichText::new(format!("    {note}"))
+                                .size(9.8)
+                                .color(AqwPalette::TEXT_MUTED),
+                        );
+                    }
+                }
+            });
+        }
+    });
 }
 
 #[allow(clippy::too_many_arguments)]

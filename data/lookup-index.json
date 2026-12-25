@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": false,
+    "source": "aqw-hub",
+    "verifiedAt": "2026-12-26",
+    "notes": "Curated popular AQW utility/merge shops and endgame quests for OSS-19 ID Lookup. Entries default to Advisory (verified: false) until upgraded to Live-Verified by live Protocol Recorder captures or verified catalog sources."
+  },
+  "entries": [
+    { "kind": "shop", "id": 15, "name": "Battleon General / Potion Shop", "map": "battleon", "category": "utility", "verified": false },
+    { "kind": "shop", "id": 211, "name": "Undead Legion Merge Shop", "map": "underworld", "category": "legion", "verified": false },
+    { "kind": "shop", "id": 216, "name": "Nulgath Diamond / Nation Merge Shop", "map": "tercessuinotlim", "category": "nulgath", "verified": false },
+    { "kind": "shop", "id": 452, "name": "Spellcraft Shop (Mystic Parchment & Inks)", "map": "spellcraft", "category": "crafting", "verified": false },
+    { "kind": "shop", "id": 453, "name": "Alchemy Academy Reagent Shop", "map": "alchemyacademy", "category": "crafting", "verified": false },
+    { "kind": "shop", "id": 1826, "name": "Swindle's Ripoff Emporium", "map": "tercessuinotlim", "category": "nulgath", "verified": false },
+    { "kind": "shop", "id": 1900, "name": "TimeInn Exalted Apotheosis Merge", "map": "timeinn", "category": "ultra", "verified": false },
+    { "kind": "shop", "id": 2118, "name": "Ultra Speaker / Malgor Merge Shop", "map": "ultraspeaker", "category": "ultra", "verified": false },
+    { "kind": "quest", "id": 2091, "name": "Mine Crafting (Daily Metals for BLoD/NSoD)", "map": "necropolis", "category": "daily", "verified": false },
+    { "kind": "quest", "id": 2098, "name": "Hard Core Metals (Member Daily for SDKA)", "map": "necropolis", "category": "daily", "verified": false },
+    { "kind": "quest", "id": 802, "name": "Elders' Blood Daily (Reens)", "map": "arcangrove", "category": "daily", "verified": false },
+    { "kind": "quest", "id": 3596, "name": "Dage's Scroll Fragment Daily (Drakath's Armor)", "map": "mountdoomskull", "category": "daily", "verified": false },
+    { "kind": "quest", "id": 2857, "name": "Supplies to Spin the Wheel of Chance (Nulgath)", "map": "tercessuinotlim", "category": "nulgath", "verified": false },
+    { "kind": "quest", "id": 5660, "name": "Void Highlord's Challenge (Roentgenium)", "map": "tercessuinotlim", "category": "endgame", "verified": false },
+    { "kind": "quest", "id": 6897, "name": "Legion Fealty 1 (Revenant's Spellscroll)", "map": "revenant", "category": "legion", "verified": false },
+    { "kind": "quest", "id": 6898, "name": "Legion Fealty 2 (Conquest Wreath)", "map": "revenant", "category": "legion", "verified": false },
+    { "kind": "quest", "id": 6899, "name": "Legion Fealty 3 (Exalted Crown)", "map": "revenant", "category": "legion", "verified": false },
+    { "kind": "quest", "id": 4432, "name": "Commanding Shadow Essences (SDKA Void Aura)", "map": "shadowfall", "category": "endgame", "verified": false },
+    { "kind": "quest", "id": 4439, "name": "Retrieve Void Auras (Non-Member NSoD)", "map": "shadowfall", "category": "endgame", "verified": false },
+    { "kind": "quest", "id": 8547, "name": "Champion Drakath Weekly (Insignias)", "map": "championdrakath", "category": "ultra", "verified": false }
+  ]
+}

@@ -4,15 +4,17 @@
 
 use crate::ShellOutput;
 use crate::actions;
-use crate::bridge::FlashBridge;
+use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::{Locale, Strings};
 use crate::panels::{OptionsSubTab, PanelState, codex, host_inline_tool};
+use crate::release_checker::ReleaseChecker;
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_primary_btn, aqw_secondary_btn, aqw_secondary_button,
-    aqw_text_input, help_tooltip, responsive_two_columns, section_header,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_pill, aqw_primary_btn,
+    aqw_secondary_btn, aqw_secondary_button, aqw_text_input, help_tooltip, responsive_two_columns,
+    section_header,
 };
-use egui::{Context, RichText, Slider, Ui, vec2};
-use grimforge_core::{CombatMode, GameCatalog};
+use egui::{Color32, Context, Label, RichText, Slider, Ui, vec2};
+use grimforge_core::{CombatMode, GRIMFORGE_RELEASES_PAGE, GameCatalog, ReleaseUpdateDecision};
 use grimlite_bot::Bot;
 use std::sync::Arc;
 
@@ -46,6 +48,7 @@ pub fn show(
     bot: &Arc<Bot>,
     catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
+    release_checker: &ReleaseChecker,
     state: &mut PanelState,
     wide: bool,
     locale: Locale,
@@ -81,7 +84,17 @@ pub fn show(
     match state.options_sub_tab {
         OptionsSubTab::Gameplay => show_gameplay_tab(ui, bot, state, wide, s, output),
         OptionsSubTab::GrimForge => {
-            show_grimforge_prefs_tab(ctx, ui, bot, catalog, bridge, state, wide, s);
+            show_grimforge_prefs_tab(
+                ctx,
+                ui,
+                bot,
+                catalog,
+                bridge,
+                release_checker,
+                state,
+                wide,
+                s,
+            );
         }
         OptionsSubTab::Guide => codex::show(ui, bot, state, locale, s, output),
         OptionsSubTab::Advanced => host_inline_tool(ui, "game_options", output),
@@ -253,12 +266,15 @@ fn show_grimforge_prefs_tab(
     bot: &Arc<Bot>,
     catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
+    release_checker: &ReleaseChecker,
     state: &mut PanelState,
     wide: bool,
     s: &Strings,
 ) {
     let busy = bridge.is_busy();
     let mut prefs_changed = false;
+
+    show_release_updates_card(ctx, ui, release_checker, bridge, s);
 
     responsive_two_columns(ui, wide, |ui, col| {
         if col == 0 {
@@ -509,4 +525,122 @@ fn show_grimforge_prefs_tab(
     if prefs_changed && let Some(cat) = catalog {
         bridge.recompute_with_preferences(cat, &state.preferences);
     }
+}
+
+fn show_release_updates_card(
+    ctx: &Context,
+    ui: &mut Ui,
+    release_checker: &ReleaseChecker,
+    bridge: &FlashBridge,
+    s: &Strings,
+) {
+    let snap = release_checker.snapshot();
+
+    section_header(ui, s.sec_release_updates);
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+            aqw_pill(
+                ui,
+                &format!("{}: v{}", s.lbl_current_version, snap.current_version),
+                AqwPalette::GOLD_SOFT,
+            );
+
+            if snap.checking {
+                aqw_pill(ui, s.lbl_checking_updates, AqwPalette::LATENCY_YELLOW);
+            } else {
+                match &snap.decision {
+                    ReleaseUpdateDecision::UpdateAvailable(rel) => {
+                        aqw_pill(
+                            ui,
+                            &format!("{}: {}", s.lbl_update_available, rel.tag_name),
+                            AqwPalette::ONLINE_GREEN,
+                        );
+                    }
+                    ReleaseUpdateDecision::Skipped(ver) => {
+                        aqw_pill(
+                            ui,
+                            &format!("{}: v{ver}", s.lbl_update_skipped),
+                            AqwPalette::TEXT_SECONDARY,
+                        );
+                    }
+                    ReleaseUpdateDecision::UpToDate => {
+                        aqw_pill(ui, s.lbl_up_to_date, AqwPalette::CLASS_CYAN);
+                    }
+                }
+            }
+        });
+
+        if let Some(err) = &snap.last_error {
+            ui.add(Label::new(RichText::new(err).size(10.5).color(AqwPalette::DANGER_RED)).wrap());
+        }
+
+        if let ReleaseUpdateDecision::UpdateAvailable(rel) = &snap.decision {
+            aqw_inset_box(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.label(
+                    RichText::new(&rel.title)
+                        .size(11.5)
+                        .strong()
+                        .color(Color32::WHITE),
+                );
+                if !rel.notes_excerpt.is_empty() {
+                    ui.add(
+                        Label::new(
+                            RichText::new(&rel.notes_excerpt)
+                                .size(10.5)
+                                .color(AqwPalette::TEXT_SECONDARY),
+                        )
+                        .wrap(),
+                    );
+                }
+                if let Some(sha) = &rel.sha256_hex {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+                        ui.label(
+                            RichText::new(format!("{}: {}...", s.lbl_sha256_hash, &sha[..16]))
+                                .monospace()
+                                .size(10.0)
+                                .color(AqwPalette::ONLINE_GREEN),
+                        );
+                        if aqw_secondary_btn(ui, s.btn_copy_sha256, false, 20.0).clicked() {
+                            ctx.copy_text(sha.clone());
+                            bridge.push_toast(ToastLevel::Info, s.btn_copy_sha256);
+                        }
+                    });
+                }
+            });
+        }
+
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+            ui.add_enabled_ui(!snap.checking, |ui| {
+                if aqw_secondary_btn(ui, s.btn_check_updates, false, 22.0).clicked() {
+                    release_checker.check_now(ctx.clone());
+                }
+            });
+
+            let release_url = match &snap.decision {
+                ReleaseUpdateDecision::UpdateAvailable(rel) => rel.html_url.as_str(),
+                _ => snap
+                    .latest
+                    .as_ref()
+                    .map_or(GRIMFORGE_RELEASES_PAGE, |r| r.html_url.as_str()),
+            };
+            if aqw_primary_btn(ui, s.btn_open_release, 22.0).clicked() {
+                ctx.open_url(egui::OpenUrl::new_tab(release_url));
+            }
+
+            if let ReleaseUpdateDecision::UpdateAvailable(rel) = &snap.decision
+                && aqw_secondary_btn(ui, s.btn_skip_version, false, 22.0).clicked()
+            {
+                release_checker.skip_version(&rel.version);
+            } else if snap.skipped_version.is_some()
+                && aqw_secondary_btn(ui, s.btn_clear_skip, false, 22.0).clicked()
+            {
+                release_checker.clear_skip();
+            }
+        });
+    });
 }

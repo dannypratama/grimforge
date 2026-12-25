@@ -17,6 +17,7 @@ use crate::bot_pack_index::{BotPackScanner, IndexedBotFile};
 use crate::bridge::{BridgeStatus, FlashBridge};
 use crate::i18n::Strings;
 use crate::rail::RailPanel;
+use crate::release_checker::ReleaseChecker;
 use crate::storage::BotRecoveryMetadata;
 use crate::theme::{
     AqwPalette, aqw_primary_btn, aqw_secondary_btn, aqw_secondary_button, display_font,
@@ -62,16 +63,18 @@ pub enum PacketSubTab {
     Sniffer,
     Spammer,
     Tamperer,
+    Presets,
 }
 
 impl PacketSubTab {
-    pub const ALL: [Self; 3] = [Self::Sniffer, Self::Spammer, Self::Tamperer];
+    pub const ALL: [Self; 4] = [Self::Sniffer, Self::Spammer, Self::Tamperer, Self::Presets];
 
     pub const fn tool_key(self) -> &'static str {
         match self {
             Self::Sniffer => "packet_logger",
             Self::Spammer => "packet_spammer",
             Self::Tamperer => "packet_tamperer",
+            Self::Presets => "",
         }
     }
 
@@ -80,6 +83,7 @@ impl PacketSubTab {
             Self::Sniffer => s.tab_pkt_sniffer,
             Self::Spammer => s.tab_pkt_spammer,
             Self::Tamperer => s.tab_pkt_tamperer,
+            Self::Presets => s.tab_pkt_presets,
         }
     }
 }
@@ -208,6 +212,12 @@ pub struct PanelState {
     pub prereq_category_filter: Option<PrerequisiteCategory>,
     pub prereq_hide_completed: bool,
     pub prereq_expanded_targets: HashSet<String>,
+    pub hard_farm_filter: grimforge_core::HardFarmFilter,
+    pub hard_farm_filter_initialized: bool,
+    pub hard_farm_expanded_targets: HashSet<String>,
+    pub id_lookup_expanded: bool,
+    pub id_lookup_filter: grimforge_core::LookupFilter,
+    pub packet_preset_params: HashMap<String, String>,
     pub sweep_ac_confirm_pending: bool,
     pub party_sub_tab: PartySubTab,
     pub selected_ultra_id: String,
@@ -270,6 +280,12 @@ impl Default for PanelState {
             prereq_category_filter: None,
             prereq_hide_completed: false,
             prereq_expanded_targets: HashSet::new(),
+            hard_farm_filter: grimforge_core::HardFarmFilter::default(),
+            hard_farm_filter_initialized: false,
+            hard_farm_expanded_targets: HashSet::new(),
+            id_lookup_expanded: false,
+            id_lookup_filter: grimforge_core::LookupFilter::default(),
+            packet_preset_params: HashMap::new(),
             sweep_ac_confirm_pending: false,
             party_sub_tab: PartySubTab::UltraWarRoom,
             selected_ultra_id: "ultra-speaker".to_string(),
@@ -301,6 +317,7 @@ pub fn show_dock_panel(
     bot: &Arc<Bot>,
     catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
+    release_checker: &ReleaseChecker,
     all_tab_snapshots: &[Arc<NormalizedSnapshot>],
     state: &mut PanelState,
     active_panel: RailPanel,
@@ -330,11 +347,9 @@ pub fn show_dock_panel(
     let analysis = bridge.analysis();
     let status = bridge.status();
 
-    let uses_inline_host = matches!(
-        active_panel,
-        RailPanel::Bot | RailPanel::Packets | RailPanel::Maid
-    ) || (active_panel == RailPanel::Tools
-        && state.tools_sub_tab != ToolsSubTab::Logs)
+    let uses_inline_host = matches!(active_panel, RailPanel::Bot | RailPanel::Maid)
+        || (active_panel == RailPanel::Packets && state.packet_sub_tab != PacketSubTab::Presets)
+        || (active_panel == RailPanel::Tools && state.tools_sub_tab != ToolsSubTab::Logs)
         || (active_panel == RailPanel::Options && state.options_sub_tab == OptionsSubTab::Advanced);
 
     let area_resp = Area::new(Id::new("grimforge_left_dock_overlay"))
@@ -412,10 +427,19 @@ pub fn show_dock_panel(
                                 );
                             }
                             RailPanel::Packets => {
-                                packets::show(&mut host_ui, bridge, state, s, output);
+                                packets::show(ctx, &mut host_ui, bot, bridge, state, s, output);
                             }
                             RailPanel::Tools => {
-                                tools::show(ctx, &mut host_ui, bot, bridge, state, s, output);
+                                tools::show(
+                                    ctx,
+                                    &mut host_ui,
+                                    bot,
+                                    catalog,
+                                    bridge,
+                                    state,
+                                    s,
+                                    output,
+                                );
                             }
                             RailPanel::Maid => maid::show(&mut host_ui, bot, s, output),
                             RailPanel::Options => {
@@ -425,6 +449,7 @@ pub fn show_dock_panel(
                                     bot,
                                     catalog,
                                     bridge,
+                                    release_checker,
                                     state,
                                     is_wide_layout,
                                     locale,
@@ -486,8 +511,13 @@ pub fn show_dock_panel(
                                         s,
                                         output,
                                     ),
+                                    RailPanel::Packets => {
+                                        packets::show(ctx, ui, bot, bridge, state, s, output);
+                                    }
                                     RailPanel::Tools => {
-                                        tools::show(ctx, ui, bot, bridge, state, s, output);
+                                        tools::show(
+                                            ctx, ui, bot, catalog, bridge, state, s, output,
+                                        );
                                     }
                                     RailPanel::Options => {
                                         options::show(
@@ -496,6 +526,7 @@ pub fn show_dock_panel(
                                             bot,
                                             catalog,
                                             bridge,
+                                            release_checker,
                                             state,
                                             is_wide_layout,
                                             locale,
