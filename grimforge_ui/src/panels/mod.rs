@@ -260,7 +260,7 @@ impl Default for PanelState {
             packet_sub_tab: PacketSubTab::Sniffer,
             tools_sub_tab: ToolsSubTab::Loaders,
             quick_jump_category: 0,
-            quick_jumps_expanded: true,
+            quick_jumps_expanded: false,
             fast_travel_private: false,
             fast_travel_room: "9999".to_string(),
             protocol_recorder_expanded: false,
@@ -334,7 +334,8 @@ pub fn show_dock_panel(
 
     let content_rect = ctx.content_rect();
     let max_dock_w = (content_rect.right() - rail_rect.right() - 8.0).max(260.0);
-    let desired_w = if *wide_mode {
+    let can_wide = max_dock_w >= 580.0;
+    let desired_w = if *wide_mode && can_wide {
         DOCK_WIDTH_WIDE
     } else {
         DOCK_WIDTH_COMPACT
@@ -386,6 +387,7 @@ pub fn show_dock_panel(
                         bridge,
                         state,
                         active_panel,
+                        can_wide,
                         wide_mode,
                         dock_pinned,
                         dock_open,
@@ -555,6 +557,7 @@ fn show_dock_header(
     bridge: &FlashBridge,
     state: &PanelState,
     active_panel: RailPanel,
+    can_wide: bool,
     wide_mode: &mut bool,
     dock_pinned: &mut bool,
     dock_open: &mut bool,
@@ -599,16 +602,18 @@ fn show_dock_header(
     {
         *dock_pinned = !*dock_pinned;
     }
-    let (wide_label, wide_tip) = if *wide_mode {
-        (s.compact, s.compact_tip)
-    } else {
-        (s.wider, s.wider_tip)
-    };
-    if aqw_secondary_btn(&mut header_ui, wide_label, *wide_mode, 24.0)
-        .on_hover_text(wide_tip)
-        .clicked()
-    {
-        *wide_mode = !*wide_mode;
+    if can_wide {
+        let (wide_label, wide_tip) = if *wide_mode {
+            (s.compact, s.compact_tip)
+        } else {
+            (s.wider, s.wider_tip)
+        };
+        if aqw_secondary_btn(&mut header_ui, wide_label, *wide_mode, 24.0)
+            .on_hover_text(wide_tip)
+            .clicked()
+        {
+            *wide_mode = !*wide_mode;
+        }
     }
     if matches!(
         active_panel,

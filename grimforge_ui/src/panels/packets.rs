@@ -118,7 +118,28 @@ fn show_presets_tab(
         return;
     };
 
-    for preset in &catalog.presets {
+    let mut sorted_presets: Vec<_> = catalog.presets.iter().collect();
+    sorted_presets.sort_by(|a, b| {
+        a.category
+            .label()
+            .to_ascii_lowercase()
+            .cmp(&b.category.label().to_ascii_lowercase())
+            .then_with(|| {
+                a.name
+                    .to_ascii_lowercase()
+                    .cmp(&b.name.to_ascii_lowercase())
+            })
+    });
+    let mut last_cat: Option<&str> = None;
+    for preset in sorted_presets {
+        let cat_lbl = preset.category.label();
+        if last_cat != Some(cat_lbl) {
+            if last_cat.is_some() {
+                ui.add_space(4.0);
+            }
+            section_header(ui, cat_lbl);
+            last_cat = Some(cat_lbl);
+        }
         aqw_card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
             ui.horizontal_wrapped(|ui| {

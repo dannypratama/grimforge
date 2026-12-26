@@ -1559,7 +1559,13 @@ fn show_gaps_tab(
                     );
                 } else {
                     ui.spacing_mut().item_spacing.y = 6.0;
-                    for cls in &report.missing_core_classes {
+                    let mut sorted_classes: Vec<_> = report.missing_core_classes.iter().collect();
+                    sorted_classes.sort_by(|a, b| {
+                        a.name
+                            .to_ascii_lowercase()
+                            .cmp(&b.name.to_ascii_lowercase())
+                    });
+                    for cls in sorted_classes {
                         aqw_inset_box(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 3.0;
                             ui.horizontal_wrapped(|ui| {
@@ -1998,17 +2004,39 @@ fn show_prerequisite_tree_section(
         let mut story_toggles: Vec<(String, bool)> = Vec::new();
         let mut shown_count = 0usize;
 
-        for target in &tree {
-            if let Some(filter) = state.prereq_category_filter
-                && target.category != filter
-            {
-                continue;
-            }
-            let is_completed = target.already_completed || target.status == TriState::Satisfied;
-            if state.prereq_hide_completed && is_completed {
-                continue;
-            }
+        let mut sorted_tree: Vec<_> = tree
+            .iter()
+            .filter(|target| {
+                if let Some(filter) = state.prereq_category_filter
+                    && target.category != filter
+                {
+                    return false;
+                }
+                let is_completed = target.already_completed || target.status == TriState::Satisfied;
+                !(state.prereq_hide_completed && is_completed)
+            })
+            .collect();
+        sorted_tree.sort_by(|a, b| {
+            let cat_a = a.category.label().to_ascii_lowercase();
+            let cat_b = b.category.label().to_ascii_lowercase();
+            cat_a.cmp(&cat_b).then_with(|| {
+                a.name
+                    .to_ascii_lowercase()
+                    .cmp(&b.name.to_ascii_lowercase())
+            })
+        });
+
+        let mut last_prereq_cat: Option<PrerequisiteCategory> = None;
+        for target in sorted_tree {
             shown_count += 1;
+            let is_completed = target.already_completed || target.status == TriState::Satisfied;
+            if state.prereq_category_filter.is_none() && last_prereq_cat != Some(target.category) {
+                if last_prereq_cat.is_some() {
+                    ui.add_space(4.0);
+                }
+                section_header(ui, target.category.label());
+                last_prereq_cat = Some(target.category);
+            }
 
             let mut expanded = state.prereq_expanded_targets.contains(&target.id);
             let (header_icon, status_col) =
@@ -2359,7 +2387,27 @@ fn show_hard_farm_calculator_section(
         }
 
         let logged_in = bot.player_snapshot().logged_in;
-        for target in &evaluated {
+        let mut sorted_evaluated: Vec<_> = evaluated.iter().collect();
+        sorted_evaluated.sort_by(|a, b| {
+            a.category
+                .label()
+                .to_ascii_lowercase()
+                .cmp(&b.category.label().to_ascii_lowercase())
+                .then_with(|| {
+                    a.name
+                        .to_ascii_lowercase()
+                        .cmp(&b.name.to_ascii_lowercase())
+                })
+        });
+        let mut last_hf_cat: Option<HardFarmCategory> = None;
+        for target in sorted_evaluated {
+            if state.hard_farm_filter.category.is_none() && last_hf_cat != Some(target.category) {
+                if last_hf_cat.is_some() {
+                    ui.add_space(4.0);
+                }
+                section_header(ui, target.category.label());
+                last_hf_cat = Some(target.category);
+            }
             let mut expanded = state.hard_farm_expanded_targets.contains(&target.id);
             let (badge_icon, badge_text, badge_color) = if target.target_owned {
                 (

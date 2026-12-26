@@ -1274,17 +1274,13 @@ impl GrimForgeShell {
                 ui.set_max_width(340.0);
                 ui.spacing_mut().item_spacing.y = 5.0;
                 for toast in &self.toasts {
-                    let accent = match toast.level {
-                        ToastLevel::Info => AqwPalette::CLASS_CYAN,
-                        ToastLevel::Success => AqwPalette::ONLINE_GREEN,
-                        ToastLevel::Warning => AqwPalette::LATENCY_YELLOW,
-                        ToastLevel::Error => AqwPalette::DANGER_RED,
-                    };
-                    let tag = match toast.level {
-                        ToastLevel::Info => "INFO",
-                        ToastLevel::Success => "OK",
-                        ToastLevel::Warning => "WARN",
-                        ToastLevel::Error => "ERR",
+                    let (accent, icon) = match toast.level {
+                        ToastLevel::Info => (AqwPalette::CLASS_CYAN, theme::StatusIcon::Info),
+                        ToastLevel::Success => (AqwPalette::ONLINE_GREEN, theme::StatusIcon::Ok),
+                        ToastLevel::Warning => {
+                            (AqwPalette::LATENCY_YELLOW, theme::StatusIcon::Warn)
+                        }
+                        ToastLevel::Error => (AqwPalette::DANGER_RED, theme::StatusIcon::Missing),
                     };
                     egui::Frame::new()
                         .fill(Color32::from_rgba_unmultiplied(16, 13, 12, 238))
@@ -1293,12 +1289,8 @@ impl GrimForgeShell {
                         .inner_margin(Margin::symmetric(10, 6))
                         .show(ui, |ui| {
                             ui.horizontal_wrapped(|ui| {
-                                ui.label(
-                                    RichText::new(format!("[{tag}]"))
-                                        .size(10.5)
-                                        .strong()
-                                        .color(accent),
-                                );
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                theme::aqw_status_icon(ui, icon, accent);
                                 ui.label(
                                     RichText::new(&toast.message)
                                         .size(11.0)

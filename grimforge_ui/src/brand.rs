@@ -23,7 +23,7 @@ pub const WORDMARK_GOLD_PNG: &[u8] =
 pub const APP_NAME: &str = "GrimForge";
 /// Single Source of Truth release version mirrored from `grimforge_core::GRIMFORGE_RELEASE_VERSION`.
 pub const RELEASE_VERSION: &str = GRIMFORGE_RELEASE_VERSION;
-pub const AUTHOR_DISPLAY: &str = "Danny Pratama (@dannypratama / dansverine)";
+pub const AUTHOR_DISPLAY: &str = "Danny Pratama (@dannypratamaf)";
 pub const REPO_DISPLAY: &str = "github.com/dannypratama/grimforge";
 pub const REPO_URL: &str = "https://github.com/dannypratama/grimforge";
 pub const RELEASES_URL: &str = GRIMFORGE_RELEASES_PAGE;
@@ -98,11 +98,17 @@ pub fn show_about_modal(ctx: &Context, open: &mut bool, textures: &mut BrandText
         return;
     }
 
+    let screen = ctx.content_rect();
+    let compact_screen = screen.height() < 520.0;
+    let modal_w = (screen.width() - 28.0).clamp(300.0, 460.0);
+    let max_modal_h = (screen.height() - 24.0).max(220.0);
+
     let emblem_id = textures.emblem(ctx).id();
     let (wordmark_tex, wordmark_aspect) = textures.wordmark(ctx);
     let wordmark_id = wordmark_tex.id();
-    let wordmark_w = 228.0_f32;
-    let wordmark_h = (wordmark_w / wordmark_aspect.max(1.0)).clamp(36.0, 72.0);
+    let emblem_sz = if compact_screen { 40.0 } else { 56.0 };
+    let wordmark_w = if compact_screen { 164.0_f32 } else { 208.0_f32 };
+    let wordmark_h = (wordmark_w / wordmark_aspect.max(1.0)).clamp(28.0, 62.0);
 
     let mut close_clicked = false;
     egui::Window::new(s.about_title)
@@ -112,7 +118,8 @@ pub fn show_about_modal(ctx: &Context, open: &mut bool, textures: &mut BrandText
         .title_bar(false)
         .collapsible(false)
         .resizable(false)
-        .fixed_size([430.0, 0.0])
+        .fixed_size([modal_w, 0.0])
+        .max_height(max_modal_h)
         .frame(
             egui::Frame::new()
                 .fill(AqwPalette::BG_CHROME)
@@ -122,7 +129,7 @@ pub fn show_about_modal(ctx: &Context, open: &mut bool, textures: &mut BrandText
         )
         .show(ctx, |ui| {
             // Header bar with AQW dark charcoal gradient and metallic gold underline
-            let header_h = 38.0;
+            let header_h = 34.0;
             let (header_rect, _) = ui.allocate_exact_size(
                 vec2(ui.available_width().max(1.0), header_h),
                 egui::Sense::hover(),
@@ -135,7 +142,7 @@ pub fn show_about_modal(ctx: &Context, open: &mut bool, textures: &mut BrandText
                 ],
                 Stroke::new(1.5, AqwPalette::GOLD_TRIM),
             );
-            let inner_header = header_rect.shrink2(vec2(14.0, 6.0));
+            let inner_header = header_rect.shrink2(vec2(12.0, 4.0));
             let mut h_ui = ui.new_child(
                 egui::UiBuilder::new()
                     .max_rect(inner_header)
@@ -143,123 +150,173 @@ pub fn show_about_modal(ctx: &Context, open: &mut bool, textures: &mut BrandText
             );
             h_ui.label(
                 RichText::new(s.about_title)
-                    .font(display_font(ctx, 18.0))
+                    .font(display_font(ctx, 16.5))
                     .color(AqwPalette::GOLD_SOFT),
             );
             h_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     RichText::new(format!("v{RELEASE_VERSION}"))
-                        .size(11.5)
+                        .size(11.0)
                         .strong()
                         .color(AqwPalette::GOLD_SOFT),
                 );
             });
 
+            // Scrollable body so the modal never clips on phone landscape screens
+            let footer_h = 40.0;
+            let scroll_max_h = (max_modal_h - header_h - footer_h - 8.0).max(120.0);
             egui::Frame::NONE
-                .inner_margin(Margin::symmetric(16, 14))
+                .inner_margin(Margin::symmetric(14, 10))
                 .show(ui, |ui| {
-                    ui.vertical_centered(|ui| {
-                        ui.image((emblem_id, vec2(68.0, 68.0)));
-                        ui.add_space(6.0);
-                        ui.image((wordmark_id, vec2(wordmark_w, wordmark_h)));
-                        ui.add_space(6.0);
-                        ui.label(
-                            RichText::new(s.about_tagline)
-                                .size(12.0)
-                                .color(AqwPalette::TEXT_SECONDARY),
-                        );
-                        ui.add_space(6.0);
-                        ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
-                            aqw_pill(
-                                ui,
-                                &format!("GrimForge v{RELEASE_VERSION}"),
-                                AqwPalette::GOLD_SOFT,
-                            );
-                            aqw_pill(
-                                ui,
-                                &format!("Core Engine v{}", env!("CARGO_PKG_VERSION")),
-                                AqwPalette::CLASS_CYAN,
-                            );
-                            aqw_pill(ui, "Offline · Zero API Keys", AqwPalette::ONLINE_GREEN);
-                        });
-                    });
-
-                    ui.add_space(10.0);
-
-                    aqw_card(ui, |ui| {
-                        Grid::new("grimforge_about_credits_grid")
-                            .num_columns(2)
-                            .spacing([14.0, 6.0])
-                            .show(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("grimforge_about_scroll")
+                        .max_height(scroll_max_h)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            ui.vertical_centered(|ui| {
+                                ui.image((emblem_id, vec2(emblem_sz, emblem_sz)));
+                                ui.add_space(4.0);
+                                ui.image((wordmark_id, vec2(wordmark_w, wordmark_h)));
+                                ui.add_space(4.0);
                                 ui.label(
-                                    RichText::new(s.about_author)
+                                    RichText::new(s.about_tagline)
                                         .size(11.5)
-                                        .color(AqwPalette::GOLD_TEXT),
-                                );
-                                ui.label(
-                                    RichText::new(AUTHOR_DISPLAY)
-                                        .size(12.0)
-                                        .color(Color32::WHITE),
-                                );
-                                ui.end_row();
-
-                                ui.label(
-                                    RichText::new(s.about_repo)
-                                        .size(11.5)
-                                        .color(AqwPalette::GOLD_TEXT),
-                                );
-                                ui.hyperlink_to(
-                                    RichText::new(REPO_DISPLAY)
-                                        .size(12.0)
-                                        .color(AqwPalette::GOLD_SOFT),
-                                    REPO_URL,
-                                );
-                                ui.end_row();
-
-                                ui.label(
-                                    RichText::new(s.about_upstream)
-                                        .size(11.5)
-                                        .color(AqwPalette::GOLD_TEXT),
-                                );
-                                ui.hyperlink_to(
-                                    RichText::new(UPSTREAM_DISPLAY)
-                                        .size(12.0)
-                                        .color(AqwPalette::TEXT_PRIMARY),
-                                    UPSTREAM_URL,
-                                );
-                                ui.end_row();
-
-                                ui.label(
-                                    RichText::new(s.about_engine)
-                                        .size(11.5)
-                                        .color(AqwPalette::GOLD_TEXT),
-                                );
-                                ui.hyperlink_to(
-                                    RichText::new(RUFFLE_DISPLAY)
-                                        .size(12.0)
-                                        .color(AqwPalette::TEXT_PRIMARY),
-                                    RUFFLE_URL,
-                                );
-                                ui.end_row();
-
-                                ui.label(
-                                    RichText::new(s.about_license)
-                                        .size(11.5)
-                                        .color(AqwPalette::GOLD_TEXT),
-                                );
-                                ui.label(
-                                    RichText::new(LICENSE_DISPLAY)
-                                        .size(12.0)
                                         .color(AqwPalette::TEXT_SECONDARY),
                                 );
-                                ui.end_row();
+                                ui.add_space(5.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+                                    aqw_pill(
+                                        ui,
+                                        &format!("GrimForge v{RELEASE_VERSION}"),
+                                        AqwPalette::GOLD_SOFT,
+                                    );
+                                    aqw_pill(ui, "Windows & Android", AqwPalette::CLASS_CYAN);
+                                    aqw_pill(ui, "Open Source · GPL-3.0", AqwPalette::ONLINE_GREEN);
+                                });
                             });
-                    });
 
-                    ui.add_space(12.0);
+                            ui.add_space(8.0);
+
+                            // Why GrimForge value proposition card
+                            aqw_card(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 4.0;
+                                ui.label(
+                                    RichText::new(s.about_why_title)
+                                        .size(10.5)
+                                        .strong()
+                                        .color(AqwPalette::GOLD_SOFT),
+                                );
+                                for bullet in [s.about_why_1, s.about_why_2, s.about_why_3] {
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(format!("• {bullet}"))
+                                                .size(11.0)
+                                                .color(AqwPalette::TEXT_PRIMARY),
+                                        )
+                                        .wrap(),
+                                    );
+                                }
+                            });
+
+                            ui.add_space(6.0);
+
+                            // Account Safety & Privacy reassurance card
+                            aqw_card(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 4.0;
+                                ui.label(
+                                    RichText::new(s.about_safety_title)
+                                        .size(10.5)
+                                        .strong()
+                                        .color(AqwPalette::ONLINE_GREEN),
+                                );
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(s.about_safety_body)
+                                            .size(11.0)
+                                            .color(AqwPalette::TEXT_SECONDARY),
+                                    )
+                                    .wrap(),
+                                );
+                            });
+
+                            ui.add_space(6.0);
+
+                            // Credits & Links card
+                            aqw_card(ui, |ui| {
+                                Grid::new("grimforge_about_credits_grid")
+                                    .num_columns(2)
+                                    .spacing([12.0, 5.0])
+                                    .show(ui, |ui| {
+                                        ui.label(
+                                            RichText::new(s.about_author)
+                                                .size(11.0)
+                                                .color(AqwPalette::GOLD_TEXT),
+                                        );
+                                        ui.label(
+                                            RichText::new(AUTHOR_DISPLAY)
+                                                .size(11.5)
+                                                .color(Color32::WHITE),
+                                        );
+                                        ui.end_row();
+
+                                        ui.label(
+                                            RichText::new(s.about_repo)
+                                                .size(11.0)
+                                                .color(AqwPalette::GOLD_TEXT),
+                                        );
+                                        ui.hyperlink_to(
+                                            RichText::new(REPO_DISPLAY)
+                                                .size(11.5)
+                                                .color(AqwPalette::GOLD_SOFT),
+                                            REPO_URL,
+                                        );
+                                        ui.end_row();
+
+                                        ui.label(
+                                            RichText::new(s.about_upstream)
+                                                .size(11.0)
+                                                .color(AqwPalette::GOLD_TEXT),
+                                        );
+                                        ui.hyperlink_to(
+                                            RichText::new(UPSTREAM_DISPLAY)
+                                                .size(11.5)
+                                                .color(AqwPalette::TEXT_PRIMARY),
+                                            UPSTREAM_URL,
+                                        );
+                                        ui.end_row();
+
+                                        ui.label(
+                                            RichText::new(s.about_engine)
+                                                .size(11.0)
+                                                .color(AqwPalette::GOLD_TEXT),
+                                        );
+                                        ui.hyperlink_to(
+                                            RichText::new(RUFFLE_DISPLAY)
+                                                .size(11.5)
+                                                .color(AqwPalette::TEXT_PRIMARY),
+                                            RUFFLE_URL,
+                                        );
+                                        ui.end_row();
+
+                                        ui.label(
+                                            RichText::new(s.about_license)
+                                                .size(11.0)
+                                                .color(AqwPalette::GOLD_TEXT),
+                                        );
+                                        ui.label(
+                                            RichText::new(LICENSE_DISPLAY)
+                                                .size(11.5)
+                                                .color(AqwPalette::TEXT_SECONDARY),
+                                        );
+                                        ui.end_row();
+                                    });
+                            });
+                        });
+
+                    ui.add_space(8.0);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if aqw_primary_button(ui, s.btn_close, vec2(96.0, 26.0)).clicked() {
+                        if aqw_primary_button(ui, s.btn_close, vec2(92.0, 26.0)).clicked() {
                             close_clicked = true;
                         }
                     });

@@ -262,8 +262,8 @@ fn show_smart_bot_library_card(
     catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
     state: &mut PanelState,
-    bot_running: bool,
-    loaded_name: &str,
+    _bot_running: bool,
+    _loaded_name: &str,
     s: &Strings,
 ) {
     // Poll completed background indexing without blocking the UI thread.
@@ -275,7 +275,9 @@ fn show_smart_bot_library_card(
     }
     // Default expanded when idle / no bot loaded; collapsed while a bot is actively running.
     if !state.quick_load_expanded_initialized {
-        state.quick_load_expanded = !bot_running && loaded_name.trim().is_empty();
+        // Keep Smart Bot Library collapsed by default so Bot Manager stays clean and spacious
+        // (especially on phone landscape screens).
+        state.quick_load_expanded = false;
         state.quick_load_expanded_initialized = true;
     }
 

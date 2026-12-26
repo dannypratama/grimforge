@@ -178,13 +178,22 @@ impl MobileQolSettings {
         let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) else {
             return s;
         };
-        if let Some(v) = val.get("alert_disconnect").and_then(serde_json::Value::as_bool) {
+        if let Some(v) = val
+            .get("alert_disconnect")
+            .and_then(serde_json::Value::as_bool)
+        {
             s.alert_disconnect = v;
         }
-        if let Some(v) = val.get("alert_bot_stopped").and_then(serde_json::Value::as_bool) {
+        if let Some(v) = val
+            .get("alert_bot_stopped")
+            .and_then(serde_json::Value::as_bool)
+        {
             s.alert_bot_stopped = v;
         }
-        if let Some(v) = val.get("alert_whisper").and_then(serde_json::Value::as_bool) {
+        if let Some(v) = val
+            .get("alert_whisper")
+            .and_then(serde_json::Value::as_bool)
+        {
             s.alert_whisper = v;
         }
         if let Some(v) = val
@@ -249,7 +258,12 @@ impl MobilePerfState {
             .map(|s| MobileVectorQuality::from_str_tag(&s))
             .unwrap_or(MobileVectorQuality::High);
         let frame_interpolation = std::fs::read_to_string(data_dir.join("interpolation.txt"))
-            .map(|s| !matches!(s.trim().to_ascii_lowercase().as_str(), "off" | "0" | "false"))
+            .map(|s| {
+                !matches!(
+                    s.trim().to_ascii_lowercase().as_str(),
+                    "off" | "0" | "false"
+                )
+            })
             .unwrap_or(true);
         let show_fps = data_dir.join("show_fps.txt").exists();
         let qol = std::fs::read_to_string(data_dir.join("mobile_qol.json"))
@@ -274,10 +288,7 @@ impl MobilePerfState {
     }
 
     pub fn qol_settings(&self) -> MobileQolSettings {
-        self.qol
-            .lock()
-            .map(|g| *g)
-            .unwrap_or_default()
+        self.qol.lock().map(|g| *g).unwrap_or_default()
     }
 
     pub fn update_qol_settings(&self, f: impl FnOnce(&mut MobileQolSettings)) {
@@ -821,7 +832,11 @@ pub fn show_tab_bar(egui_ui: &mut Ui, tabs: &[TabDescriptor], active_id: u64) ->
                         .response;
 
                     if is_active {
-                        theme::paint_row_accent_bar(ui, tab_resp.rect, theme::Palette::ACCENT_BRAND);
+                        theme::paint_row_accent_bar(
+                            ui,
+                            tab_resp.rect,
+                            theme::Palette::ACCENT_BRAND,
+                        );
                     }
 
                     tab_resp.context_menu(|ui| {
@@ -972,33 +987,72 @@ pub fn show_detached_window_sized_ex(
         let frame = egui::Frame::new()
             .fill(theme::Palette::BG_BASE)
             .inner_margin(egui::Margin::symmetric(6, 4));
-        let inner_size = (host.rect.size() - frame.total_margin().sum()).max(egui::vec2(120.0, 80.0));
-        let needs_h_scroll = min_size.is_some_and(|[mw, _]| mw > inner_size.x + 12.0 && id != "grimlite_bot_manager");
+        let inner_size =
+            (host.rect.size() - frame.total_margin().sum()).max(egui::vec2(120.0, 80.0));
+        let inner_rect = egui::Rect::from_min_size(
+            host.rect.min
+                + egui::vec2(
+                    f32::from(frame.inner_margin.left),
+                    f32::from(frame.inner_margin.top),
+                ),
+            inner_size,
+        );
+        let needs_h_scroll = min_size
+            .is_some_and(|[mw, _]| mw > inner_size.x + 12.0 && id != "grimlite_bot_manager");
+        let needs_v_scroll = inner_size.y < 360.0;
         let resp = egui::Area::new(egui::Id::new(id).with("docked"))
             .order(egui::Order::Middle)
             .fixed_pos(host.rect.min)
             .constrain(false)
             .interactable(true)
             .show(ctx, |ui| {
+                ui.set_clip_rect(host.rect.intersect(ui.clip_rect()));
                 frame.show(ui, |ui| {
                     ui.set_min_size(inner_size);
                     ui.set_max_size(inner_size);
-                    ui.set_clip_rect(ui.max_rect());
+                    ui.set_clip_rect(inner_rect.intersect(ui.clip_rect()));
                     if id == "grimlite_bot_manager" {
                         ui.horizontal(|ui| {
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                header_extra(ui);
-                            });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    header_extra(ui);
+                                },
+                            );
                         });
                     }
-                    if needs_h_scroll {
+                    let content_h = (inner_rect.bottom() - ui.cursor().top()).max(60.0);
+                    if needs_h_scroll && needs_v_scroll {
                         let min_w = min_size.map_or(inner_size.x, |[mw, _]| mw);
-                        ScrollArea::horizontal()
-                            .id_salt((id, "docked_h_scroll"))
+                        ScrollArea::both()
+                            .id_salt((id, "docked_both_scroll"))
+                            .max_width(inner_size.x)
+                            .max_height(content_h)
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
                                 ui.set_min_width(min_w);
                                 ui.set_max_width(min_w);
+                                add_contents(ui);
+                            });
+                    } else if needs_h_scroll {
+                        let min_w = min_size.map_or(inner_size.x, |[mw, _]| mw);
+                        ScrollArea::horizontal()
+                            .id_salt((id, "docked_h_scroll"))
+                            .max_width(inner_size.x)
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.set_min_width(min_w);
+                                ui.set_max_width(min_w);
+                                add_contents(ui);
+                            });
+                    } else if needs_v_scroll {
+                        ScrollArea::vertical()
+                            .id_salt((id, "docked_v_scroll"))
+                            .max_width(inner_size.x)
+                            .max_height(content_h)
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.set_max_width(inner_size.x);
                                 add_contents(ui);
                             });
                     } else {
@@ -1025,7 +1079,9 @@ pub fn show_detached_window_sized_ex(
     let expanded_size_id = egui::Id::new(id).with("custom_expanded_size");
     let restore_flag_id = egui::Id::new(id).with("custom_restore_size");
 
-    let mut collapsed = ctx.data(|d| d.get_temp::<bool>(collapse_id)).unwrap_or(false);
+    let mut collapsed = ctx
+        .data(|d| d.get_temp::<bool>(collapse_id))
+        .unwrap_or(false);
     let prev_expanded = ctx.data(|d| d.get_temp::<egui::Vec2>(expanded_size_id));
     let mut restore_pending = ctx
         .data(|d| d.get_temp::<bool>(restore_flag_id))
@@ -1040,7 +1096,10 @@ pub fn show_detached_window_sized_ex(
         .frame(theme::window_frame(ctx))
         .collapsible(false);
     if collapsed {
-        let collapsed_w = prev_expanded.map(|s| s.x).unwrap_or(eff_default[0]).max(180.0);
+        let collapsed_w = prev_expanded
+            .map(|s| s.x)
+            .unwrap_or(eff_default[0])
+            .max(180.0);
         let collapsed_w = max_width.map_or(collapsed_w, |mw| collapsed_w.min(mw));
         win = win.fixed_size([collapsed_w, 0.0]).resizable(false);
     } else {
@@ -1272,7 +1331,11 @@ impl ExternalBrand {
                     .emblem_image
                     .take()
                     .unwrap_or_else(|| egui::ColorImage::filled([1, 1], Color32::TRANSPARENT));
-                ctx.load_texture("grimlite_ext_brand_emblem", img, egui::TextureOptions::LINEAR)
+                ctx.load_texture(
+                    "grimlite_ext_brand_emblem",
+                    img,
+                    egui::TextureOptions::LINEAR,
+                )
             })
             .id();
         let wordmark_id = self
@@ -1335,7 +1398,8 @@ impl GrimliteUi {
         let game_options = GameOptionsWindow::new(bot.clone());
         let low_resource = LowResourceOverlay::new(bot.clone());
         let tools = ToolsWindows::new(bot.clone());
-        let updater = grimlite_bot::updater::AppUpdater::new(grimlite_bot::updater::AppFlavor::Desktop);
+        let updater =
+            grimlite_bot::updater::AppUpdater::new(grimlite_bot::updater::AppFlavor::Desktop);
         updater.check_now(false);
         Self {
             bot,
@@ -1513,7 +1577,6 @@ impl GrimliteUi {
             }
         }
     }
-
 
     /// Whether Low Resource Mode (Flash rendering suspended) is enabled for this tab.
     pub fn is_low_resource_mode(&self) -> bool {
@@ -1725,27 +1788,34 @@ impl GrimliteUi {
                             extra(ui);
                         }
                         if snap.logged_in {
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                ui.spacing_mut().item_spacing.x = 6.0;
-                                const QA_H: f32 = 20.0;
-                                ui.spacing_mut().interact_size.y = QA_H;
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.spacing_mut().item_spacing.x = 6.0;
+                                    const QA_H: f32 = 20.0;
+                                    ui.spacing_mut().interact_size.y = QA_H;
 
-                                self.show_nav_bank_button(ui, QA_H);
-                                ui.separator();
-                                self.show_nav_cell_pad_controls(ui, &snap, QA_H);
-                                ui.separator();
-                                if self.external_brand.is_some() {
-                                    let mut maid_on = self.bot.maid.is_running();
-                                    if crate::theme::checkbox(ui, &mut maid_on, &self.nav_labels.maid)
+                                    self.show_nav_bank_button(ui, QA_H);
+                                    ui.separator();
+                                    self.show_nav_cell_pad_controls(ui, &snap, QA_H);
+                                    ui.separator();
+                                    if self.external_brand.is_some() {
+                                        let mut maid_on = self.bot.maid.is_running();
+                                        if crate::theme::checkbox(
+                                            ui,
+                                            &mut maid_on,
+                                            &self.nav_labels.maid,
+                                        )
                                         .on_hover_text(&self.nav_labels.maid_tip)
                                         .changed()
-                                    {
-                                        self.bot.maid.toggle(self.bot.clone());
+                                        {
+                                            self.bot.maid.toggle(self.bot.clone());
+                                        }
+                                        ui.separator();
                                     }
-                                    ui.separator();
-                                }
-                                self.show_nav_bot_toggles(ui, QA_H);
-                            });
+                                    self.show_nav_bot_toggles(ui, QA_H);
+                                },
+                            );
                         }
                     });
                 } else {
@@ -2077,146 +2147,140 @@ impl GrimliteUi {
         ui.spacing_mut().interact_size.y = qa_h;
 
         for slot in order {
-                match slot {
-                    0 => {
-                        // Cell dropdown (themed + mouse-wheel scroll cycling when closed)
-                        let cells = self.bot.state.cell_list();
-                        let mut cell_changed = false;
-                        let cell_resp = theme::dropdown_with_height(
-                            ui,
-                            "header_cell_cb",
-                            self.jump_cell.clone(),
-                            76.0,
-                            Some(340.0),
-                            |ui| {
-                                for c in &cells {
-                                    if ui
-                                        .selectable_value(&mut self.jump_cell, c.clone(), c)
-                                        .changed()
-                                    {
+            match slot {
+                0 => {
+                    // Cell dropdown (themed + mouse-wheel scroll cycling when closed)
+                    let cells = self.bot.state.cell_list();
+                    let mut cell_changed = false;
+                    let cell_resp = theme::dropdown_with_height(
+                        ui,
+                        "header_cell_cb",
+                        self.jump_cell.clone(),
+                        76.0,
+                        Some(340.0),
+                        |ui| {
+                            for c in &cells {
+                                if ui
+                                    .selectable_value(&mut self.jump_cell, c.clone(), c)
+                                    .changed()
+                                {
+                                    cell_changed = true;
+                                }
+                            }
+                        },
+                    );
+                    if cell_resp.response.clicked() {
+                        self.bot.refresh_map_cells();
+                    }
+                    if cell_resp.inner.is_none() && cell_resp.response.hovered() {
+                        let scroll_y = ui.input(|i| i.smooth_scroll_delta.y);
+                        let scroll_id = egui::Id::new("header_cell_scroll_accum");
+                        if scroll_y.abs() > 0.0 {
+                            if cells.is_empty() {
+                                self.bot.refresh_map_cells();
+                            } else {
+                                let mut accum = ui
+                                    .ctx()
+                                    .data_mut(|d| d.get_temp::<f32>(scroll_id).unwrap_or(0.0));
+                                accum += scroll_y;
+                                const THRESHOLD: f32 = 12.0;
+                                let step: isize = if accum <= -THRESHOLD {
+                                    accum = 0.0;
+                                    1
+                                } else if accum >= THRESHOLD {
+                                    accum = 0.0;
+                                    -1
+                                } else {
+                                    0
+                                };
+                                ui.ctx().data_mut(|d| d.insert_temp(scroll_id, accum));
+                                if step != 0 {
+                                    let cur = cells
+                                        .iter()
+                                        .position(|c| c.eq_ignore_ascii_case(&self.jump_cell))
+                                        .unwrap_or(0)
+                                        as isize;
+                                    let next =
+                                        (cur + step).clamp(0, (cells.len() - 1) as isize) as usize;
+                                    if cells[next] != self.jump_cell {
+                                        self.jump_cell = cells[next].clone();
                                         cell_changed = true;
                                     }
                                 }
-                            },
-                        );
-                        if cell_resp.response.clicked() {
-                            self.bot.refresh_map_cells();
+                            }
                         }
-                        if cell_resp.inner.is_none() && cell_resp.response.hovered() {
-                            let scroll_y = ui.input(|i| i.smooth_scroll_delta.y);
-                            let scroll_id = egui::Id::new("header_cell_scroll_accum");
-                            if scroll_y.abs() > 0.0 {
-                                if cells.is_empty() {
-                                    self.bot.refresh_map_cells();
+                    } else {
+                        ui.ctx().data_mut(|d| {
+                            d.insert_temp(egui::Id::new("header_cell_scroll_accum"), 0.0_f32);
+                        });
+                    }
+                    if cell_changed {
+                        self.bot.smart_jump_to_cell(&self.jump_cell, &self.jump_pad);
+                    }
+                }
+                1 => {
+                    // Pad dropdown (available/safe pads in current cell highlighted green)
+                    let avail_pads = self.bot.state.available_pads_snapshot();
+                    let mut pad_changed = false;
+                    let pad_resp =
+                        theme::dropdown(ui, "header_pad_cb", self.jump_pad.clone(), 68.0, |ui| {
+                            for &p in PADS {
+                                let is_safe = avail_pads.contains(&p.to_ascii_lowercase());
+                                let label = if is_safe {
+                                    RichText::new(p).color(theme::Palette::SUCCESS).strong()
                                 } else {
-                                    let mut accum = ui
-                                        .ctx()
-                                        .data_mut(|d| d.get_temp::<f32>(scroll_id).unwrap_or(0.0));
-                                    accum += scroll_y;
-                                    const THRESHOLD: f32 = 12.0;
-                                    let step: isize = if accum <= -THRESHOLD {
-                                        accum = 0.0;
-                                        1
-                                    } else if accum >= THRESHOLD {
-                                        accum = 0.0;
-                                        -1
-                                    } else {
-                                        0
-                                    };
-                                    ui.ctx().data_mut(|d| d.insert_temp(scroll_id, accum));
-                                    if step != 0 {
-                                        let cur = cells
-                                            .iter()
-                                            .position(|c| c.eq_ignore_ascii_case(&self.jump_cell))
-                                            .unwrap_or(0)
-                                            as isize;
-                                        let next =
-                                            (cur + step).clamp(0, (cells.len() - 1) as isize)
-                                                as usize;
-                                        if cells[next] != self.jump_cell {
-                                            self.jump_cell = cells[next].clone();
-                                            cell_changed = true;
-                                        }
-                                    }
+                                    RichText::new(p)
+                                };
+                                if ui
+                                    .selectable_value(&mut self.jump_pad, p.to_string(), label)
+                                    .changed()
+                                {
+                                    pad_changed = true;
                                 }
                             }
+                        });
+                    if pad_resp.response.clicked() {
+                        self.bot.refresh_available_pads();
+                    }
+                    if pad_changed {
+                        let target_cell = if self.jump_cell.is_empty() {
+                            snap.cell.as_str()
                         } else {
-                            ui.ctx().data_mut(|d| {
-                                d.insert_temp(egui::Id::new("header_cell_scroll_accum"), 0.0_f32);
-                            });
-                        }
-                        if cell_changed {
-                            self.bot.smart_jump_to_cell(&self.jump_cell, &self.jump_pad);
-                        }
-                    }
-                    1 => {
-                        // Pad dropdown (available/safe pads in current cell highlighted green)
-                        let avail_pads = self.bot.state.available_pads_snapshot();
-                        let mut pad_changed = false;
-                        let pad_resp = theme::dropdown(
-                            ui,
-                            "header_pad_cb",
-                            self.jump_pad.clone(),
-                            68.0,
-                            |ui| {
-                                for &p in PADS {
-                                    let is_safe = avail_pads.contains(&p.to_ascii_lowercase());
-                                    let label = if is_safe {
-                                        RichText::new(p).color(theme::Palette::SUCCESS).strong()
-                                    } else {
-                                        RichText::new(p)
-                                    };
-                                    if ui
-                                        .selectable_value(&mut self.jump_pad, p.to_string(), label)
-                                        .changed()
-                                    {
-                                        pad_changed = true;
-                                    }
-                                }
-                            },
+                            self.jump_cell.as_str()
+                        };
+                        self.bot.spawn_flash_action(
+                            "moveToCell",
+                            vec![
+                                FlashArg::from(target_cell),
+                                FlashArg::from(self.jump_pad.as_str()),
+                            ],
                         );
-                        if pad_resp.response.clicked() {
-                            self.bot.refresh_available_pads();
-                        }
-                        if pad_changed {
-                            let target_cell = if self.jump_cell.is_empty() {
-                                snap.cell.as_str()
-                            } else {
-                                self.jump_cell.as_str()
-                            };
-                            self.bot.spawn_flash_action(
-                                "moveToCell",
-                                vec![
-                                    FlashArg::from(target_cell),
-                                    FlashArg::from(self.jump_pad.as_str()),
-                                ],
-                            );
-                        }
                     }
-                    _ => {
-                        // Refresh cells & re-sync jump to current cell/pad
-                        if theme::refresh_icon_button(ui, qa_h)
-                            .on_hover_text(&self.nav_labels.refresh_tip)
-                            .clicked()
-                        {
-                            self.bot.refresh_map_cells();
-                            if !snap.cell.is_empty() {
-                                self.jump_cell = snap.cell.clone();
-                            }
-                            if !snap.pad.is_empty() {
-                                self.jump_pad = snap.pad.clone();
-                            }
-                            self.bot.spawn_flash_action(
-                                "moveToCell",
-                                vec![
-                                    FlashArg::from(self.jump_cell.as_str()),
-                                    FlashArg::from(self.jump_pad.as_str()),
-                                ],
-                            );
+                }
+                _ => {
+                    // Refresh cells & re-sync jump to current cell/pad
+                    if theme::refresh_icon_button(ui, qa_h)
+                        .on_hover_text(&self.nav_labels.refresh_tip)
+                        .clicked()
+                    {
+                        self.bot.refresh_map_cells();
+                        if !snap.cell.is_empty() {
+                            self.jump_cell = snap.cell.clone();
                         }
+                        if !snap.pad.is_empty() {
+                            self.jump_pad = snap.pad.clone();
+                        }
+                        self.bot.spawn_flash_action(
+                            "moveToCell",
+                            vec![
+                                FlashArg::from(self.jump_cell.as_str()),
+                                FlashArg::from(self.jump_pad.as_str()),
+                            ],
+                        );
                     }
                 }
             }
+        }
     }
 }
 
@@ -2363,10 +2427,8 @@ mod tests {
     fn mobile_perf_graphics_api_needs_restart_and_triggers_callback() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
-        let dir = std::env::temp_dir().join(format!(
-            "grimlite_mobile_perf_test_{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("grimlite_mobile_perf_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 
