@@ -16,9 +16,9 @@ on:
         type: boolean
         default: false
       build_android:
-        description: "Build Android (ARMv8 / arm64-v8a — upstream Grimlite Ri APK; GrimForge UI not yet integrated)"
+        description: "Build Android (arm64-v8a — Official GrimForge Full Suite APK)"
         type: boolean
-        default: false
+        default: true
       publish_release:
         description: "Publish artifacts to GitHub Release"
         type: boolean
@@ -322,11 +322,12 @@ jobs:
         run: |
           VERSION="${{ inputs.release_tag }}"
           if [ -z "$VERSION" ]; then
-            VERSION="v$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+            VERSION="v$(grep -m1 'GRIMFORGE_RELEASE_VERSION' grimforge_core/src/updater.rs | cut -d'"' -f2)"
           fi
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk \
-            "dist/grimlite-ri-${VERSION}-android-arm64-v8a.apk"
+          APK_NAME="grimforge-${VERSION}-android-arm64-v8a.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
+          (cd dist && sha256sum "${APK_NAME}" > "SHA256SUMS-android.txt")
           if [ -n "${OFFICIAL_SIGNING_SHA256_COLON:-}" ]; then
             printf 'Official Android APK Signing Certificate SHA-256:\n%s\n' \
               "$OFFICIAL_SIGNING_SHA256_COLON" > dist/ANDROID-SIGNING-SHA256.txt
@@ -338,6 +339,7 @@ jobs:
           name: android-arm64-v8a
           path: |
             dist/*.apk
+            dist/SHA256SUMS-android.txt
             dist/ANDROID-SIGNING-SHA256.txt
 
   release:

@@ -26,7 +26,7 @@ if (-not $env:ANDROID_HOME) {
     throw "ANDROID_HOME is not set. Or use GitHub Actions workflow '.github/workflows/build-android.yml' for cloud APK builds."
 }
 
-$CargoArgs = @("ndk", "--target", "arm64-v8a", "--platform", "26", "-o", "android/app/src/main/jniLibs", "build", "--manifest-path", "android/Cargo.toml")
+$CargoArgs = @("ndk", "--target", "arm64-v8a", "--platform", "26", "-o", "android/app/src/main/jniLibs", "build", "-p", "grimlite_android", "--manifest-path", "Cargo.toml")
 if ($Profile -eq "release") {
     $CargoArgs += "--release"
 }

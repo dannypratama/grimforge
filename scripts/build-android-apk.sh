@@ -81,8 +81,8 @@ if [[ "$SO_ONLY" -eq 0 ]]; then
             fi
             echo "==> Installing APK to connected ADB device..."
             "$ADB_BIN" install -r "$APK_PATH"
-            echo "==> Launching Grimlite Ri..."
-            "$ADB_BIN" shell am start -n com.grimlite.ri/.MainActivity
+            echo "==> Launching GrimForge..."
+            "$ADB_BIN" shell am start -n com.grimforge.client/com.grimlite.ri.MainActivity
         fi
     else
         echo "==> Note: Open $ROOT_DIR/android in Android Studio (or add Gradle wrapper) to package the APK."

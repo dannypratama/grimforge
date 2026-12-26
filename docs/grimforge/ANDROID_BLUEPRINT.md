@@ -38,8 +38,8 @@ libgrimlite_android.so (Rust ARM64 cdylib, applicationId = com.grimforge.client)
 - **Android-Safe Persistence & TLS:**
   - Storage akun & cache memakai `StorageRoot::from_path(internal_data_dir.join("grimforge"))`.
   - HTTPS memakai `reqwest` (`rustls-no-provider`) + `rustls-platform-verifier` agar CharPage, Artix Calendar, dan GitHub Release Checker bebas error SSL di Android.
-- **Zero-Setup Cloud APK Build (`.github/workflows/build-android.yml`):**
-  - Tidak perlu install Android Studio / NDK 1.5 GB di PC lokal. Cukup push ke GitHub atau klik **Run workflow** di tab *Actions* → download langsung `GrimForge-v0.10.0-android-arm64.apk` + `SHA256SUMS-android.txt`.
+- **Zero-Setup Cloud APK Build (`.github/workflows/build.yml`):**
+  - Tidak perlu install Android Studio / NDK 1.5 GB di PC lokal. Cukup push ke GitHub lalu klik **Run workflow** pada `Build GrimForge (macOS, Windows, Linux & Android)` di tab *Actions* (`build_android: true`) → download langsung `grimforge-v0.10.0-android-arm64-v8a.apk` + `SHA256SUMS-android.txt`.
   - Script lokal opsional tetap tersedia di [scripts/build-android-apk.ps1](../../scripts/build-android-apk.ps1).
 
 ---
@@ -51,5 +51,5 @@ libgrimlite_android.so (Rust ARM64 cdylib, applicationId = com.grimforge.client)
 - [x] `grimforge_ui/src/panels/mod.rs`: Notch-safe `max_dock_w` calculation.
 - [x] `android/Cargo.toml` & `android/src/lib.rs`: Thin seam wiring `GrimForgeShell::show_mobile`, `GuardedFlashHost`, `set_gbot_preparer`, Android SAF (`DOC_PICK_BOTS_FOLDER`, `DOC_PICK_GBOT_PATCH`, `DOC_SAVE_COMPILED_GBOT`), and multi-tab Maid Push.
 - [x] Branding Android: `com.grimforge.client`, `versionName = "0.10.0"`, label `GrimForge`, `GrimliteService` notification, dan 10 launcher icon PNG dari emblem resmi.
-- [x] CI Workflows: `.github/workflows/build-android.yml` & `.github/workflows/build-windows.yml` + local script `scripts/build-android-apk.ps1`.
+- [x] CI Workflow: `.github/workflows/build.yml` (Windows x64 + Android arm64-v8a defaults + SHA-256) + local scripts `scripts/build-android-apk.ps1` & `scripts/build-android-apk.sh`.
 - [x] Unit test viewport HP (`844×390dp`, `safe_left_dp = 32dp`, collapsed + expanded semua 8 panel di `en-US` & `id-ID`) lulus di `grimforge_ui`.

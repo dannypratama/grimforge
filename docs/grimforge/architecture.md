@@ -6,9 +6,9 @@ See [README.md](./README.md) for the documentation index, [glossary.md](./glossa
 
 ---
 
-## 1. Native Rust Desktop Architecture (`grimforge-client`)
+## 1. Native Rust Desktop & Android Architecture (`grimforge-client`)
 
-GrimForge runs natively inside the Rust / Ruffle (`ruffle-aqw`) / `egui` desktop client (`dannypratama/grimforge-client`, `GPL-3.0-or-later`, Windows x64 Tier-1) while keeping upstream directories (`ruffle/`, `host/`, `bot/`, `frontend/`, `android/`, `headless/`) strictly read-only:
+GrimForge runs natively inside the Rust / Ruffle (`ruffle-aqw`) / `egui` client (`dannypratama/grimforge-client`, `GPL-3.0-or-later`, Windows x64 Desktop & Android `arm64-v8a`) while keeping core upstream engines (`ruffle/`, `host/`, `bot/`, `frontend/`, `headless/`) strictly read-only:
 
 ```mermaid
 flowchart LR
@@ -60,6 +60,9 @@ flowchart LR
 | **`loadout.rs`** | `solve_loadouts()` | Solves multiplicative `max(dmgAll) × max(racial)` boost stacks across Inventory + Bank with Pareto pruning, slot-economy packing, and AC-only protection policies. |
 | **`auditor.rs`** | `audit_account()`, `render_audit_markdown()` | Estimates account age, audits Book of Lore Years Played milestones (6–15 years), enhancement gaps, missing meta classes, IoDA anti-regret picks, and Account-Aware Secrets. |
 | **`prerequisites.rs`** | `evaluate_prerequisites()` | Evaluates Endgame Tri-State Dependency Trees (`Satisfied`, `Missing`, `ManualCheck`) across levels, classes, items, reps, Legion, and story overrides. |
+| **`hard_farms.rs`** | `evaluate_hard_farms()`, `HardFarmFilter` | Hard-Farm Material Calculator (14 iconic recipes) summing Inv + Bank with OSS-05 Wiki suffix normalization and OSS-04 collection filters. |
+| **`lookup.rs`** | `build_unified_lookup()`, `render_packet_preset()` | Merges verified shops, mission quests, curated advisory IDs, and live `ProtocolRecordLog` captures (`Live-Verified` vs `Advisory`) + safe `%xt%zm%` packet presets. |
+| **`updater.rs`** | `GRIMFORGE_RELEASE_VERSION`, `parse_github_release_json()`, `parse_sha256_for_asset()` | Single Source of Truth release version, semver comparison, and `SHA256SUMS.txt` verification parser for GitHub Releases. |
 | **`war_room.rs`** | `evaluate_ultra_consumables()`, `format_lfg_callout()` | Powers the Ultra War Room: 4-player comps, consumable stock status (`Ready`, `Low`, `InBank`, `Missing`), Scroll of Enrage warnings, and 1-click LFG callouts. |
 | **`events.rs`** | `compute_est_resets()`, `parse_artix_calendar_html()`, `active_seasonal_reminders()`, `evaluate_boost_stacker()` | Deterministic AQW EST (UTC-5) Daily/Weekly reset countdowns, Artix calendar boost parser, Server × Personal 4x Boost Stacker, and monthly seasonal reminders. |
 | **`session.rs`** | `SessionMonitor`, `parse_live_packet_event()`, `evaluate_near_cap_alerts()` | AFK-aware live Gold/XP/Rep/Drop-rate telemetry, geometric CDF ETA calculations, and Gold/stack Near-Cap alerts (excluding Rank 10 classes & bank). |
@@ -76,7 +79,8 @@ flowchart LR
 
 ## 3. Native UI Shell, Async Bridge & Runtime Guards (`grimforge_ui/src/`)
 
-- **`lib.rs` (`GrimForgeShell`) & `rail.rs`:** 64px Left Rail + per-panel Compact (`480px`) / Wide (`760px`) slide-over dock hosting 8 panels (`Audit`, `Loadout`, `Party`, `Bot`, `Packets`, `Tools`, `Maid`, `Options`), Zen Mode (`Ctrl+F12`), live session packet interceptor (auto-unregistered on `Drop`), and zero-clone 60 FPS cached rendering.
+- **`lib.rs` (`GrimForgeShell`) & `rail.rs`:** Desktop (`64px`) & collapsible notch-safe Android (`74dp`) Left Rail + per-panel Compact (`480px`) / Wide (`760px`) slide-over dock hosting all 8 panels (`Audit`, `Loadout`, `Party`, `Bot`, `Packets`, `Tools`, `Maid`, `Options`), Zen Mode (`Ctrl+F12`), live session packet interceptor (auto-unregistered on `Drop`), and zero-clone 60 FPS cached rendering.
+- **`release_checker.rs`:** Non-blocking 24h TTL GitHub Release update checker with SHA-256 verification and Left Rail badge indicator (notify-only).
 - **`bridge.rs` (`FlashBridge`):**
   - One dedicated `grimforge-worker` thread per account tab with `generation` cancellation, RAII `BusyGuard` / `WorkerSlotGuard`, non-blocking `Drop`, and `wait_until` polling.
   - Hardened blocking HTTP client (`timeout(6s)`, `Policy::limited(5)`, versioned User-Agent, `2 MiB` response body cap) for optional Artix Calendar and CharPage badge fetches.
@@ -99,9 +103,10 @@ flowchart LR
 
 ---
 
-## 5. Thin Desktop Integration Seam (`app/` & `egui_ui/`)
+## 5. Thin Desktop & Android Integration Seams (`app/`, `egui_ui/`, `android/`)
 
 - `app/src/gui.rs` mounts `GrimForgeShell`, syncs localized `NavLabels`, handles native Tokio `AsyncFileDialog` requests via `mpsc`, collects multi-tab snapshots for `Party`, and pushes follower `MaidRemakeConfig` updates across tabs.
+- `android/src/lib.rs` mounts `GrimForgeShell::show_mobile` + `GuardedFlashHost` + Android SAF `.gbot` / folder pickers on top of upstream's untouched `GameActivity` / Ruffle / Vulkan / `GrimliteService` runtime (`com.grimforge.client`).
 - `egui_ui/src/lib.rs` & `egui_ui/src/bot_managers/mod.rs` expose thin inline hosting hooks (`show_nav_bar`, `show_tool_windows`, `ExternalBrand`) plus narrow-dock responsive `Explorer | Builder` and horizontal scroll fallbacks so upstream tools render cleanly in both Compact (`480px`) and Wide (`760px`) dock modes.
 
 ---
@@ -119,12 +124,14 @@ All catalog files carry explicit provenance metadata (`source`, `verified`, `ver
 | `data/secrets.json` | Account-Aware Secrets & high-ROI shortcuts with declarative ownership predicates |
 | `data/ioda-picks.json` | IoDA anti-regret rules & curated high-ROI picks filtered against owned items |
 | `data/prerequisites.json` | Tri-State Endgame Dependency Trees (Forge, Endgame Classes, +51% Weapons, Ultras) |
+| `data/hard-farms.json` | 14 iconic AQW hard-farm & merge material recipes (`OSS-03`/`04`) |
+| `data/lookup-index.json` & `data/packet-presets.json` | Curated Quest/Shop advisory lookup index (`OSS-19`) and safe QoL/crafting packet presets (`OSS-20`) |
 | `data/ultras.json` | Ultra Boss War Room 4-player comps, consumable requirements, and taunt rotation charts |
 | `data/dailies-weeklies.json` | Actionable daily/weekly checklists and one-click mission links |
 | `data/boost-ladder.json` | Damage/resource boost progression ladder |
 | `data/drop-rates.json` & `data/factions.json` | Curated drop-rate references (for Session Monitor ETA) and faction metadata |
 | `data/bot-links.json` | Curated mapping from audit/prerequisite gaps to recommended bot targets |
-| `data/missions/*.json` | 24 declarative verified Mission Specs compiled into runnable `.gbot` scripts |
+| `data/missions/*.json` | 26 declarative verified Mission Specs compiled into runnable `.gbot` scripts |
 
 ---
 
