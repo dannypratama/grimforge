@@ -70,6 +70,8 @@ mod runtime {
     const DOC_SAVE_MAID_JSON: i32 = 5;
     const DOC_PICK_PLUGIN: i32 = 6;
     const DOC_PICK_BOTS_FOLDER: i32 = 7;
+    const DOC_PICK_GBOT_PATCH: i32 = 8;
+    const DOC_SAVE_COMPILED_GBOT: i32 = 9;
 
     static GLOBAL_ENGINE_TX: OnceLock<Mutex<Option<mpsc::Sender<EngineMsg>>>> = OnceLock::new();
     static PENDING_SHARED_FILES: OnceLock<Mutex<Vec<PathBuf>>> = OnceLock::new();
@@ -474,6 +476,7 @@ mod runtime {
         player: Arc<Mutex<Player>>,
         segments: Mutex<Vec<wgpu::CommandEncoder>>,
         ui: GrimliteUi,
+        grimforge: grimforge_ui::GrimForgeShell,
         bg_accum_ms: f64,
         was_logged_in: bool,
         was_bot_running: bool,
@@ -1421,13 +1424,17 @@ mod runtime {
         };
 
         let flash_tx = engine_tx;
-        let host = Arc::new(RuffleFlashHost::new(
+        let raw_host = Arc::new(RuffleFlashHost::new(
             std::thread::current().id(),
             move |req| {
                 flash_tx
                     .send(EngineMsg::FlashCall(tab_id, req))
                     .map_err(|_| "android engine closed".to_string())
             },
+        ));
+        let host = Arc::new(grimforge_ui::guarded_host::GuardedFlashHost::new(
+            raw_host,
+            bot.clone(),
         ));
         bot.set_host(host);
 
@@ -1444,12 +1451,29 @@ mod runtime {
 
         let mut ui = build_android_grimlite_ui(app, tab_id, bot.clone(), mobile_perf);
         ui.set_mobile_left_inset(safe_left_dp(ppp));
+        let prep_bot = bot.clone();
+        ui.set_gbot_preparer(Some(Arc::new(move |name, raw| {
+            grimforge_ui::gbot_gate::prepare_gbot_for_bot(&prep_bot, name, raw, None).map(
+                |prepared| {
+                    let status_note = prepared.status_note();
+                    grimlite_egui::PreparedGbotPayload {
+                        json: prepared.json,
+                        status_note,
+                    }
+                },
+            )
+        })));
+        let grimforge = grimforge_ui::GrimForgeShell::new_with_storage(
+            bot.clone(),
+            grimforge_ui::StorageRoot::from_path(data_dir.join("grimforge")),
+        );
         AndroidTab {
             id: tab_id,
             bot,
             player,
             segments,
             ui,
+            grimforge,
             bg_accum_ms: 0.0,
             was_logged_in: false,
             was_bot_running: false,
@@ -1555,6 +1579,168 @@ mod runtime {
             .with_plugin_dialog(Some(pick_plugin))
             .with_bots_folder_dialog(Some(pick_bots_folder))
             .with_mobile_perf(mobile_perf)
+            .with_external_theme()
+            .with_external_brand(grimlite_egui::ExternalBrand::new(
+                grimforge_ui::brand::emblem_color_image(),
+                grimforge_ui::brand::wordmark_color_image(),
+                "About GrimForge",
+            ))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_grimforge_mobile_frame(
+        app: &AndroidApp,
+        egui_ctx: &Context,
+        ui: &mut egui::Ui,
+        tabs: &mut [AndroidTab],
+        active_idx: usize,
+        tab_descriptors: &[TabDescriptor],
+        active_id: u64,
+        scale_factor: f32,
+        rail_collapsed: &mut bool,
+    ) -> TabBarAction {
+        let needs_party = tabs
+            .get(active_idx)
+            .is_some_and(|t| t.grimforge.needs_party_snapshots());
+        let all_tab_snapshots: Vec<Arc<grimforge_core::NormalizedSnapshot>> = if needs_party {
+            tabs.iter()
+                .filter_map(|t| t.grimforge.synced_snapshot())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mobile_tabs: Vec<grimforge_ui::MobileTabInfo> = tab_descriptors
+            .iter()
+            .map(|d| {
+                let low_res = tabs
+                    .iter()
+                    .find(|t| t.id == d.id)
+                    .is_some_and(|t| t.bot.options.is_low_resource_mode());
+                grimforge_ui::MobileTabInfo {
+                    id: d.id,
+                    label: d.label.clone(),
+                    bot_running: d.bot_running,
+                    low_resource: low_res,
+                }
+            })
+            .collect();
+
+        let Some(tab) = tabs.get_mut(active_idx) else {
+            return TabBarAction::None;
+        };
+        let mobile_out = tab.grimforge.show_mobile(
+            egui_ctx,
+            ui,
+            &mobile_tabs,
+            active_id,
+            safe_left_dp(scale_factor),
+            rail_collapsed,
+            &all_tab_snapshots,
+        );
+        tab.ui.set_docked_tool(mobile_out.shell.hosted_tool);
+        tab.ui.show_tool_windows(egui_ctx);
+
+        if let Some(req) = mobile_out.shell.gbot_dialog_request {
+            match req {
+                grimforge_ui::GbotDialogRequest::PickForPatch => {
+                    jni_open_document(
+                        app,
+                        active_id,
+                        DOC_PICK_GBOT_PATCH,
+                        "application/json\napplication/octet-stream\ntext/plain\n*/*",
+                    );
+                }
+                grimforge_ui::GbotDialogRequest::SaveCompiled {
+                    suggested_name,
+                    contents,
+                } => {
+                    jni_save_document(
+                        app,
+                        active_id,
+                        DOC_SAVE_COMPILED_GBOT,
+                        "application/x-gbot",
+                        &suggested_name,
+                        &contents,
+                    );
+                }
+            }
+        }
+
+        if !mobile_out.shell.apply_maid_configs.is_empty() {
+            let mut report = grimforge_ui::MaidPushReport::default();
+            for (target_user, maid_cfg) in mobile_out.shell.apply_maid_configs {
+                let mut found = false;
+                let mut logged_in_match = false;
+                for t in tabs.iter() {
+                    let snap = t.bot.player_snapshot();
+                    if snap.username.eq_ignore_ascii_case(&target_user) {
+                        found = true;
+                        if !snap.logged_in {
+                            continue;
+                        }
+                        logged_in_match = true;
+                        t.bot.maid.update_config(|cfg| {
+                            cfg.target = maid_cfg.Target.clone();
+                            cfg.skill_list = maid_cfg.SkillList.clone();
+                            cfg.safe_skill_list = maid_cfg.SafeSkillList.clone();
+                            cfg.relog_delay = maid_cfg.RelogDelay;
+                            cfg.skill_delay = maid_cfg.SkillDelay;
+                            cfg.safe_skill_hp = u32::from(maid_cfg.SafeSkillHP);
+                            cfg.anti_counter = maid_cfg.AntiCounter;
+                            cfg.copy_walk = maid_cfg.CopyWalk;
+                            cfg.wait_skill = maid_cfg.WaitSkill;
+                            cfg.stop_failed_goto = maid_cfg.StopFailedGoto;
+                            cfg.stop_failed_goto_limit = u32::from(maid_cfg.StopFailedGotoLimit);
+                            cfg.safe_skill = maid_cfg.SafeSkill;
+                            cfg.party_cmd = maid_cfg.PartyCmd;
+                            cfg.use_smart_combat = maid_cfg.UseSmartCombat;
+                        });
+                        report.updated.push(target_user.clone());
+                        break;
+                    }
+                }
+                if !found {
+                    report.not_found.push(target_user);
+                } else if !logged_in_match {
+                    report.not_logged_in.push(target_user);
+                }
+            }
+            if let Some(active_tab) = tabs.get(active_idx) {
+                active_tab.grimforge.report_maid_push_result(&report);
+            }
+        }
+
+        if mobile_out.new_tab {
+            TabBarAction::NewTab
+        } else if let Some(id) = mobile_out.switch_tab {
+            TabBarAction::Switch(id)
+        } else if let Some(id) = mobile_out.close_tab {
+            TabBarAction::Close(id)
+        } else if let Some(id) = mobile_out.toggle_low_resource {
+            TabBarAction::ToggleLowResource(id)
+        } else {
+            TabBarAction::None
+        }
+    }
+
+    fn copy_gbot_tree_recursive(src: &Path, dst: &Path) {
+        let _ = std::fs::create_dir_all(dst);
+        let Ok(entries) = std::fs::read_dir(src) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            let target = dst.join(entry.file_name());
+            if p.is_dir() {
+                copy_gbot_tree_recursive(&p, &target);
+            } else if p
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("gbot") || e.eq_ignore_ascii_case("csv"))
+            {
+                let _ = std::fs::copy(&p, &target);
+            }
+        }
     }
 
     fn jni_open_document_tree(app: &AndroidApp, tab_id: u64, kind: i32) {
@@ -2712,15 +2898,17 @@ mod runtime {
             // Flash text input uses Kotlin's native `NativeTextFieldBar` docked directly above the
             // soft keyboard (`GameField::sync`), never taking space at the top of the Flash viewport.
             let mut full_output = egui_ctx.run_ui(raw_input, |ui| {
-                if let Some(tab) = tabs.get_mut(*active_idx) {
-                    tab_action = tab.ui.show_mobile(
-                        egui_ctx,
-                        ui,
-                        tab_descriptors,
-                        active_id,
-                        rail_collapsed,
-                    );
-                }
+                tab_action = render_grimforge_mobile_frame(
+                    app,
+                    egui_ctx,
+                    ui,
+                    tabs,
+                    *active_idx,
+                    tab_descriptors,
+                    active_id,
+                    scale_factor,
+                    rail_collapsed,
+                );
             });
 
             let pending_key_actions = tabs
@@ -2923,15 +3111,17 @@ mod runtime {
                     vp.native_pixels_per_point = Some(scale_factor);
                 }
                 let switched_output = egui_ctx.run_ui(switched_input, |ui| {
-                    if let Some(tab) = tabs.get_mut(*active_idx) {
-                        let _ = tab.ui.show_mobile(
-                            egui_ctx,
-                            ui,
-                            tab_descriptors,
-                            new_active_id,
-                            rail_collapsed,
-                        );
-                    }
+                    let _ = render_grimforge_mobile_frame(
+                        app,
+                        egui_ctx,
+                        ui,
+                        tabs,
+                        *active_idx,
+                        tab_descriptors,
+                        new_active_id,
+                        scale_factor,
+                        rail_collapsed,
+                    );
                 });
                 full_output
                     .textures_delta
@@ -3651,7 +3841,31 @@ mod runtime {
                                 DOC_PICK_GBOT => tab.ui.apply_picked_gbot(&picked),
                                 DOC_PICK_MAID_JSON => tab.ui.apply_picked_maid_json(&picked),
                                 DOC_PICK_PLUGIN => tab.ui.apply_picked_plugin(&picked),
-                                DOC_PICK_BOTS_FOLDER => tab.ui.apply_picked_bots_folder(&picked),
+                                DOC_PICK_BOTS_FOLDER => {
+                                    tab.ui.apply_picked_bots_folder(&picked);
+                                    let persistent_pack =
+                                        data_dir.join("grimforge").join("community-pack");
+                                    let _ = std::fs::remove_dir_all(&persistent_pack);
+                                    copy_gbot_tree_recursive(&picked, &persistent_pack);
+                                    tab.grimforge.set_custom_bot_pack_path(Some(
+                                        persistent_pack.display().to_string(),
+                                    ));
+                                }
+                                DOC_PICK_GBOT_PATCH => {
+                                    let file_name = picked
+                                        .file_name()
+                                        .and_then(|n| n.to_str())
+                                        .unwrap_or("patched.gbot")
+                                        .to_string();
+                                    let result =
+                                        std::fs::read_to_string(&picked).map_err(|e| e.to_string());
+                                    let _ = tab.grimforge.dialog_event_sender().send(
+                                        grimforge_ui::GbotDialogEvent::PickedForPatch {
+                                            file_name,
+                                            result,
+                                        },
+                                    );
+                                }
                                 _ => {}
                             }
                             *ui_dirty = true;
@@ -3673,6 +3887,13 @@ mod runtime {
                         match kind {
                             DOC_SAVE_GBOT => tab.ui.notify_saved_gbot(&saved_name),
                             DOC_SAVE_MAID_JSON => tab.ui.notify_saved_maid_json(&saved_name),
+                            DOC_SAVE_COMPILED_GBOT => {
+                                let _ = tab.grimforge.dialog_event_sender().send(
+                                    grimforge_ui::GbotDialogEvent::SavedCompiled {
+                                        result: Ok(saved_name.clone()),
+                                    },
+                                );
+                            }
                             _ => {}
                         }
                         *ui_dirty = true;

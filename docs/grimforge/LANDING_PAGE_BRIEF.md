@@ -18,7 +18,7 @@
 | **GitHub Releases (Download CTA)** | `https://github.com/dannypratama/grimforge-client/releases/latest` |
 | **Lisensi** | `GNU GPL-3.0-or-later` |
 | **Upstream & Credits Wajib** | Built on [**Grimlite Ri**](https://github.com/Froztt13/Grimlite-Ri) (`Froztt13`), [**ruffle-aqw**](https://github.com/muktiarafi/ruffle-aqw), [**Ruffle**](https://ruffle.rs), `egui` & `wgpu`. *Not affiliated with Artix Entertainment, LLC.* |
-| **Platform Status** | **Windows x64 (`GrimForge.exe`)** — Tier-1 Official Release · **GrimForge Android** — *Coming Soon* (in active roadmap) · macOS/Linux — Build from source |
+| **Platform Status** | **Windows x64 (`GrimForge.exe`)** — Official Release · **Android (`arm64-v8a` APK, `com.grimforge.client`)** — Full Native Suite Ready (Cloud CI Build) · macOS/Linux — Build from source |
 
 ### Aset Brand Resmi (di Repo Ini)
 Salin file berikut ke folder `public/assets/` pada project Landing Page:
@@ -128,7 +128,7 @@ Kelompokkan di Landing Page menjadi **6 Pilar Utama** agar mudah dipindai pengun
 5. **Deep-Dive Spotlight ("Built for Real AQW Grinders"):** 3 kartu perbandingan masalah vs solusi GrimForge (*"Stuck checking 500 Bank items?" → 1-Click Boost & Material Solver*, *"Public bots overwriting your settings?" → Validator 2.0 + Options Guard*, *"Messy Ultra Boss rooms?" → Ultra War Room + Taunt Charts*).
 6. **Platform & Roadmap Strip:**
    - **Windows x64 Desktop (`v0.10.0`)** — *Available Now* (Download + Quickstart 3 langkah: Extract → Run `GrimForge.exe` → Click Sync).
-   - **GrimForge Android** — *Coming Soon* (Native Rust `grimforge_core` port + Touch UI).
+   - **GrimForge Android (`v0.10.0` arm64-v8a APK)** — *Full Native Suite* (All 8 panels, Collapsible Touch Rail, SAF `.gbot` Pack Support, Foreground Keep-Alive, Side-by-side install `com.grimforge.client`).
    - **macOS / Linux** — *Build from Source* (link ke GitHub build instructions).
 7. **FAQ Section (Accordion Clean):**
    - Apakah butuh Adobe Flash Player? (Tidak, sudah tertanam Ruffle AQW).

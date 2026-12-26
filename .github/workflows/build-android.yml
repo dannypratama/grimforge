@@ -1,0 +1,78 @@
+name: Build GrimForge Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+    paths:
+      - 'grimforge_core/**'
+      - 'grimforge_ui/**'
+      - 'data/**'
+      - 'android/**'
+      - 'egui_ui/**'
+      - '.github/workflows/build-android.yml'
+
+jobs:
+  android-arm64:
+    name: Android arm64-v8a APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Rust toolchain (aarch64-linux-android)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install Android NDK 28.2.13676358
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: android-arm64
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build libgrimlite_android.so (arm64-v8a)
+        run: |
+          cargo ndk \
+            --target arm64-v8a \
+            --platform 26 \
+            -o android/app/src/main/jniLibs \
+            build --manifest-path android/Cargo.toml --release
+
+      - name: Assemble Android Release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease
+
+      - name: Package APK & SHA-256 Checksum
+        run: |
+          VERSION="${GITHUB_REF_NAME:-v0.10.0}"
+          mkdir -p release-artifacts
+          APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          APK_NAME="GrimForge-${VERSION}-android-arm64.apk"
+          cp "$APK_SRC" "release-artifacts/${APK_NAME}"
+          (cd release-artifacts && sha256sum "${APK_NAME}" > "SHA256SUMS-android.txt")
+          cat "release-artifacts/SHA256SUMS-android.txt"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: grimforge-android-arm64
+          path: release-artifacts/*

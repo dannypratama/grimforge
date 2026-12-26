@@ -12,6 +12,8 @@ crate-type = ["cdylib"]
 workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
+grimforge_core = { path = "../grimforge_core" }
+grimforge_ui = { path = "../grimforge_ui" }
 grimlite_bot = { path = "../bot" }
 grimlite_frontend = { path = "../frontend", features = ["wgpu"] }
 grimlite_egui = { path = "../egui_ui" }

@@ -333,7 +333,7 @@ pub fn show_dock_panel(
     }
 
     let content_rect = ctx.content_rect();
-    let max_dock_w = (content_rect.width() - rail_rect.width() - 16.0).max(280.0);
+    let max_dock_w = (content_rect.right() - rail_rect.right() - 8.0).max(260.0);
     let desired_w = if *wide_mode {
         DOCK_WIDTH_WIDE
     } else {

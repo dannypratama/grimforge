@@ -2432,6 +2432,8 @@ dependencies = [
  "egui",
  "egui-wgpu",
  "futures",
+ "grimforge_core",
+ "grimforge_ui",
  "grimlite_bot",
  "grimlite_egui",
  "grimlite_frontend",

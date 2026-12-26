@@ -20,7 +20,7 @@ pub use bridge::{
 };
 pub use i18n::{Locale, Strings, strings};
 pub use panels::{DOCK_WIDTH_COMPACT, DOCK_WIDTH_WIDE};
-pub use rail::{RAIL_WIDTH, RailPanel};
+pub use rail::{MOBILE_RAIL_WIDTH, RAIL_WIDTH, RailPanel};
 pub use storage::{
     BotRecoveryMetadata, CHARPAGE_CACHE_TTL_HOURS, QuickLoadBotEntry, StorageRoot, account_key,
     scan_quick_load_bots,
@@ -109,6 +109,25 @@ pub struct MaidPushReport {
     pub failed: Vec<String>,
 }
 
+/// Lightweight tab descriptor passed into [`GrimForgeShell::show_mobile`] for the mobile tab switcher.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MobileTabInfo {
+    pub id: u64,
+    pub label: String,
+    pub bot_running: bool,
+    pub low_resource: bool,
+}
+
+/// Frame output emitted by [`GrimForgeShell::show_mobile`] for the Android runtime.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MobileShellOutput {
+    pub shell: ShellOutput,
+    pub switch_tab: Option<u64>,
+    pub new_tab: bool,
+    pub close_tab: Option<u64>,
+    pub toggle_low_resource: Option<u64>,
+}
+
 /// Frame output emitted by [`GrimForgeShell::show`] for the host desktop app to handle.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ShellOutput {
@@ -143,6 +162,7 @@ pub struct GrimForgeShell {
     active_panel: RailPanel,
     dock_open: bool,
     dock_pinned: bool,
+    mobile_tabs_open: bool,
     panel_wide_modes: [bool; 8],
     zen_mode: bool,
     dock_open_before_zen: bool,
@@ -181,6 +201,12 @@ impl Drop for GrimForgeShell {
 
 impl GrimForgeShell {
     pub fn new(bot: Arc<Bot>) -> Self {
+        Self::new_with_storage(bot, StorageRoot::default_os())
+    }
+
+    /// Creates a GrimForge shell backed by an explicit [`StorageRoot`]
+    /// (used on Android to store account state inside `internal_data_path`).
+    pub fn new_with_storage(bot: Arc<Bot>, storage: StorageRoot) -> Self {
         let (dialog_tx, dialog_rx) = mpsc::channel();
         let (session_tx, session_rx) = mpsc::sync_channel(512);
         let session_epoch = Instant::now();
@@ -190,7 +216,7 @@ impl GrimForgeShell {
         });
         bot.capture
             .add_interceptor(Arc::clone(&session_interceptor));
-        let bridge = FlashBridge::for_bot(Arc::clone(&bot));
+        let bridge = FlashBridge::for_bot_with_storage(Arc::clone(&bot), storage);
         let release_checker = release_checker::ReleaseChecker::new(bridge.storage().clone());
         Self {
             bot,
@@ -202,6 +228,7 @@ impl GrimForgeShell {
             active_panel: RailPanel::Audit,
             dock_open: false,
             dock_pinned: false,
+            mobile_tabs_open: false,
             panel_wide_modes: RailPanel::ALL.map(RailPanel::default_wide_dock),
             zen_mode: false,
             dock_open_before_zen: false,
@@ -221,6 +248,20 @@ impl GrimForgeShell {
             notified_inv_near_cap: HashSet::new(),
             toasts: VecDeque::new(),
             server_boosts_boot_fetched: false,
+        }
+    }
+
+    /// Updates the custom external `.gbot` pack folder (e.g. from Android SAF folder picker)
+    /// and schedules an immediate Smart Bot Library rescan.
+    pub fn set_custom_bot_pack_path(&mut self, path: Option<String>) {
+        self.state.preferences.bot_pack_path = path;
+        self.state.quick_load_scanned = false;
+        let user = self.state.preferences.username.clone();
+        if !user.trim().is_empty() && user != "unknown" {
+            let _ = self
+                .bridge
+                .storage()
+                .save_preferences(&user, &self.state.preferences);
         }
     }
 
@@ -840,6 +881,265 @@ impl GrimForgeShell {
         self.drain_and_show_toasts(ctx);
 
         output
+    }
+
+    /// Touch-friendly mobile/Android entry point hosting the full 8-panel GrimForge suite,
+    /// collapsible punch-hole-safe Left Rail, multi-tab account switcher, and inline tool hosting.
+    #[allow(clippy::too_many_arguments)]
+    pub fn show_mobile(
+        &mut self,
+        ctx: &Context,
+        egui_ui: &mut Ui,
+        tabs: &[MobileTabInfo],
+        active_tab_id: u64,
+        safe_left_dp: f32,
+        rail_collapsed: &mut bool,
+        all_tab_snapshots: &[Arc<NormalizedSnapshot>],
+    ) -> MobileShellOutput {
+        if !self.visuals_applied {
+            theme::apply_aqw_visuals(ctx);
+            self.visuals_applied = true;
+        }
+
+        self.poll_dialog_events();
+        self.poll_background_automation(ctx);
+        #[cfg(not(test))]
+        self.release_checker.maybe_auto_check(ctx.clone());
+
+        let mut mobile_out = MobileShellOutput::default();
+        let s = strings(self.locale);
+
+        if *rail_collapsed {
+            self.dock_open = false;
+            self.mobile_tabs_open = false;
+            let any_active = self.bot.runner.is_running()
+                || self.bot.auto_attack.is_running()
+                || self.bot.maid.is_running()
+                || tabs.iter().any(|t| t.bot_running);
+            if rail::show_mobile_collapsed_handle(ctx, safe_left_dp, any_active) {
+                *rail_collapsed = false;
+            }
+            brand::show_about_modal(ctx, &mut self.show_about, &mut self.brand_textures, s);
+            self.drain_and_show_toasts(ctx);
+            return mobile_out;
+        }
+
+        let was_open = self.dock_open;
+        let rail_event = rail::show_mobile_left_rail(
+            egui_ui,
+            self.active_panel,
+            self.dock_open,
+            self.mobile_tabs_open,
+            tabs.len().max(1),
+            self.release_checker.has_update_badge(),
+            safe_left_dp,
+            self.locale,
+            s,
+        );
+
+        if rail_event.collapse_rail {
+            *rail_collapsed = true;
+            self.dock_open = false;
+            self.mobile_tabs_open = false;
+            brand::show_about_modal(ctx, &mut self.show_about, &mut self.brand_textures, s);
+            self.drain_and_show_toasts(ctx);
+            return mobile_out;
+        }
+        if rail_event.toggle_tabs_popover {
+            self.mobile_tabs_open = !self.mobile_tabs_open;
+            if self.mobile_tabs_open {
+                self.dock_open = false;
+            }
+        }
+        if rail_event.trigger_sync {
+            actions::sync(
+                ctx,
+                &self.bot,
+                self.catalog.as_ref(),
+                &self.bridge,
+                &self.state,
+            );
+        }
+        if rail_event.open_about {
+            self.show_about = true;
+        }
+        if let Some(panel) = rail_event.clicked_panel {
+            self.mobile_tabs_open = false;
+            self.select_panel(panel);
+        }
+        if rail_event.open_codex {
+            self.mobile_tabs_open = false;
+            let already_on_codex = self.dock_open
+                && self.active_panel == RailPanel::Options
+                && self.state.options_sub_tab == panels::OptionsSubTab::Guide;
+            if already_on_codex {
+                self.dock_open = false;
+            } else {
+                self.active_panel = RailPanel::Options;
+                self.state.options_sub_tab = panels::OptionsSubTab::Guide;
+                self.dock_open = true;
+            }
+        }
+        if let Some(next_locale) = rail_event.switch_locale {
+            self.locale = next_locale;
+            mobile_out.shell.requested_locale = Some(next_locale);
+        }
+
+        // Compact mobile multi-tab switcher popover right beside the rail
+        let mut tabs_rect: Option<Rect> = None;
+        if self.mobile_tabs_open {
+            let pop_origin = egui::pos2(
+                rail_event.rail_rect.right() + 4.0,
+                rail_event.rail_rect.top() + 6.0,
+            );
+            let resp = Area::new(Id::new("grimforge_mobile_tabs_popover"))
+                .order(Order::Foreground)
+                .fixed_pos(pop_origin)
+                .interactable(true)
+                .show(ctx, |ui| {
+                    egui::Frame::new()
+                        .fill(AqwPalette::BG_CHROME)
+                        .stroke(Stroke::new(1.5, AqwPalette::GOLD_TRIM))
+                        .corner_radius(CornerRadius::same(4))
+                        .inner_margin(Margin::same(8))
+                        .show(ui, |ui| {
+                            ui.set_min_width(220.0);
+                            ui.set_max_width(270.0);
+                            ui.spacing_mut().item_spacing.y = 5.0;
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(s.nav_accounts)
+                                        .size(12.0)
+                                        .strong()
+                                        .color(AqwPalette::GOLD_SOFT),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if aqw_primary_btn(ui, "+ Tab", 22.0).clicked() {
+                                            mobile_out.new_tab = true;
+                                            self.mobile_tabs_open = false;
+                                        }
+                                    },
+                                );
+                            });
+                            for tab in tabs {
+                                let is_active = tab.id == active_tab_id;
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    let lbl = if tab.bot_running {
+                                        format!("{} (Bot)", tab.label)
+                                    } else {
+                                        tab.label.clone()
+                                    };
+                                    if aqw_secondary_btn(ui, &lbl, is_active, 24.0).clicked() {
+                                        mobile_out.switch_tab = Some(tab.id);
+                                        self.mobile_tabs_open = false;
+                                    }
+                                    if aqw_secondary_btn(ui, "Eco", tab.low_resource, 24.0)
+                                        .clicked()
+                                    {
+                                        mobile_out.toggle_low_resource = Some(tab.id);
+                                    }
+                                    if tabs.len() > 1
+                                        && aqw_secondary_btn(ui, "X", false, 24.0).clicked()
+                                    {
+                                        mobile_out.close_tab = Some(tab.id);
+                                        self.mobile_tabs_open = false;
+                                    }
+                                });
+                            }
+                        });
+                });
+            tabs_rect = Some(resp.response.rect);
+        }
+
+        let opened_this_frame = !was_open && self.dock_open;
+        let s = strings(self.locale);
+        // Default mobile panels to compact unless the user explicitly toggles Wide on tablets.
+        let mut mobile_wide =
+            self.panel_wide_modes[self.active_panel.index()] && ctx.content_rect().width() >= 920.0;
+        let dock_rect = panels::show_dock_panel(
+            ctx,
+            rail_event.rail_rect,
+            &self.bot,
+            self.catalog.as_ref(),
+            &self.bridge,
+            &self.release_checker,
+            all_tab_snapshots,
+            &mut self.state,
+            self.active_panel,
+            &mut mobile_wide,
+            &mut self.dock_pinned,
+            &mut self.dock_open,
+            self.locale,
+            s,
+            &mut mobile_out.shell,
+        );
+        if ctx.content_rect().width() >= 920.0 {
+            self.panel_wide_modes[self.active_panel.index()] = mobile_wide;
+        }
+
+        if let Some(next_panel) = mobile_out.shell.switch_panel.take() {
+            self.active_panel = next_panel;
+            self.dock_open = true;
+        }
+        if let Some(sub_tab) = mobile_out.shell.switch_options_sub_tab.take() {
+            self.active_panel = RailPanel::Options;
+            self.state.options_sub_tab = sub_tab;
+            self.dock_open = true;
+        }
+
+        let floating_child_active = ctx
+            .data(|d| d.get_temp::<u64>(Id::new("grimlite_floating_child_pass")))
+            .is_some_and(|pass| ctx.cumulative_pass_nr().saturating_sub(pass) <= 1);
+        if (self.dock_open || self.mobile_tabs_open)
+            && !self.dock_pinned
+            && !opened_this_frame
+            && !self.show_about
+            && !floating_child_active
+            && !egui::Popup::is_any_open(ctx)
+        {
+            let pressed_pos = ctx.input(|i| {
+                if i.pointer.any_pressed() {
+                    i.pointer.interact_pos()
+                } else {
+                    None
+                }
+            });
+            let tapped_outside = pressed_pos.is_some_and(|pos| {
+                let hit_other_egui_window = ctx
+                    .layer_id_at(pos)
+                    .is_some_and(|layer| layer.order >= Order::Middle);
+                !rail_event.rail_rect.contains(pos)
+                    && dock_rect.is_none_or(|r| !r.contains(pos))
+                    && tabs_rect.is_none_or(|r| !r.contains(pos))
+                    && !hit_other_egui_window
+            });
+            if tapped_outside {
+                self.dock_open = false;
+                self.mobile_tabs_open = false;
+                mobile_out.shell.hosted_tool = None;
+            }
+        }
+
+        if !self.dock_open {
+            mobile_out.shell.hosted_tool = None;
+        }
+        if mobile_out.shell.open_protocol_recorder {
+            self.active_panel = RailPanel::Tools;
+            self.state.tools_sub_tab = panels::ToolsSubTab::Loaders;
+            self.state.protocol_recorder_expanded = true;
+            self.dock_open = true;
+        }
+        if mobile_out.shell.open_about {
+            self.show_about = true;
+        }
+
+        brand::show_about_modal(ctx, &mut self.show_about, &mut self.brand_textures, s);
+        self.drain_and_show_toasts(ctx);
+
+        mobile_out
     }
 
     fn evaluate_and_notify_near_cap(&mut self, live_gold: Option<i64>) {
@@ -1778,6 +2078,84 @@ mod tests {
                             "Inline host slot {slot_rect:?} overlapped the 24px dock footer for {panel:?}"
                         );
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn mobile_mode_renders_all_eight_panels_and_collapsed_handle_on_phone_viewport() {
+        let fixture = include_str!("../../tests/fixtures/veteran-mid.raw.json");
+        let raw: RawTelemetryBundle = serde_json::from_str(fixture).unwrap();
+        let catalog = embedded_catalog().unwrap();
+        let prefs = AccountPreferences::for_username("veteran_hero");
+        let dir = tempfile::tempdir().unwrap();
+        let mut shell = GrimForgeShell::new_with_storage(
+            Bot::new(),
+            StorageRoot::from_path(dir.path().to_path_buf()),
+        );
+        shell.bridge().load_raw_bundle(
+            &raw,
+            &NormalizeOptions {
+                captured_at: "2026-12-26T00:00:00Z".to_string(),
+                char_page_badges: vec!["11 Years Played".to_string()],
+            },
+            catalog,
+            &prefs,
+        );
+
+        let ctx = egui::Context::default();
+        let phone = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(844.0, 390.0));
+        let tabs = vec![MobileTabInfo {
+            id: 1,
+            label: "veteran_hero".to_string(),
+            bot_running: false,
+            low_resource: false,
+        }];
+
+        // 1. Collapsed state leaves game canvas clear and renders only the edge handle.
+        let mut collapsed = true;
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(phone),
+                ..Default::default()
+            },
+            |ui| {
+                let res = shell.show_mobile(&ctx, ui, &tabs, 1, 32.0, &mut collapsed, &[]);
+                assert!(res.shell.hosted_tool.is_none());
+            },
+        );
+        out.textures_delta.clear();
+        assert!(collapsed);
+
+        // 2. Expanded state with 32dp punch-hole inset renders every panel cleanly within phone width.
+        collapsed = false;
+        for locale in ["en-US", "id-ID"] {
+            shell.sync_locale_tag(locale);
+            for panel in RailPanel::ALL {
+                shell.select_panel(panel);
+                let mut mobile_res = MobileShellOutput::default();
+                let mut out = ctx.run_ui(
+                    egui::RawInput {
+                        screen_rect: Some(phone),
+                        ..Default::default()
+                    },
+                    |ui| {
+                        mobile_res =
+                            shell.show_mobile(&ctx, ui, &tabs, 1, 32.0, &mut collapsed, &[]);
+                    },
+                );
+                out.textures_delta.clear();
+
+                if let Some((_, slot_rect)) = mobile_res.shell.hosted_tool {
+                    assert!(
+                        slot_rect.left() >= MOBILE_RAIL_WIDTH + 32.0 - 2.0,
+                        "Mobile slot overlapped punch-hole + rail: {slot_rect:?}"
+                    );
+                    assert!(
+                        slot_rect.right() <= phone.right() + 1.0,
+                        "Mobile slot overflowed phone width: {slot_rect:?}"
+                    );
                 }
             }
         }

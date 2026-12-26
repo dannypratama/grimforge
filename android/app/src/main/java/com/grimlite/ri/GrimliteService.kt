@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class GrimliteService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
-    private var currentTitle: String = "Grimlite Ri"
+    private var currentTitle: String = "GrimForge"
     private var currentText: String = "Connected in background"
     private var currentHasBots: Boolean = false
 
@@ -32,10 +32,10 @@ class GrimliteService : Service() {
         nm.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Grimlite Ri Background Session",
+                "GrimForge Background Session",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Keeps Grimlite Ri game connections and bots active while in the background"
+                description = "Keeps GrimForge AQW game connections and bots active while in the background"
                 setShowBadge(false)
             },
         )

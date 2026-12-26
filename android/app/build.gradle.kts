@@ -52,11 +52,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.grimlite.ri"
+        applicationId = "com.grimforge.client"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.7.2"
+        versionCode = 1000
+        versionName = "0.10.0"
         buildConfigField("String", "OFFICIAL_SIGNING_SHA256", "\"$officialSigningSha256\"")
         ndk {
             abiFilters += listOf("arm64-v8a")

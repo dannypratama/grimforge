@@ -1,0 +1,55 @@
+# GrimForge Android — Native Full-Suite Mobile Blueprint
+
+**Status:** `COMPLETED — Full v0.10 Suite Integrated (Cloud APK CI Ready)`
+**Tanggal:** 2026-12-26
+**Target:** Menghadirkan **100% fitur GrimForge v0.10** secara native di Android (`arm64-v8a`, `com.grimforge.client`, Android 8.0+ / API 26+) dengan seam tipis di atas runtime upstream `android/` (`GameActivity` + `wgpu` + `Ruffle AQW` + `GrimliteService` Foreground Keep-Alive).
+
+---
+
+## 1. Arsitektur Native Android (Zero WebView, Zero Feature Compromises)
+
+```text
+Kotlin Shell (MainActivity / GameActivity + GrimliteService Keep-Alive + SAF File Picker)
+        │  JNI / android-activity
+        ▼
+libgrimlite_android.so (Rust ARM64 cdylib, applicationId = com.grimforge.client)
+  ├── Ruffle AQW + wgpu (Vulkan / OpenGL ES, 64MB texture cap, thermal/battery guard)
+  ├── grimlite_bot + GuardedFlashHost (Options Guard + Tiered Auto-Relogin)
+  ├── grimforge_core (100% Pure Rust — zero changes for ARM64)
+  └── grimforge_ui::GrimForgeShell::show_mobile (74dp collapsible Left Rail + Touch Dock)
+```
+
+### Fitur Lengkap yang Tersedia di GrimForge Android
+- **Semua 8 Panel GrimForge v0.10:**
+  1. **Audit:** 1-Click Sync + Silent Bank, Book of Lore, IoDA Advisor, Today in AQW (EST Reset + Live Server Boosts 4x Stacker), Daily Hub, Tri-State Dependency Tree (21 target), **Hard-Farm Material Calculator (14 target)** + Collection Filters, Builder (26 misi + AI Bridge).
+  2. **Loadout:** Multiplicative Boost Stack Solver, Prepare & Equip, Safe AC-Only Sweep, 19 Forge Advisor + Verified Auto-Enhance.
+  3. **Party:** Standalone Ultra War Room + Taunt Rotation Charts + LFG Callout + Multi-Tab Maid Remake Push (dengan mobile tab switcher `+ Tab` / `Eco` / `Close`).
+  4. **Bot:** Smart Bot Library (terhubung langsung ke Android SAF folder picker `DOC_PICK_BOTS_FOLDER`), `Auto-Adapt to My Account`, Validator 2.0 + Normalizer, Smart Story Resume, Options Guard, Tiered Auto-Relogin, Live Farm Monitor, + inline Bot Manager.
+  5. **Packets:** Sniffer, Spammer, Tamperer, dan sub-tab **Presets** (`OSS-20`).
+  6. **Tools:** Precision Fast Travel + Private Room, Live Protocol Recorder, **Quest & Shop ID Lookup (`OSS-19`)**, Floating Keys, Accounts, Plugins, Cosmetics, Smart Combat, Logs.
+  7. **Maid:** Kontrol penuh Maid Remake.
+  8. **Options:** Gameplay Presets, GrimForge Settings + 19 Forge + GitHub Release Notifier (+ SHA-256), **GrimForge Codex (10 bab EN/ID)**, dan Advanced Game + Mobile GPU/Vulkan Performance Settings.
+
+---
+
+## 2. Keputusan Desain Mobile Khusus
+- **Collapsible Punch-Hole-Safe Left Rail (`74dp` + `safe_left_dp`):** Ketika dilipat (`<`), hanya menyisakan handle kecil `24×74dp` di tepi layar (dengan indikator hijau saat Bot/Maid/AA aktif) sehingga canvas AQW 100% fullscreen.
+- **Side-by-Side Install Safety:** `applicationId = "com.grimforge.client"` sementara `namespace = "com.grimlite.ri"` dipertahankan agar seluruh binding JNI upstream tetap 100% utuh dan GrimForge bisa terpasang berdampingan dengan Grimlite Ri di HP yang sama.
+- **Android-Safe Persistence & TLS:**
+  - Storage akun & cache memakai `StorageRoot::from_path(internal_data_dir.join("grimforge"))`.
+  - HTTPS memakai `reqwest` (`rustls-no-provider`) + `rustls-platform-verifier` agar CharPage, Artix Calendar, dan GitHub Release Checker bebas error SSL di Android.
+- **Zero-Setup Cloud APK Build (`.github/workflows/build-android.yml`):**
+  - Tidak perlu install Android Studio / NDK 1.5 GB di PC lokal. Cukup push ke GitHub atau klik **Run workflow** di tab *Actions* → download langsung `GrimForge-v0.10.0-android-arm64.apk` + `SHA256SUMS-android.txt`.
+  - Script lokal opsional tetap tersedia di [scripts/build-android-apk.ps1](../../scripts/build-android-apk.ps1).
+
+---
+
+## 3. Checklist Verifikasi
+- [x] `grimforge_ui/Cargo.toml`: Android `reqwest` `rustls-no-provider` target dependency.
+- [x] `grimforge_ui/src/bridge.rs` & `lib.rs`: `for_bot_with_storage`, `new_with_storage`, `set_custom_bot_pack_path`, `show_mobile`, `MobileTabInfo`, `MobileShellOutput`.
+- [x] `grimforge_ui/src/rail.rs`: `MOBILE_RAIL_WIDTH`, `show_mobile_collapsed_handle`, `show_mobile_left_rail`.
+- [x] `grimforge_ui/src/panels/mod.rs`: Notch-safe `max_dock_w` calculation.
+- [x] `android/Cargo.toml` & `android/src/lib.rs`: Thin seam wiring `GrimForgeShell::show_mobile`, `GuardedFlashHost`, `set_gbot_preparer`, Android SAF (`DOC_PICK_BOTS_FOLDER`, `DOC_PICK_GBOT_PATCH`, `DOC_SAVE_COMPILED_GBOT`), and multi-tab Maid Push.
+- [x] Branding Android: `com.grimforge.client`, `versionName = "0.10.0"`, label `GrimForge`, `GrimliteService` notification, dan 10 launcher icon PNG dari emblem resmi.
+- [x] CI Workflows: `.github/workflows/build-android.yml` & `.github/workflows/build-windows.yml` + local script `scripts/build-android-apk.ps1`.
+- [x] Unit test viewport HP (`844×390dp`, `safe_left_dp = 32dp`, collapsed + expanded semua 8 panel di `en-US` & `id-ID`) lulus di `grimforge_ui`.

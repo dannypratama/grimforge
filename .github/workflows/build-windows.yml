@@ -1,0 +1,51 @@
+name: Build GrimForge Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  windows-x64:
+    name: Windows x64 Desktop (.exe + .zip)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-x64
+
+      - name: Run Verification Gate (fmt, clippy, test)
+        shell: pwsh
+        run: |
+          cargo fmt --check -p grimforge_core -p grimforge_ui
+          cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings
+          cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot -p grimlite_egui
+
+      - name: Build & Package GrimForge.exe
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts/build-windows-exe.ps1 -Profile release -Target app -Zip
+          New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
+          $ver = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "v0.10.0" }
+          $zipSrc = Get-ChildItem -Path dist -Filter "grimforge-*-windows-x64.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          $zipDst = "release-artifacts/GrimForge-$ver-windows-x64.zip"
+          Copy-Item $zipSrc.FullName $zipDst -Force
+          $hash = (Get-FileHash $zipDst -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  GrimForge-$ver-windows-x64.zip" | Set-Content -Encoding Ascii "release-artifacts/SHA256SUMS.txt"
+          Get-Content "release-artifacts/SHA256SUMS.txt"
+
+      - name: Upload Windows Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: grimforge-windows-x64
+          path: release-artifacts/*

@@ -1,14 +1,17 @@
 //! 64px Left Navigation Rail with 8 split 1-click panels and custom vector AQW icons.
 
 use crate::i18n::{Locale, Strings};
-use crate::theme::{AqwPalette, paint_vertical_gradient};
+use crate::theme::{AqwPalette, draw_chevron, paint_vertical_gradient};
 use egui::{
-    Color32, CornerRadius, Margin, Painter, Panel, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2,
-    vec2,
+    Area, Color32, Context, CornerRadius, Id, Margin, Order, Painter, Panel, Pos2, Rect,
+    ScrollArea, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };
 
-/// Fixed width of the vertical left navigation rail in logical pixels.
+/// Fixed width of the vertical left navigation rail in logical pixels on desktop.
 pub const RAIL_WIDTH: f32 = 64.0;
+
+/// Touch-friendly mobile left rail width matching `grimlite_egui::MOBILE_RAIL_WIDTH`.
+pub const MOBILE_RAIL_WIDTH: f32 = 74.0;
 
 /// The 8 split 1-click panels matching GrimForge layout.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -453,6 +456,288 @@ fn rail_utility_button(ui: &mut Ui, label: &str, active: bool, tooltip: &str) ->
                 AqwPalette::GOLD_SOFT
             } else {
                 AqwPalette::TEXT_SECONDARY
+            },
+        );
+    }
+
+    resp.clicked()
+}
+
+/// Actions emitted by a frame of the touch-friendly mobile left navigation rail.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MobileRailInteraction {
+    pub clicked_panel: Option<RailPanel>,
+    pub collapse_rail: bool,
+    pub toggle_tabs_popover: bool,
+    pub trigger_sync: bool,
+    pub open_about: bool,
+    pub open_codex: bool,
+    pub switch_locale: Option<Locale>,
+    pub rail_rect: Rect,
+}
+
+impl Default for MobileRailInteraction {
+    fn default() -> Self {
+        Self {
+            clicked_panel: None,
+            collapse_rail: false,
+            toggle_tabs_popover: false,
+            trigger_sync: false,
+            open_about: false,
+            open_codex: false,
+            switch_locale: None,
+            rail_rect: Rect::NOTHING,
+        }
+    }
+}
+
+/// Renders the compact edge handle shown when the mobile left rail is collapsed for fullscreen play.
+/// Returns `true` when tapped to expand the rail.
+pub fn show_mobile_collapsed_handle(ctx: &Context, safe_left_dp: f32, any_active: bool) -> bool {
+    let screen = ctx.content_rect();
+    let handle_w = 24.0_f32;
+    let handle_h = 74.0_f32;
+    let pos = pos2(
+        screen.left() + safe_left_dp.max(0.0),
+        (screen.center().y - handle_h * 0.5).max(screen.top() + 8.0),
+    );
+    let mut expand = false;
+
+    Area::new(Id::new("grimforge_mobile_rail_handle"))
+        .order(Order::Foreground)
+        .fixed_pos(pos)
+        .interactable(true)
+        .show(ctx, |ui| {
+            let (rect, resp) = ui.allocate_exact_size(vec2(handle_w, handle_h), Sense::click());
+            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+            if resp.clicked() {
+                expand = true;
+            }
+            if ui.is_rect_visible(rect) {
+                let hovered = resp.hovered();
+                let fill = if hovered {
+                    Color32::from_rgba_unmultiplied(38, 30, 20, 235)
+                } else {
+                    Color32::from_rgba_unmultiplied(21, 18, 15, 205)
+                };
+                let border = if any_active {
+                    AqwPalette::ONLINE_GREEN
+                } else if hovered {
+                    AqwPalette::GOLD_BRIGHT
+                } else {
+                    AqwPalette::GOLD_TRIM
+                };
+                let radius = CornerRadius {
+                    nw: 0,
+                    ne: 8,
+                    sw: 0,
+                    se: 8,
+                };
+                ui.painter().rect(
+                    rect,
+                    radius,
+                    fill,
+                    Stroke::new(1.3, border),
+                    StrokeKind::Inside,
+                );
+                draw_chevron(
+                    ui.painter(),
+                    pos2(rect.center().x + 1.0, rect.center().y),
+                    4.2,
+                    false,
+                    AqwPalette::GOLD_SOFT,
+                );
+                if any_active {
+                    ui.painter().circle_filled(
+                        pos2(rect.center().x, rect.top() + 12.0),
+                        3.5,
+                        AqwPalette::ONLINE_GREEN,
+                    );
+                }
+            }
+        });
+
+    expand
+}
+
+/// Renders the `74dp` touch-friendly mobile left rail respecting hardware cutout (`safe_left_dp`).
+#[allow(clippy::too_many_arguments)]
+pub fn show_mobile_left_rail(
+    egui_ui: &mut Ui,
+    active_panel: RailPanel,
+    dock_open: bool,
+    tabs_popover_open: bool,
+    tab_count: usize,
+    options_update_badge: bool,
+    safe_left_dp: f32,
+    locale: Locale,
+    s: &Strings,
+) -> MobileRailInteraction {
+    let mut interaction = MobileRailInteraction::default();
+    let inset = safe_left_dp.max(0.0);
+    let total_w = MOBILE_RAIL_WIDTH + inset;
+
+    let resp = Panel::left("grimforge_mobile_left_rail")
+        .exact_size(total_w)
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(
+            egui::Frame::new()
+                .fill(AqwPalette::BG_LIST)
+                .inner_margin(Margin {
+                    left: (inset.round() as i8).saturating_add(5),
+                    right: 5,
+                    top: 6,
+                    bottom: 6,
+                })
+                .stroke(Stroke::new(1.0, AqwPalette::GOLD_DARK)),
+        )
+        .show(egui_ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+
+                // Top touch controls: Collapse rail (<) & Multi-tab switcher
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    if mobile_compact_btn(ui, "<", false, vec2(27.0, 26.0), s.hide_panel) {
+                        interaction.collapse_rail = true;
+                    }
+                    let tab_lbl = format!("T{tab_count}");
+                    if mobile_compact_btn(
+                        ui,
+                        &tab_lbl,
+                        tabs_popover_open,
+                        vec2(31.0, 26.0),
+                        s.nav_accounts,
+                    ) {
+                        interaction.toggle_tabs_popover = true;
+                    }
+                });
+
+                if mobile_compact_btn(ui, s.sync_short, false, vec2(62.0, 24.0), s.qa_sync_tip) {
+                    interaction.trigger_sync = true;
+                }
+
+                // Scrollable 8-panel list so even 360dp landscape phones never clip a panel button.
+                let scroll_h = (ui.available_height() - 56.0).max(120.0);
+                ScrollArea::vertical()
+                    .id_salt("grimforge_mobile_rail_scroll")
+                    .max_height(scroll_h)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.vertical_centered(|ui| {
+                            ui.spacing_mut().item_spacing.y = 4.0;
+                            for panel in RailPanel::UPPER_GROUP {
+                                if rail_button(
+                                    ui,
+                                    panel,
+                                    dock_open && active_panel == panel,
+                                    false,
+                                    s,
+                                ) {
+                                    interaction.clicked_panel = Some(panel);
+                                }
+                            }
+                            let (div_rect, _) =
+                                ui.allocate_exact_size(vec2(52.0, 2.0), Sense::hover());
+                            let y = div_rect.center().y;
+                            ui.painter().line_segment(
+                                [pos2(div_rect.left(), y), pos2(div_rect.right(), y)],
+                                Stroke::new(1.0, AqwPalette::GOLD_TRIM),
+                            );
+                            for panel in RailPanel::LOWER_GROUP {
+                                let show_badge =
+                                    options_update_badge && panel == RailPanel::Options;
+                                if rail_button(
+                                    ui,
+                                    panel,
+                                    dock_open && active_panel == panel,
+                                    show_badge,
+                                    s,
+                                ) {
+                                    interaction.clicked_panel = Some(panel);
+                                }
+                            }
+                        });
+                    });
+            });
+
+            // Bottom quick utility strip: EN/ID + Guide + About
+            ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    if mobile_compact_btn(
+                        ui,
+                        locale.short_code(),
+                        false,
+                        vec2(29.0, 22.0),
+                        s.switch_language_tip,
+                    ) {
+                        interaction.switch_locale = Some(locale.toggled());
+                    }
+                    if mobile_compact_btn(ui, "i", false, vec2(29.0, 22.0), s.about_title) {
+                        interaction.open_about = true;
+                    }
+                });
+                if mobile_compact_btn(
+                    ui,
+                    s.rail_guide_btn,
+                    false,
+                    vec2(62.0, 22.0),
+                    s.rail_codex_tip,
+                ) {
+                    interaction.open_codex = true;
+                }
+            });
+        });
+
+    interaction.rail_rect = resp.response.rect;
+    interaction
+}
+
+fn mobile_compact_btn(
+    ui: &mut Ui,
+    label: &str,
+    active: bool,
+    size: egui::Vec2,
+    tooltip: &str,
+) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let resp = resp
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tooltip);
+
+    if ui.is_rect_visible(rect) {
+        let hovered = resp.hovered();
+        let fill = if active {
+            AqwPalette::TAB_ACTIVE_BOT
+        } else if hovered {
+            AqwPalette::BG_CARD
+        } else {
+            AqwPalette::BG_INPUT
+        };
+        let border = if active || hovered {
+            AqwPalette::GOLD_TRIM
+        } else {
+            AqwPalette::BORDER_CTRL
+        };
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(3),
+            fill,
+            Stroke::new(1.0, border),
+            StrokeKind::Inside,
+        );
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            label,
+            egui::FontId::proportional(10.0),
+            if active {
+                AqwPalette::GOLD_SOFT
+            } else {
+                AqwPalette::TEXT_PRIMARY
             },
         );
     }

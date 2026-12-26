@@ -436,10 +436,16 @@ impl FlashBridge {
 
     /// Creates a bridge bound to a live [`Bot`].
     pub fn for_bot(bot: Arc<Bot>) -> Self {
+        Self::for_bot_with_storage(bot, StorageRoot::default_os())
+    }
+
+    /// Creates a bridge bound to a live [`Bot`] with an explicit [`StorageRoot`]
+    /// (used on Android where app data lives under `internal_data_path`).
+    pub fn for_bot_with_storage(bot: Arc<Bot>, storage: StorageRoot) -> Self {
         Self::with_transport_and_storage(
             Arc::new(BotTransport::new(bot)),
             PollConfig::default(),
-            StorageRoot::default_os(),
+            storage,
         )
     }
 
