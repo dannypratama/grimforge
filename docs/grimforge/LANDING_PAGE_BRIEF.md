@@ -14,8 +14,8 @@
 | **Tagline (ID)** | *Klien Desktop AQW Native & Companion Progresi Deterministik* |
 | **One-liner Value Prop** | Main *AdventureQuest Worlds* tanpa Adobe Flash Player dengan Audit Akun 1-klik, Kalkulator Bahan Endgame, Solver Boost Stack, Smart Bot Library, dan Ultra War Room — 100% offline, native Rust, nol API key AI, open-source GPL-3.0. |
 | **Creator / Maintainer** | **Danny Pratama** (`@dannypratama` / `dansverine`) |
-| **GitHub Repository** | `https://github.com/dannypratama/grimforge-client` |
-| **GitHub Releases (Download CTA)** | `https://github.com/dannypratama/grimforge-client/releases/latest` |
+| **GitHub Repository** | `https://github.com/dannypratama/grimforge` |
+| **GitHub Releases (Download CTA)** | `https://github.com/dannypratama/grimforge/releases/latest` |
 | **Lisensi** | `GNU GPL-3.0-or-later` |
 | **Upstream & Credits Wajib** | Built on [**Grimlite Ri**](https://github.com/Froztt13/Grimlite-Ri) (`Froztt13`), [**ruffle-aqw**](https://github.com/muktiarafi/ruffle-aqw), [**Ruffle**](https://ruffle.rs), `egui` & `wgpu`. *Not affiliated with Artix Entertainment, LLC.* |
 | **Platform Status** | **Windows x64 (`GrimForge.exe`)** — Official Release · **Android (`arm64-v8a` APK, `com.grimforge.client`)** — Full Native Suite Ready (Cloud CI Build) · macOS/Linux — Build from source |
@@ -147,4 +147,4 @@ Kamu bisa langsung paste prompt berikut saat membuka project website baru:
 >
 > *Design direction: Authentic AQW Dark Obsidian & Forged Metallic Gold (`#0A0A0A` / `#1C1C1C` surfaces, `#C8962E` / `#F2D86B` metallic gold frames, `#B81A14 -> #8A0000` glossy crimson primary CTAs, `#33B5FF` cyan teleport accents, `#2EB84B` verified emerald). Strictly NO generic purple/blue AI SaaS gradients, NO cliché AI marketing buzzwords, and NO ASCII bracket icons (`[OK]`/`[ERR]`) — use crisp SVG icons.*
 >
-> *Include an EN / ID language toggle, interactive feature showcase tabs for all 6 pillars, screenshot showcase slots, Windows x64 download CTA (`https://github.com/dannypratama/grimforge-client/releases/latest`), GrimForge Android 'Coming Soon' roadmap badge, FAQ accordion, and full GPL-3.0 / Grimlite-Ri / Ruffle credits."*
+> *Include an EN / ID language toggle, interactive feature showcase tabs for all 6 pillars, screenshot showcase slots, Windows x64 & Android arm64 download CTAs (`https://github.com/dannypratama/grimforge/releases/latest`), FAQ accordion, and full GPL-3.0 / Grimlite-Ri / Ruffle credits."*

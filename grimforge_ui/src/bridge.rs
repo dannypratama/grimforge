@@ -1196,7 +1196,7 @@ fn run_worker_loop(
         .user_agent(concat!(
             "GrimForge/",
             env!("CARGO_PKG_VERSION"),
-            " (+https://github.com/dannypratama/grimforge-client)"
+            " (+https://github.com/dannypratama/grimforge)"
         ))
         .build()
         .ok();

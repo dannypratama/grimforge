@@ -11,11 +11,11 @@ pub const GRIMFORGE_RELEASE_VERSION: &str = "0.10.0";
 
 /// Official GitHub Releases API endpoint for GrimForge.
 pub const GRIMFORGE_RELEASES_API: &str =
-    "https://api.github.com/repos/dannypratama/grimforge-client/releases/latest";
+    "https://api.github.com/repos/dannypratama/grimforge/releases/latest";
 
 /// Official GitHub Releases HTML page for GrimForge.
 pub const GRIMFORGE_RELEASES_PAGE: &str =
-    "https://github.com/dannypratama/grimforge-client/releases/latest";
+    "https://github.com/dannypratama/grimforge/releases/latest";
 
 /// Parsed summary of a GitHub Release relevant to GrimForge Desktop.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -241,7 +241,7 @@ mod tests {
         let json = r#"{
             "tag_name": "v0.11.0",
             "name": "GrimForge v0.11.0",
-            "html_url": "https://github.com/dannypratama/grimforge-client/releases/tag/v0.11.0",
+            "html_url": "https://github.com/dannypratama/grimforge/releases/tag/v0.11.0",
             "published_at": "2026-12-30T10:00:00Z",
             "body": "Highlights:\n- Android support\n- Bug fixes",
             "draft": false,
@@ -249,11 +249,11 @@ mod tests {
             "assets": [
                 {
                     "name": "grimforge-v0.11.0-windows-x64.zip",
-                    "browser_download_url": "https://github.com/dannypratama/grimforge-client/releases/download/v0.11.0/grimforge-v0.11.0-windows-x64.zip"
+                    "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/grimforge-v0.11.0-windows-x64.zip"
                 },
                 {
                     "name": "SHA256SUMS.txt",
-                    "browser_download_url": "https://github.com/dannypratama/grimforge-client/releases/download/v0.11.0/SHA256SUMS.txt"
+                    "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/SHA256SUMS.txt"
                 }
             ]
         }"#;

@@ -68,5 +68,5 @@ Canonical UI, branding, responsive layout, typography, and copy guidelines for t
   - Packets, `.gbot`, logs, and JSON: `Consolas` / `egui` monospace.
 - **Author & Upstream Attribution (About Dialog & Releases):**
   - Author: `Danny Pratama (@dannypratama / dansverine)`
-  - Repository: `github.com/dannypratama/grimforge-client`
+  - Repository: `github.com/dannypratama/grimforge`
   - Upstream Attribution: `Froztt13/Grimlite-Ri`, `ruffle-aqw`, and `Ruffle` (`GPL-3.0-or-later`).

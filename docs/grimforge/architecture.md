@@ -6,9 +6,9 @@ See [README.md](./README.md) for the documentation index, [glossary.md](./glossa
 
 ---
 
-## 1. Native Rust Desktop & Android Architecture (`grimforge-client`)
+## 1. Native Rust Desktop & Android Architecture (`grimforge`)
 
-GrimForge runs natively inside the Rust / Ruffle (`ruffle-aqw`) / `egui` client (`dannypratama/grimforge-client`, `GPL-3.0-or-later`, Windows x64 Desktop & Android `arm64-v8a`) while keeping core upstream engines (`ruffle/`, `host/`, `bot/`, `frontend/`, `headless/`) strictly read-only:
+GrimForge runs natively inside the Rust / Ruffle (`ruffle-aqw`) / `egui` client (`dannypratama/grimforge`, `GPL-3.0-or-later`, Windows x64 Desktop & Android `arm64-v8a`) while keeping core upstream engines (`ruffle/`, `host/`, `bot/`, `frontend/`, `headless/`) strictly read-only:
 
 ```mermaid
 flowchart LR

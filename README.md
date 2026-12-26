@@ -1,6 +1,6 @@
 # GrimForge
 
-**GrimForge** (`github.com/dannypratama/grimforge-client`, **`v0.10.0`**) is a native **Rust**, **Ruffle (`ruffle-aqw`)**, and **`egui`** *AdventureQuest Worlds* (AQW) client and deterministic progression companion for **Windows x64** and **Android (`arm64-v8a`)**, built as a downstream fork of [**Grimlite Ri**](https://github.com/Froztt13/Grimlite-Ri).
+**GrimForge** (`github.com/dannypratama/grimforge`, **`v0.10.0`**) is a native **Rust**, **Ruffle (`ruffle-aqw`)**, and **`egui`** *AdventureQuest Worlds* (AQW) client and deterministic progression companion for **Windows x64** and **Android (`arm64-v8a`)**, built as a downstream fork of [**Grimlite Ri**](https://github.com/Froztt13/Grimlite-Ri).
 
 It runs **offline and deterministically** (zero AI API keys, zero Node.js, zero manual Lua plugin setup), combining Grimlite Ri's full `.gbot` / Maid Remake / Packet / Plugin runtime with an integrated AQW-styled **Left Rail** companion for account auditing, Hard-Farm material calculation, boost-stack solving, enhancement planning, Ultra War Room coordination, and account-aware `.gbot` automation.
 
@@ -50,8 +50,8 @@ Requires **Rust (`1.99.1`, via `rust-toolchain.toml`)**, MSVC Build Tools + LLVM
 
 ```powershell
 # Clone with the ruffle-aqw submodule
-git clone --recursive https://github.com/dannypratama/grimforge-client.git
-cd grimforge-client
+git clone --recursive https://github.com/dannypratama/grimforge.git
+cd grimforge
 
 # Build & package Windows x64 release (outputs dist/windows/release/GrimForge.exe + zip)
 ./scripts/build-windows-exe.ps1 -Profile release -Target app -Zip

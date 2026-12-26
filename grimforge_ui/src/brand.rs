@@ -24,8 +24,8 @@ pub const APP_NAME: &str = "GrimForge";
 /// Single Source of Truth release version mirrored from `grimforge_core::GRIMFORGE_RELEASE_VERSION`.
 pub const RELEASE_VERSION: &str = GRIMFORGE_RELEASE_VERSION;
 pub const AUTHOR_DISPLAY: &str = "Danny Pratama (@dannypratama / dansverine)";
-pub const REPO_DISPLAY: &str = "github.com/dannypratama/grimforge-client";
-pub const REPO_URL: &str = "https://github.com/dannypratama/grimforge-client";
+pub const REPO_DISPLAY: &str = "github.com/dannypratama/grimforge";
+pub const REPO_URL: &str = "https://github.com/dannypratama/grimforge";
 pub const RELEASES_URL: &str = GRIMFORGE_RELEASES_PAGE;
 pub const UPSTREAM_DISPLAY: &str = "Froztt13/Grimlite-Ri (GPL-3.0-or-later)";
 pub const UPSTREAM_URL: &str = "https://github.com/Froztt13/Grimlite-Ri";

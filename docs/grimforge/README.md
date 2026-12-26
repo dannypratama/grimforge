@@ -1,6 +1,6 @@
 # GrimForge Documentation Hub
 
-Welcome to the GrimForge documentation index (`dannypratama/grimforge-client`). Every document here stays strictly isolated from upstream `Froztt13/Grimlite-Ri` docs (`docs/ARCHITECTURE.md`, `docs/PLUGINS.md`).
+Welcome to the GrimForge documentation index (`dannypratama/grimforge`). Every document here stays strictly isolated from upstream `Froztt13/Grimlite-Ri` docs (`docs/ARCHITECTURE.md`, `docs/PLUGINS.md`).
 
 ---
 

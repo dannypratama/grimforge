@@ -8,7 +8,7 @@ Playing *AdventureQuest Worlds* (AQW) efficiently across one or multiple account
 - New Grimlite Ri users struggle with fragmented workflows (juggling plugins, bot flags, bank management, and enhancement upgrades).
 
 ## Vision
-Build **GrimForge** (`github.com/dannypratama/grimforge-client`, `GPL-3.0-or-later`): a **native, deterministic, open-source AQW desktop client and progression companion** built on [Grimlite Ri](https://github.com/Froztt13/Grimlite-Ri)—requiring **zero AI agents, zero API keys, and zero external runtimes** for end users.
+Build **GrimForge** (`github.com/dannypratama/grimforge`, `GPL-3.0-or-later`): a **native, deterministic, open-source AQW desktop client and progression companion** built on [Grimlite Ri](https://github.com/Froztt13/Grimlite-Ri)—requiring **zero AI agents, zero API keys, and zero external runtimes** for end users.
 
 ### Native Rust Architecture
 - **Pure Rust Domain Engine (`grimforge_core`)** + **Curated Knowledge Catalogs (`data/*.json`)** + **Native AQW `egui` Shell & Async Bridge (`grimforge_ui`)**.
