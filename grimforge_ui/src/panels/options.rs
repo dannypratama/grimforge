@@ -7,7 +7,7 @@ use crate::actions;
 use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::{Locale, Strings};
 use crate::panels::{OptionsSubTab, PanelState, codex, host_inline_tool};
-use crate::release_checker::ReleaseChecker;
+use crate::release_checker::{ApkUpdateState, ReleaseChecker};
 use crate::theme::{
     AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_pill, aqw_primary_btn,
     aqw_secondary_btn, aqw_secondary_button, aqw_text_input, help_tooltip, responsive_two_columns,
@@ -576,6 +576,54 @@ fn show_release_updates_card(
             ui.add(Label::new(RichText::new(err).size(10.5).color(AqwPalette::DANGER_RED)).wrap());
         }
 
+        // Live in-app APK update status & progress bar (Android)
+        match &snap.apk_state {
+            ApkUpdateState::Idle => {}
+            ApkUpdateState::Downloading {
+                downloaded_bytes,
+                total_bytes,
+            } => {
+                let dl_mb = *downloaded_bytes as f64 / (1024.0 * 1024.0);
+                let (frac, text) = match total_bytes {
+                    Some(total) if *total > 0 => {
+                        let tot_mb = *total as f64 / (1024.0 * 1024.0);
+                        (
+                            (*downloaded_bytes as f32 / *total as f32).clamp(0.0, 1.0),
+                            format!("{} ({dl_mb:.1} / {tot_mb:.1} MB)", s.lbl_update_downloading),
+                        )
+                    }
+                    _ => (0.0, format!("{} ({dl_mb:.1} MB)", s.lbl_update_downloading)),
+                };
+                ui.add(egui::ProgressBar::new(frac).text(text).desired_height(18.0));
+            }
+            ApkUpdateState::Verifying => {
+                ui.label(
+                    RichText::new(s.lbl_update_verifying)
+                        .size(11.0)
+                        .color(AqwPalette::LATENCY_YELLOW),
+                );
+            }
+            ApkUpdateState::Installing => {
+                ui.label(
+                    RichText::new(s.lbl_update_installing)
+                        .size(11.0)
+                        .color(AqwPalette::CLASS_CYAN),
+                );
+            }
+            ApkUpdateState::Installed => {
+                ui.label(
+                    RichText::new(s.lbl_update_installed)
+                        .size(11.0)
+                        .color(AqwPalette::ONLINE_GREEN),
+                );
+            }
+            ApkUpdateState::Failed(err) => {
+                ui.add(
+                    Label::new(RichText::new(err).size(10.5).color(AqwPalette::DANGER_RED)).wrap(),
+                );
+            }
+        }
+
         if let ReleaseUpdateDecision::UpdateAvailable(rel) = &snap.decision {
             aqw_inset_box(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 3.0;
@@ -628,7 +676,22 @@ fn show_release_updates_card(
                     .as_ref()
                     .map_or(GRIMFORGE_RELEASES_PAGE, |r| r.html_url.as_str()),
             };
-            if aqw_primary_btn(ui, s.btn_open_release, 22.0).clicked() {
+            let can_direct_install = release_checker.can_install_apk()
+                && matches!(
+                    &snap.decision,
+                    ReleaseUpdateDecision::UpdateAvailable(rel)
+                        if rel.android_asset_download_url.is_some()
+                );
+            if can_direct_install {
+                ui.add_enabled_ui(!snap.apk_state.is_busy(), |ui| {
+                    if aqw_primary_btn(ui, s.btn_install_update, 22.0).clicked() {
+                        release_checker.download_and_install_android_apk(ctx.clone());
+                    }
+                });
+                if aqw_secondary_btn(ui, s.btn_open_release, false, 22.0).clicked() {
+                    ctx.open_url(egui::OpenUrl::new_tab(release_url));
+                }
+            } else if aqw_primary_btn(ui, s.btn_open_release, 22.0).clicked() {
                 ctx.open_url(egui::OpenUrl::new_tab(release_url));
             }
 

@@ -4742,6 +4742,16 @@ mod runtime {
                 Ok(())
             });
         }
+        {
+            let update_app = app.clone();
+            grimforge_ui::release_checker::set_apk_install_hook(move |apk_path| {
+                let path_str = apk_path
+                    .to_str()
+                    .ok_or_else(|| "Invalid UTF-8 path for downloaded APK".to_string())?;
+                jni_install_apk(&update_app, path_str);
+                Ok(())
+            });
+        }
         let swf_path = ensure_host_swf(&data_dir);
         let swf_url = Url::from_file_path(&swf_path).expect("host swf file url");
 
@@ -5065,6 +5075,7 @@ pub extern "C" fn Java_com_grimlite_ri_MainActivity_nativeOnUpdateInstallResult<
             Ok(Some(error_message.try_to_string(env)?))
         })
         .resolve::<jni::errors::LogErrorAndDefault>();
+    grimforge_ui::release_checker::report_apk_install_result(success, resolved.clone());
     grimlite_bot::updater::report_external_install_result(success, resolved);
 }
 

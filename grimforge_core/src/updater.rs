@@ -36,6 +36,14 @@ pub struct GitHubReleaseSummary {
     pub sha256_asset_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sha256_hex: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub android_asset_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub android_asset_download_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub android_sha256_asset_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub android_sha256_hex: Option<String>,
 }
 
 /// Decision returned by [`evaluate_release_update`].
@@ -127,10 +135,42 @@ pub fn parse_github_release_json(raw_json: &str) -> Result<GitHubReleaseSummary,
             })
         });
 
-    let sha_asset = raw.assets.iter().find(|a| {
-        let low = a.name.to_ascii_lowercase();
-        low.contains("sha256") || low.ends_with(".sha256")
-    });
+    let sha_asset = raw
+        .assets
+        .iter()
+        .find(|a| {
+            let low = a.name.to_ascii_lowercase();
+            (low.contains("sha256") || low.ends_with(".sha256")) && !low.contains("android")
+        })
+        .or_else(|| {
+            raw.assets.iter().find(|a| {
+                let low = a.name.to_ascii_lowercase();
+                low.contains("sha256") || low.ends_with(".sha256")
+            })
+        });
+
+    // Pick Android arm64-v8a APK asset if present.
+    let android_asset = raw
+        .assets
+        .iter()
+        .find(|a| {
+            let low = a.name.to_ascii_lowercase();
+            low.ends_with(".apk") && (low.contains("arm64-v8a") || low.contains("android"))
+        })
+        .or_else(|| {
+            raw.assets
+                .iter()
+                .find(|a| a.name.to_ascii_lowercase().ends_with(".apk"))
+        });
+
+    let android_sha_asset = raw
+        .assets
+        .iter()
+        .find(|a| {
+            let low = a.name.to_ascii_lowercase();
+            low.contains("sha256") && low.contains("android")
+        })
+        .or(sha_asset);
 
     let notes_excerpt = raw
         .body
@@ -161,6 +201,10 @@ pub fn parse_github_release_json(raw_json: &str) -> Result<GitHubReleaseSummary,
         asset_download_url: windows_asset.map(|a| a.browser_download_url.clone()),
         sha256_asset_url: sha_asset.map(|a| a.browser_download_url.clone()),
         sha256_hex: None,
+        android_asset_name: android_asset.map(|a| a.name.clone()),
+        android_asset_download_url: android_asset.map(|a| a.browser_download_url.clone()),
+        android_sha256_asset_url: android_sha_asset.map(|a| a.browser_download_url.clone()),
+        android_sha256_hex: None,
     })
 }
 
@@ -282,6 +326,63 @@ mod tests {
         assert_eq!(
             evaluate_release_update("0.11.0", &summary, None),
             ReleaseUpdateDecision::UpToDate
+        );
+    }
+
+    #[test]
+    fn parses_android_apk_and_android_sha256_assets() {
+        let json = r#"{
+            "tag_name": "v0.11.0",
+            "name": "GrimForge v0.11.0",
+            "html_url": "https://github.com/dannypratama/grimforge/releases/tag/v0.11.0",
+            "draft": false,
+            "prerelease": false,
+            "assets": [
+                {
+                    "name": "grimforge-v0.11.0-windows-x64.zip",
+                    "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/grimforge-v0.11.0-windows-x64.zip"
+                },
+                {
+                    "name": "SHA256SUMS.txt",
+                    "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/SHA256SUMS.txt"
+                },
+                {
+                    "name": "grimforge-v0.11.0-android-arm64-v8a.apk",
+                    "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/grimforge-v0.11.0-android-arm64-v8a.apk"
+                },
+                {
+                    "name": "SHA256SUMS-android.txt",
+                    "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/SHA256SUMS-android.txt"
+                }
+            ]
+        }"#;
+
+        let mut summary = parse_github_release_json(json).expect("valid release");
+        assert_eq!(
+            summary.android_asset_name.as_deref(),
+            Some("grimforge-v0.11.0-android-arm64-v8a.apk")
+        );
+        assert!(
+            summary
+                .android_sha256_asset_url
+                .as_deref()
+                .is_some_and(|u| u.ends_with("SHA256SUMS-android.txt"))
+        );
+        assert!(
+            summary
+                .sha256_asset_url
+                .as_deref()
+                .is_some_and(|u| u.ends_with("SHA256SUMS.txt"))
+        );
+
+        let android_manifest = "b".repeat(64) + "  grimforge-v0.11.0-android-arm64-v8a.apk\n";
+        summary.android_sha256_hex = parse_sha256_for_asset(
+            &android_manifest,
+            summary.android_asset_name.as_deref().unwrap_or(""),
+        );
+        assert_eq!(
+            summary.android_sha256_hex.as_deref(),
+            Some("b".repeat(64).as_str())
         );
     }
 }
