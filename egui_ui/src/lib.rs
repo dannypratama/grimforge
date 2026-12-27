@@ -999,7 +999,8 @@ pub fn show_detached_window_sized_ex(
         );
         let needs_h_scroll = min_size
             .is_some_and(|[mw, _]| mw > inner_size.x + 12.0 && id != "grimlite_bot_manager");
-        let needs_v_scroll = inner_size.y < 360.0;
+        let needs_v_scroll = inner_size.y < 440.0;
+        let virtual_h = inner_size.y.max(440.0);
         let resp = egui::Area::new(egui::Id::new(id).with("docked"))
             .order(egui::Order::Middle)
             .fixed_pos(host.rect.min)
@@ -1030,9 +1031,15 @@ pub fn show_detached_window_sized_ex(
                             .max_height(content_h)
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
-                                ui.set_min_width(min_w);
-                                ui.set_max_width(min_w);
-                                add_contents(ui);
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(min_w, virtual_h),
+                                    egui::Layout::top_down(egui::Align::LEFT),
+                                    |ui| {
+                                        ui.set_min_size(egui::vec2(min_w, virtual_h));
+                                        ui.set_max_size(egui::vec2(min_w, virtual_h));
+                                        add_contents(ui);
+                                    },
+                                );
                             });
                     } else if needs_h_scroll {
                         let min_w = min_size.map_or(inner_size.x, |[mw, _]| mw);
@@ -1046,14 +1053,22 @@ pub fn show_detached_window_sized_ex(
                                 add_contents(ui);
                             });
                     } else if needs_v_scroll {
+                        let content_w = inner_size.x;
                         ScrollArea::vertical()
                             .id_salt((id, "docked_v_scroll"))
                             .max_width(inner_size.x)
                             .max_height(content_h)
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
-                                ui.set_max_width(inner_size.x);
-                                add_contents(ui);
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(content_w, virtual_h),
+                                    egui::Layout::top_down(egui::Align::LEFT),
+                                    |ui| {
+                                        ui.set_min_size(egui::vec2(content_w, virtual_h));
+                                        ui.set_max_size(egui::vec2(content_w, virtual_h));
+                                        add_contents(ui);
+                                    },
+                                );
                             });
                     } else {
                         add_contents(ui);

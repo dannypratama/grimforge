@@ -51,6 +51,24 @@ pub enum AuditTab {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum BotSubTab {
+    #[default]
+    SmartBot,
+    BotManager,
+}
+
+impl BotSubTab {
+    pub const ALL: [Self; 2] = [Self::SmartBot, Self::BotManager];
+
+    pub const fn label(self, s: &Strings) -> &'static str {
+        match self {
+            Self::SmartBot => s.tab_bot_smart,
+            Self::BotManager => s.tab_bot_manager,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PartySubTab {
     #[default]
     UltraWarRoom,
@@ -90,6 +108,7 @@ impl PacketSubTab {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ToolsSubTab {
+    QuickTools,
     #[default]
     Loaders,
     Travel,
@@ -103,7 +122,8 @@ pub enum ToolsSubTab {
 }
 
 impl ToolsSubTab {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
+        Self::QuickTools,
         Self::Loaders,
         Self::Travel,
         Self::Plugins,
@@ -117,6 +137,7 @@ impl ToolsSubTab {
 
     pub const fn tool_key(self) -> &'static str {
         match self {
+            Self::QuickTools => "",
             Self::Loaders => "loaders",
             Self::Travel => "fast_travel",
             Self::Plugins => "plugins",
@@ -131,6 +152,7 @@ impl ToolsSubTab {
 
     pub const fn label(self, s: &Strings) -> &'static str {
         match self {
+            Self::QuickTools => s.tab_tool_quick,
             Self::Loaders => s.tab_tool_loaders,
             Self::Travel => s.tab_tool_travel,
             Self::Plugins => s.tab_tool_plugins,
@@ -189,6 +211,7 @@ pub struct PanelState {
     pub patch_role: RoleKey,
     pub patch_preset: PresetKey,
     pub patch_auto_attach_boosts: bool,
+    pub bot_sub_tab: BotSubTab,
     pub packet_sub_tab: PacketSubTab,
     pub tools_sub_tab: ToolsSubTab,
     pub quick_jump_category: usize,
@@ -257,6 +280,7 @@ impl Default for PanelState {
             patch_role: RoleKey::Farm,
             patch_preset: PresetKey::All,
             patch_auto_attach_boosts: true,
+            bot_sub_tab: BotSubTab::SmartBot,
             packet_sub_tab: PacketSubTab::Sniffer,
             tools_sub_tab: ToolsSubTab::Loaders,
             quick_jump_category: 0,
@@ -348,9 +372,15 @@ pub fn show_dock_panel(
     let analysis = bridge.analysis();
     let status = bridge.status();
 
-    let uses_inline_host = matches!(active_panel, RailPanel::Bot | RailPanel::Maid)
+    let uses_inline_host = (active_panel == RailPanel::Bot
+        && state.bot_sub_tab == BotSubTab::BotManager)
+        || active_panel == RailPanel::Maid
         || (active_panel == RailPanel::Packets && state.packet_sub_tab != PacketSubTab::Presets)
-        || (active_panel == RailPanel::Tools && state.tools_sub_tab != ToolsSubTab::Logs)
+        || (active_panel == RailPanel::Tools
+            && !matches!(
+                state.tools_sub_tab,
+                ToolsSubTab::Logs | ToolsSubTab::QuickTools
+            ))
         || (active_panel == RailPanel::Options && state.options_sub_tab == OptionsSubTab::Advanced);
 
     let area_resp = Area::new(Id::new("grimforge_left_dock_overlay"))
@@ -513,6 +543,9 @@ pub fn show_dock_panel(
                                         s,
                                         output,
                                     ),
+                                    RailPanel::Bot => {
+                                        bot_panel::show(ui, bot, catalog, bridge, state, s, output)
+                                    }
                                     RailPanel::Packets => {
                                         packets::show(ctx, ui, bot, bridge, state, s, output);
                                     }

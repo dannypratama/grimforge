@@ -869,7 +869,7 @@ impl GrimForgeShell {
 
         if output.open_protocol_recorder {
             self.active_panel = RailPanel::Tools;
-            self.state.tools_sub_tab = panels::ToolsSubTab::Loaders;
+            self.state.tools_sub_tab = panels::ToolsSubTab::QuickTools;
             self.state.protocol_recorder_expanded = true;
             self.dock_open = true;
         }
@@ -1128,7 +1128,7 @@ impl GrimForgeShell {
         }
         if mobile_out.shell.open_protocol_recorder {
             self.active_panel = RailPanel::Tools;
-            self.state.tools_sub_tab = panels::ToolsSubTab::Loaders;
+            self.state.tools_sub_tab = panels::ToolsSubTab::QuickTools;
             self.state.protocol_recorder_expanded = true;
             self.dock_open = true;
         }

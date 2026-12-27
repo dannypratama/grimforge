@@ -8,8 +8,8 @@ use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{LogTab, PanelState, ToolsSubTab, host_inline_tool};
 use crate::theme::{
-    AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_toggle, aqw_inset_box,
-    aqw_map_jump_btn, aqw_pill, aqw_secondary_btn, aqw_status_badge, aqw_text_input,
+    AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_toggle, aqw_dropdown,
+    aqw_inset_box, aqw_map_jump_btn, aqw_pill, aqw_secondary_btn, aqw_status_badge, aqw_text_input,
     section_header,
 };
 use chrono::Utc;
@@ -351,11 +351,15 @@ pub fn show(
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    // 3 visual groups for the 9 native tools
+    // 3 visual groups for the 10 tools tabs
     let groups: &[(&str, &[ToolsSubTab])] = &[
         (
             s.grp_tools_nav,
-            &[ToolsSubTab::Loaders, ToolsSubTab::Travel],
+            &[
+                ToolsSubTab::QuickTools,
+                ToolsSubTab::Loaders,
+                ToolsSubTab::Travel,
+            ],
         ),
         (
             s.grp_tools_auto,
@@ -376,109 +380,157 @@ pub fn show(
         ),
     ];
 
-    aqw_card(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 4.0;
-        for (group_title, tabs) in groups {
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
+    let compact_screen = ctx.content_rect().height() < 520.0;
+    if compact_screen {
+        aqw_card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
                 ui.label(
-                    RichText::new(format!("{group_title}:"))
-                        .size(10.5)
+                    RichText::new(format!("{}:", s.title_tools))
+                        .size(11.0)
                         .strong()
                         .color(AqwPalette::GOLD_TEXT),
                 );
-                for &tab in *tabs {
-                    let label = tab.label(s);
-                    if aqw_secondary_btn(ui, label, state.tools_sub_tab == tab, 22.0).clicked() {
-                        state.tools_sub_tab = tab;
-                    }
-                }
+                let dd_w = (ui.available_width() - 4.0).max(140.0);
+                aqw_dropdown(
+                    ui,
+                    "tools_mobile_tab_dropdown",
+                    state.tools_sub_tab.label(s),
+                    dd_w,
+                    |ui| {
+                        for (group_title, tabs) in groups {
+                            ui.label(
+                                RichText::new(*group_title)
+                                    .size(10.0)
+                                    .strong()
+                                    .color(AqwPalette::GOLD_TEXT),
+                            );
+                            for &tab in *tabs {
+                                if ui
+                                    .selectable_label(state.tools_sub_tab == tab, tab.label(s))
+                                    .clicked()
+                                {
+                                    state.tools_sub_tab = tab;
+                                    ui.close();
+                                }
+                            }
+                            ui.separator();
+                        }
+                    },
+                );
             });
-        }
-
-        // Compact categorized Precision Fast Travel (OSS-14)
-        ui.add_space(3.0);
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
-            aqw_collapsible_toggle(ui, s.sec_quick_jumps, &mut state.quick_jumps_expanded);
-
-            if state.quick_jumps_expanded {
-                let active_idx = state
-                    .quick_jump_category
-                    .min(QUICK_JUMP_CATEGORIES.len().saturating_sub(1));
-                for (idx, cat) in QUICK_JUMP_CATEGORIES.iter().enumerate() {
-                    if aqw_secondary_btn(ui, cat.name, active_idx == idx, 21.0).clicked() {
-                        state.quick_jump_category = idx;
-                    }
-                }
-            }
         });
-
-        if state.quick_jumps_expanded {
-            // Private Room controls (default OFF, editable room number default 9999, plain-text Rand)
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
-                aqw_checkbox(ui, &mut state.fast_travel_private, s.opt_private_room);
-                ui.add_enabled_ui(state.fast_travel_private, |ui| {
-                    aqw_text_input(ui, &mut state.fast_travel_room, "9999", 60.0);
-                    if aqw_secondary_btn(ui, s.btn_rand, false, 21.0)
-                        .on_hover_text(s.tip_rand_room)
-                        .clicked()
-                    {
-                        state.fast_travel_room = generate_random_private_room();
-                    }
-                });
-            });
-
-            let active_idx = state
-                .quick_jump_category
-                .min(QUICK_JUMP_CATEGORIES.len().saturating_sub(1));
-            let cat = &QUICK_JUMP_CATEGORIES[active_idx];
-            let busy = bridge.is_busy();
-            ui.add_enabled_ui(!busy, |ui| {
+    } else {
+        aqw_card(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 4.0;
+            for (group_title, tabs) in groups {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
-                    for entry in cat.entries {
-                        let hover = if entry.cell.eq_ignore_ascii_case("Enter") {
-                            format!("/join {} - {}", entry.map, entry.note)
-                        } else {
-                            format!(
-                                "/join {} -> {} / {} - {}",
-                                entry.map, entry.cell, entry.pad, entry.note
-                            )
-                        };
-                        if aqw_secondary_btn(ui, entry.label, false, 21.0)
-                            .on_hover_text(hover)
-                            .clicked()
+                    ui.label(
+                        RichText::new(format!("{group_title}:"))
+                            .size(10.5)
+                            .strong()
+                            .color(AqwPalette::GOLD_TEXT),
+                    );
+                    for &tab in *tabs {
+                        let label = tab.label(s);
+                        if aqw_secondary_btn(ui, label, state.tools_sub_tab == tab, 22.0).clicked()
                         {
-                            let room_opt = if state.fast_travel_private {
-                                let trimmed = state.fast_travel_room.trim();
-                                Some(if trimmed.is_empty() { "9999" } else { trimmed })
-                            } else {
-                                None
-                            };
-                            actions::fast_travel(
-                                ctx, bot, bridge, entry.map, room_opt, entry.cell, entry.pad,
-                            );
+                            state.tools_sub_tab = tab;
                         }
                     }
                 });
-            });
-        }
-    });
-
-    // Collapsible Live Protocol Recorder + Quest & Shop ID Lookup inside Tools -> Loaders (OSS-19, OSS-21)
-    if state.tools_sub_tab == ToolsSubTab::Loaders {
-        show_protocol_recorder_card(ctx, ui, bot, bridge, state, s);
-        if let Some(cat) = catalog {
-            show_id_lookup_card(ctx, ui, bot, cat, bridge, state, s);
-        }
+            }
+        });
     }
 
-    if state.tools_sub_tab == ToolsSubTab::Logs {
-        show_centralized_logs(ui, bot, state, s);
-    } else {
-        host_inline_tool(ui, state.tools_sub_tab.tool_key(), output);
+    match state.tools_sub_tab {
+        ToolsSubTab::QuickTools => {
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                // Compact categorized Precision Fast Travel (OSS-14)
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
+                    aqw_collapsible_toggle(ui, s.sec_quick_jumps, &mut state.quick_jumps_expanded);
+
+                    if state.quick_jumps_expanded {
+                        let active_idx = state
+                            .quick_jump_category
+                            .min(QUICK_JUMP_CATEGORIES.len().saturating_sub(1));
+                        for (idx, cat) in QUICK_JUMP_CATEGORIES.iter().enumerate() {
+                            if aqw_secondary_btn(ui, cat.name, active_idx == idx, 21.0).clicked() {
+                                state.quick_jump_category = idx;
+                            }
+                        }
+                    }
+                });
+
+                if state.quick_jumps_expanded {
+                    // Private Room controls (default OFF, editable room number default 9999, plain-text Rand)
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                        aqw_checkbox(ui, &mut state.fast_travel_private, s.opt_private_room);
+                        ui.add_enabled_ui(state.fast_travel_private, |ui| {
+                            aqw_text_input(ui, &mut state.fast_travel_room, "9999", 60.0);
+                            if aqw_secondary_btn(ui, s.btn_rand, false, 21.0)
+                                .on_hover_text(s.tip_rand_room)
+                                .clicked()
+                            {
+                                state.fast_travel_room = generate_random_private_room();
+                            }
+                        });
+                    });
+
+                    let active_idx = state
+                        .quick_jump_category
+                        .min(QUICK_JUMP_CATEGORIES.len().saturating_sub(1));
+                    let cat = &QUICK_JUMP_CATEGORIES[active_idx];
+                    let busy = bridge.is_busy();
+                    ui.add_enabled_ui(!busy, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
+                            for entry in cat.entries {
+                                let hover = if entry.cell.eq_ignore_ascii_case("Enter") {
+                                    format!("/join {} - {}", entry.map, entry.note)
+                                } else {
+                                    format!(
+                                        "/join {} -> {} / {} - {}",
+                                        entry.map, entry.cell, entry.pad, entry.note
+                                    )
+                                };
+                                if aqw_secondary_btn(ui, entry.label, false, 21.0)
+                                    .on_hover_text(hover)
+                                    .clicked()
+                                {
+                                    let room_opt = if state.fast_travel_private {
+                                        let trimmed = state.fast_travel_room.trim();
+                                        Some(if trimmed.is_empty() { "9999" } else { trimmed })
+                                    } else {
+                                        None
+                                    };
+                                    actions::fast_travel(
+                                        ctx, bot, bridge, entry.map, room_opt, entry.cell,
+                                        entry.pad,
+                                    );
+                                }
+                            }
+                        });
+                    });
+                }
+            });
+
+            // Collapsible Live Protocol Recorder + Quest & Shop ID Lookup (OSS-19, OSS-21)
+            show_protocol_recorder_card(ctx, ui, bot, bridge, state, s);
+            if let Some(cat) = catalog {
+                show_id_lookup_card(ctx, ui, bot, cat, bridge, state, s);
+            }
+        }
+        ToolsSubTab::Logs => {
+            show_centralized_logs(ui, bot, state, s);
+        }
+        other => {
+            host_inline_tool(ui, other.tool_key(), output);
+        }
     }
 }
 
