@@ -547,6 +547,11 @@ pub fn audit_account(input: &AuditInput<'_>) -> AuditReport {
         {
             continue;
         }
+        if let Some(req_member) = w.requires_member
+            && snapshot.is_member.unwrap_or(false) != req_member
+        {
+            continue;
+        }
 
         applicable_secrets.push(ApplicableSecret {
             id: secret.id.clone(),

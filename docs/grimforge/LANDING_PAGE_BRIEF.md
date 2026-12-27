@@ -1,6 +1,6 @@
 # GrimForge — Landing Page Context Brief
 
-> **Tujuan dokumen ini:** Sumber konteks tunggal (*Single Source of Truth*) yang siap diberikan langsung ke agent/developer di project **GrimForge Landing Page Website** agar desain, copy, fitur, branding, warna, dan link download 100% akurat dan konsisten dengan aplikasi desktop **GrimForge v0.10.0**.
+> **Tujuan dokumen ini:** Sumber konteks tunggal (*Single Source of Truth*) yang siap diberikan langsung ke agent/developer di project **GrimForge Landing Page Website** agar desain, copy, fitur, branding, warna, dan link download 100% akurat dan konsisten dengan aplikasi **GrimForge v0.11.0 (Windows & Android)**.
 
 ---
 
@@ -9,7 +9,7 @@
 | Atribut | Nilai Resmi |
 | :--- | :--- |
 | **Nama Produk** | **GrimForge** |
-| **Versi Rilis Saat Ini** | `v0.10.0` (berbasis engine `Grimlite Ri v0.7.2` + `Ruffle AQW`) |
+| **Versi Rilis Saat Ini** | `v0.11.0` (berbasis engine `Grimlite Ri v0.7.2` + `Ruffle AQW`) |
 | **Tagline (EN)** | *Native AQW Desktop Client & Deterministic Progression Companion* |
 | **Tagline (ID)** | *Klien Desktop AQW Native & Companion Progresi Deterministik* |
 | **One-liner Value Prop** | Main *AdventureQuest Worlds* tanpa Adobe Flash Player dengan Audit Akun 1-klik, Kalkulator Bahan Endgame, Solver Boost Stack, Smart Bot Library, dan Ultra War Room — 100% offline, native Rust, nol API key AI, open-source GPL-3.0. |

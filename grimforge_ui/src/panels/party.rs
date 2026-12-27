@@ -6,13 +6,13 @@
 
 use crate::actions;
 use crate::bridge::{AccountAnalysis, FlashBridge, ToastLevel};
-use crate::i18n::Strings;
+use crate::i18n::{Locale, Strings};
 use crate::panels::{PanelState, PartySubTab};
 use crate::rail::RailPanel;
 use crate::theme::{
     AqwPalette, aqw_card, aqw_checkbox, aqw_dropdown, aqw_inset_box, aqw_map_jump_btn, aqw_pill,
-    aqw_primary_btn, aqw_secondary_btn, aqw_secondary_button, help_tooltip, kv_row,
-    responsive_two_columns, section_header,
+    aqw_primary_btn, aqw_secondary_btn, aqw_tab_bar, help_tooltip, kv_row, responsive_two_columns,
+    section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
 use egui::{
@@ -20,8 +20,10 @@ use egui::{
 };
 use grimforge_core::{
     BotAdaptContext, ConsumableStockStatus, GameCatalog, LfgCalloutInput, NormalizedSnapshot,
-    PresetKey, RoleKey, TaskCadence, TauntCueKind, UltraBossEntry, detect_default_filled_slots,
-    evaluate_ultra_consumables, format_lfg_callout, patch_gbot, plan_synergy,
+    PresetKey, RoleKey, TaskCadence, TauntCueKind, UltraBossEntry,
+    detect_default_filled_slots_for_slots, evaluate_ultra_consumables_for_comp,
+    format_lfg_callout_for_comp, patch_gbot, plan_synergy, plan_synergy_for_ultra_slots,
+    resolve_ultra_variant,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -71,34 +73,16 @@ pub fn show(
     all_tab_snapshots: &[Arc<NormalizedSnapshot>],
     state: &mut PanelState,
     wide_mode: bool,
+    _locale: Locale,
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    // 2-Tab switcher: Ultra War Room (works for 1 account) | Synergy & Patcher
-    ui.columns(2, |cols| {
-        let w0 = cols[0].available_width().max(110.0);
-        if aqw_secondary_button(
-            &mut cols[0],
-            s.tab_party_war_room,
-            state.party_sub_tab == PartySubTab::UltraWarRoom,
-            vec2(w0, 25.0),
-        )
-        .clicked()
-        {
-            state.party_sub_tab = PartySubTab::UltraWarRoom;
-        }
-        let w1 = cols[1].available_width().max(110.0);
-        if aqw_secondary_button(
-            &mut cols[1],
-            s.tab_party_synergy,
-            state.party_sub_tab == PartySubTab::SynergyPatcher,
-            vec2(w1, 25.0),
-        )
-        .clicked()
-        {
-            state.party_sub_tab = PartySubTab::SynergyPatcher;
-        }
-    });
+    // Responsive 2-Tab switcher: Ultra War Room (works for 1 account) | Synergy & Patcher
+    let party_tabs = [
+        (PartySubTab::UltraWarRoom, s.tab_party_war_room),
+        (PartySubTab::SynergyPatcher, s.tab_party_synergy),
+    ];
+    aqw_tab_bar(ui, &party_tabs, &mut state.party_sub_tab, 25.0);
 
     ui.add_space(4.0);
 
@@ -187,6 +171,16 @@ fn show_ultra_war_room(
         })
         .unwrap_or_default();
 
+    let selected_variant_id = state
+        .selected_ultra_variants
+        .get(&ultra.id)
+        .map(String::as_str);
+    let comp = resolve_ultra_variant(ultra, selected_variant_id);
+    let lfg_key = match comp.variant_id {
+        Some(vid) => format!("{}::{vid}", ultra.id),
+        None => ultra.id.clone(),
+    };
+
     // Boss Selector & Mechanics Header
     section_header(ui, s.sec_ultra_war_room);
     aqw_card(ui, |ui| {
@@ -199,7 +193,7 @@ fn show_ultra_war_room(
                 ui,
                 "gf_ultra_boss_selector",
                 &ultra.name,
-                (ui.available_width() - join_est - 12.0).clamp(180.0, 360.0),
+                (ui.available_width() - join_est - 12.0).clamp(150.0, 360.0),
                 |ui| {
                     for entry in &cat.ultras.ultras {
                         let cadence_tag = match entry.cadence {
@@ -242,13 +236,45 @@ fn show_ultra_war_room(
                 &format!("{} {}+", s.lbl_rec_lv, ultra.recommended_level),
                 AqwPalette::TEXT_SECONDARY,
             );
-            if ultra.slots.iter().any(|sl| sl.taunt) {
+            if comp.slots.iter().any(|sl| sl.taunt) {
                 war_pill(ui, s.badge_taunt_req, AqwPalette::DANGER_RED);
             }
-            if !ultra.taunt_charts.is_empty() {
+            if !comp.taunt_charts.is_empty() {
                 war_pill(ui, s.badge_taunt_chart, AqwPalette::ONLINE_GREEN);
             }
         });
+
+        // Multi-comp Strategy Variant selector (when the boss offers multiple team strategies)
+        if ultra.variants.len() > 1 {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
+                ui.label(
+                    RichText::new(format!("{}:", s.lbl_strategy_variant))
+                        .size(10.5)
+                        .strong()
+                        .color(AqwPalette::GOLD_TEXT),
+                );
+                for variant in &ultra.variants {
+                    let active = comp.variant_id == Some(variant.id.as_str());
+                    if aqw_secondary_btn(ui, &variant.name, active, 21.0).clicked() {
+                        state
+                            .selected_ultra_variants
+                            .insert(ultra.id.clone(), variant.id.clone());
+                        state.selected_taunt_chart_idx = 0;
+                    }
+                }
+            });
+            if !comp.summary.trim().is_empty() {
+                ui.add(
+                    Label::new(
+                        RichText::new(comp.summary)
+                            .size(10.5)
+                            .color(AqwPalette::GOLD_SOFT),
+                    )
+                    .wrap(),
+                );
+            }
+        }
 
         aqw_inset_box(ui, |ui| {
             ui.add(
@@ -263,8 +289,9 @@ fn show_ultra_war_room(
     });
 
     // Side-by-side in Wide mode: 4-Slot Composition (left) | Consumables Advisor (right)
-    let consumables = evaluate_ultra_consumables(
-        ultra,
+    let consumables = evaluate_ultra_consumables_for_comp(
+        comp.slots,
+        comp.consumables,
         cat,
         analysis.map(|a| a.snapshot.as_ref()),
         active_class,
@@ -274,16 +301,16 @@ fn show_ultra_war_room(
         if col == 0 {
             let filled_slots = state
                 .lfg_filled_slots
-                .entry(ultra.id.clone())
-                .or_insert_with(|| detect_default_filled_slots(ultra, active_class));
-            if filled_slots.len() != ultra.slots.len() {
-                *filled_slots = detect_default_filled_slots(ultra, active_class);
+                .entry(lfg_key.clone())
+                .or_insert_with(|| detect_default_filled_slots_for_slots(comp.slots, active_class));
+            if filled_slots.len() != comp.slots.len() {
+                *filled_slots = detect_default_filled_slots_for_slots(comp.slots, active_class);
             }
 
             section_header(ui, s.sec_ultra_comp);
             aqw_card(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 5.0;
-                for (idx, slot) in ultra.slots.iter().enumerate() {
+                for (idx, slot) in comp.slots.iter().enumerate() {
                     let owned = owned_classes_lower.contains(&slot.class_name.to_ascii_lowercase());
                     aqw_inset_box(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
@@ -464,19 +491,19 @@ fn show_ultra_war_room(
     });
 
     // Attack Pattern & Taunt Chart (`OSS-06`)
-    if !ultra.taunt_charts.is_empty() {
+    if !comp.taunt_charts.is_empty() {
         section_header(ui, s.sec_taunt_chart);
         aqw_card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 5.0;
             let chart_idx = state
                 .selected_taunt_chart_idx
-                .min(ultra.taunt_charts.len().saturating_sub(1));
+                .min(comp.taunt_charts.len().saturating_sub(1));
             state.selected_taunt_chart_idx = chart_idx;
 
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
-                if ultra.taunt_charts.len() > 1 {
-                    for (idx, chart) in ultra.taunt_charts.iter().enumerate() {
+                if comp.taunt_charts.len() > 1 {
+                    for (idx, chart) in comp.taunt_charts.iter().enumerate() {
                         let short_lbl = if chart.name.contains("2-Taunt") {
                             "2-Taunt Fast"
                         } else if chart.name.contains("3/4-Taunt") {
@@ -490,7 +517,7 @@ fn show_ultra_war_room(
                     }
                 } else {
                     ui.label(
-                        RichText::new(&ultra.taunt_charts[chart_idx].name)
+                        RichText::new(&comp.taunt_charts[chart_idx].name)
                             .size(11.5)
                             .strong()
                             .color(AqwPalette::GOLD_SOFT),
@@ -506,7 +533,7 @@ fn show_ultra_war_room(
                 }
             });
 
-            let chart = &ultra.taunt_charts[chart_idx];
+            let chart = &comp.taunt_charts[chart_idx];
             ui.add(
                 Label::new(
                     RichText::new(&chart.notes)
@@ -517,9 +544,9 @@ fn show_ultra_war_room(
             );
 
             ScrollArea::horizontal()
-                .id_salt(("gf_ultra_taunt_chart", &ultra.id, chart_idx))
+                .id_salt(("gf_ultra_taunt_chart", &lfg_key, chart_idx))
                 .show(ui, |ui| {
-                    Grid::new(("gf_ultra_taunt_grid", &ultra.id, chart_idx))
+                    Grid::new(("gf_ultra_taunt_grid", &lfg_key, chart_idx))
                         .striped(true)
                         .spacing(vec2(10.0, 5.0))
                         .show(ui, |ui| {
@@ -591,19 +618,24 @@ fn show_ultra_war_room(
 
         let filled_snapshot = state
             .lfg_filled_slots
-            .get(&ultra.id)
+            .get(&lfg_key)
             .cloned()
-            .unwrap_or_else(|| detect_default_filled_slots(ultra, active_class));
-        let callout = format_lfg_callout(&LfgCalloutInput {
-            ultra,
-            live_server: None,
-            preferences: &state.preferences,
-            live_map: live_map_name,
-            live_room_id: live_room_num,
-            active_class,
-            level,
-            filled_slots: &filled_snapshot,
-        });
+            .unwrap_or_else(|| detect_default_filled_slots_for_slots(comp.slots, active_class));
+        let variant_label = (!comp.is_default).then_some(comp.variant_name);
+        let callout = format_lfg_callout_for_comp(
+            &LfgCalloutInput {
+                ultra,
+                live_server: None,
+                preferences: &state.preferences,
+                live_map: live_map_name,
+                live_room_id: live_room_num,
+                active_class,
+                level,
+                filled_slots: &filled_snapshot,
+            },
+            comp.slots,
+            variant_label,
+        );
 
         aqw_inset_box(ui, |ui| {
             ui.add(
@@ -628,8 +660,8 @@ fn show_ultra_war_room(
             }
             if aqw_secondary_btn(ui, s.btn_reset_roles, false, 24.0).clicked() {
                 state.lfg_filled_slots.insert(
-                    ultra.id.clone(),
-                    detect_default_filled_slots(ultra, active_class),
+                    lfg_key.clone(),
+                    detect_default_filled_slots_for_slots(comp.slots, active_class),
                 );
             }
         });
@@ -761,10 +793,45 @@ fn show_synergy_and_patcher(
                     return;
                 }
 
-                let cache_key: Vec<(String, String)> = all_tab_snapshots
+                let active_ultra = cat
+                    .ultras
+                    .ultras
+                    .iter()
+                    .find(|u| u.id == state.selected_ultra_id)
+                    .or_else(|| cat.ultras.ultras.first());
+                let active_variant_id = active_ultra
+                    .and_then(|u| state.selected_ultra_variants.get(&u.id).map(String::as_str));
+                let active_comp = active_ultra.map(|u| resolve_ultra_variant(u, active_variant_id));
+
+                if let (Some(u), Some(comp)) = (active_ultra, &active_comp) {
+                    aqw_checkbox(
+                        ui,
+                        &mut state.synergy_match_active_ultra,
+                        s.opt_match_active_ultra,
+                    );
+                    if state.synergy_match_active_ultra {
+                        ui.label(
+                            RichText::new(format!("{} · {}", u.name, comp.variant_name))
+                                .size(10.5)
+                                .color(AqwPalette::GOLD_SOFT),
+                        );
+                    }
+                    ui.add_space(4.0);
+                }
+
+                let strategy_key = if state.synergy_match_active_ultra {
+                    active_ultra
+                        .zip(active_comp.as_ref())
+                        .map(|(u, c)| format!("{}::{}", u.id, c.variant_id.unwrap_or("default")))
+                        .unwrap_or_default()
+                } else {
+                    "standard".to_string()
+                };
+                let mut cache_key: Vec<(String, String)> = all_tab_snapshots
                     .iter()
                     .map(|snap| (snap.username.clone(), snap.captured_at.clone()))
                     .collect();
+                cache_key.push(("__ultra_strategy__".to_string(), strategy_key));
                 let needs_recompute = state
                     .cached_synergy
                     .as_ref()
@@ -772,7 +839,14 @@ fn show_synergy_and_patcher(
                 let plan_result = if needs_recompute {
                     let owned_snaps: Vec<NormalizedSnapshot> =
                         all_tab_snapshots.iter().map(|s| (**s).clone()).collect();
-                    match plan_synergy(&owned_snaps, cat) {
+                    let computed = if state.synergy_match_active_ultra
+                        && let Some(comp) = active_comp.as_ref()
+                    {
+                        plan_synergy_for_ultra_slots(&owned_snaps, cat, comp.slots)
+                    } else {
+                        plan_synergy(&owned_snaps, cat)
+                    };
+                    match computed {
                         Ok(plan) => {
                             state.cached_synergy = Some((cache_key, plan));
                             Ok(())

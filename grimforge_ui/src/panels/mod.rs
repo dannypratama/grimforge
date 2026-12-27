@@ -244,11 +244,19 @@ pub struct PanelState {
     pub sweep_ac_confirm_pending: bool,
     pub party_sub_tab: PartySubTab,
     pub selected_ultra_id: String,
+    pub selected_ultra_variants: HashMap<String, String>,
+    pub synergy_match_active_ultra: bool,
     pub selected_taunt_chart_idx: usize,
     pub lfg_filled_slots: HashMap<String, Vec<bool>>,
+    pub faction_roadmap_expanded: bool,
+    pub faction_show_low_priority: bool,
+    pub faction_search: String,
     pub options_sub_tab: OptionsSubTab,
     pub options_search: String,
     pub codex_search: String,
+    pub codex_category: Option<codex::CodexCategory>,
+    pub codex_expanded_chapters: HashSet<String>,
+    pub codex_acronym_category: Option<grimforge_core::AcronymCategory>,
     pub logs_filter: String,
     pub log_tab: LogTab,
 }
@@ -313,11 +321,19 @@ impl Default for PanelState {
             sweep_ac_confirm_pending: false,
             party_sub_tab: PartySubTab::UltraWarRoom,
             selected_ultra_id: "ultra-speaker".to_string(),
+            selected_ultra_variants: HashMap::new(),
+            synergy_match_active_ultra: true,
             selected_taunt_chart_idx: 0,
             lfg_filled_slots: HashMap::new(),
+            faction_roadmap_expanded: false,
+            faction_show_low_priority: false,
+            faction_search: String::new(),
             options_sub_tab: OptionsSubTab::Gameplay,
             options_search: String::new(),
             codex_search: String::new(),
+            codex_category: None,
+            codex_expanded_chapters: HashSet::from(["quickstart".to_string()]),
+            codex_acronym_category: None,
             logs_filter: String::new(),
             log_tab: LogTab::Debug,
         }
@@ -327,7 +343,7 @@ impl Default for PanelState {
 /// Allocates the remaining dock height for an inline hosted native tool and registers it on `output`.
 pub(crate) fn host_inline_tool(ui: &mut Ui, tool_key: &'static str, output: &mut ShellOutput) {
     let avail = ui.available_rect_before_wrap().intersect(ui.clip_rect());
-    let size = vec2(avail.width().max(120.0), avail.height().max(96.0));
+    let size = vec2(avail.width().max(100.0), avail.height().max(40.0));
     let (slot_rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     output.hosted_tool = Some((tool_key, slot_rect.intersect(ui.clip_rect())));
 }
@@ -357,7 +373,7 @@ pub fn show_dock_panel(
     }
 
     let content_rect = ctx.content_rect();
-    let max_dock_w = (content_rect.right() - rail_rect.right() - 8.0).max(260.0);
+    let max_dock_w = (content_rect.right() - rail_rect.right() - 4.0).max(180.0);
     let can_wide = max_dock_w >= 580.0;
     let desired_w = if *wide_mode && can_wide {
         DOCK_WIDTH_WIDE
@@ -540,6 +556,7 @@ pub fn show_dock_panel(
                                         all_tab_snapshots,
                                         state,
                                         is_wide_layout,
+                                        locale,
                                         s,
                                         output,
                                     ),
@@ -610,13 +627,15 @@ fn show_dock_header(
         Stroke::new(1.5, AqwPalette::GOLD_TRIM),
     );
 
-    let inner = header_rect.shrink2(vec2(12.0, 6.0));
+    let compact_header = header_rect.width() < 390.0;
+    let very_narrow_header = header_rect.width() < 340.0;
+    let inner = header_rect.shrink2(vec2(if compact_header { 8.0 } else { 12.0 }, 6.0));
     let mut header_ui = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(inner)
             .layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
-    header_ui.spacing_mut().item_spacing.x = 5.0;
+    header_ui.spacing_mut().item_spacing.x = if compact_header { 3.5 } else { 5.0 };
 
     if aqw_secondary_button(&mut header_ui, "X", false, vec2(26.0, 24.0))
         .on_hover_text(s.hide_panel)
@@ -624,16 +643,18 @@ fn show_dock_header(
     {
         *dock_open = false;
     }
-    let pin_label = if *dock_pinned {
-        s.pinned_panel
-    } else {
-        s.pin_panel
-    };
-    if aqw_secondary_btn(&mut header_ui, pin_label, *dock_pinned, 24.0)
-        .on_hover_text(s.pin_panel_tip)
-        .clicked()
-    {
-        *dock_pinned = !*dock_pinned;
+    if !very_narrow_header {
+        let pin_label = if *dock_pinned {
+            s.pinned_panel
+        } else {
+            s.pin_panel
+        };
+        if aqw_secondary_btn(&mut header_ui, pin_label, *dock_pinned, 24.0)
+            .on_hover_text(s.pin_panel_tip)
+            .clicked()
+        {
+            *dock_pinned = !*dock_pinned;
+        }
     }
     if can_wide {
         let (wide_label, wide_tip) = if *wide_mode {
@@ -665,11 +686,12 @@ fn show_dock_header(
         });
     }
 
+    let title_size = if compact_header { 15.0 } else { 17.5 };
     header_ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.add(
             egui::Label::new(
                 RichText::new(active_panel.panel_title(s))
-                    .font(display_font(ctx, 17.5))
+                    .font(display_font(ctx, title_size))
                     .color(AqwPalette::GOLD_SOFT),
             )
             .truncate(),

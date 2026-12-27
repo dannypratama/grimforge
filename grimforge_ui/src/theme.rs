@@ -593,16 +593,18 @@ pub fn aqw_steel_btn(ui: &mut Ui, label: &str, height: f32) -> Response {
 }
 
 /// Shared atomic status badge pill used uniformly across Audit, Party, and Bot panels.
+/// Truncates cleanly inside narrow viewports so pills never overflow phone cards.
 pub fn aqw_pill(ui: &mut Ui, text: &str, color: Color32) -> Response {
     let bg = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 30);
+    let pad = vec2(7.0, 2.5);
+    let max_text_w = (ui.available_width() - pad.x * 2.0 - 2.0).max(24.0);
     let galley = egui::WidgetText::from(RichText::new(text).size(10.5).strong().color(color))
         .into_galley(
             ui,
-            Some(egui::TextWrapMode::Extend),
-            f32::INFINITY,
+            Some(egui::TextWrapMode::Truncate),
+            max_text_w,
             egui::TextStyle::Body,
         );
-    let pad = vec2(7.0, 2.5);
     let desired = galley.size() + pad * 2.0;
     let (rect, resp) = ui.allocate_exact_size(desired, Sense::hover());
     if ui.is_rect_visible(rect) {
@@ -801,21 +803,24 @@ pub fn aqw_status_badge(ui: &mut Ui, icon: StatusIcon, label: &str, color: Color
 }
 
 /// Compact inline collapsible section toggle with painted vector chevron and distinct accordion chrome.
+/// Clamps width to the parent container so narrow mobile screens never clip.
 pub fn aqw_collapsible_toggle(ui: &mut Ui, title: &str, expanded: &mut bool) -> Response {
     let text_color = if *expanded {
         AqwPalette::GOLD_SOFT
     } else {
         AqwPalette::TEXT_PRIMARY
     };
+    let avail = ui.available_width().max(64.0);
+    let max_text_w = (avail - 30.0).max(28.0);
     let galley = egui::WidgetText::from(RichText::new(title).size(11.5).strong().color(text_color))
         .into_galley(
             ui,
-            Some(egui::TextWrapMode::Extend),
-            f32::INFINITY,
+            Some(egui::TextWrapMode::Truncate),
+            max_text_w,
             egui::TextStyle::Body,
         );
     let h = 23.0_f32;
-    let w = (galley.size().x + 30.0).ceil();
+    let w = (galley.size().x + 30.0).ceil().min(avail);
     let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     if resp.clicked() {
@@ -1290,4 +1295,40 @@ pub fn help_tooltip(ui: &mut Ui, tooltip: &str) {
         );
     }
     resp.on_hover_text(tooltip);
+}
+
+/// Responsive AQW tab bar: uses equal-width columns when the dock has enough room,
+/// and switches cleanly to wrapped auto-measured pills on narrow/portrait phone viewports.
+pub fn aqw_tab_bar<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    items: &[(T, &str)],
+    active: &mut T,
+    height: f32,
+) {
+    if items.is_empty() {
+        return;
+    }
+    let avail = ui.available_width();
+    let min_col_total = (items.len() as f32) * 82.0;
+    if avail >= min_col_total {
+        ui.columns(items.len(), |cols| {
+            for (idx, &(value, label)) in items.iter().enumerate() {
+                let w = cols[idx].available_width().max(40.0);
+                if aqw_secondary_button(&mut cols[idx], label, *active == value, vec2(w, height))
+                    .clicked()
+                {
+                    *active = value;
+                }
+            }
+        });
+    } else {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+            for &(value, label) in items {
+                if aqw_secondary_btn(ui, label, *active == value, height).clicked() {
+                    *active = value;
+                }
+            }
+        });
+    }
 }

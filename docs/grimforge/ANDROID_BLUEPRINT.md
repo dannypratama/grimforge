@@ -1,8 +1,8 @@
 # GrimForge Android — Native Full-Suite Mobile Blueprint
 
-**Status:** `COMPLETED — Full v0.10 Suite Integrated (Cloud APK CI Ready)`
-**Tanggal:** 2026-12-26
-**Target:** Menghadirkan **100% fitur GrimForge v0.10** secara native di Android (`arm64-v8a`, `com.grimforge.client`, Android 8.0+ / API 26+) dengan seam tipis di atas runtime upstream `android/` (`GameActivity` + `wgpu` + `Ruffle AQW` + `GrimliteService` Foreground Keep-Alive).
+**Status:** `COMPLETED — Full v0.11 Suite Integrated (Cloud APK CI Ready)`
+**Tanggal:** 2026-12-28
+**Target:** Menghadirkan **100% fitur GrimForge v0.11** secara native di Android (`arm64-v8a`, `com.grimforge.client`, Android 8.0+ / API 26+) dengan seam tipis di atas runtime upstream `android/` (`GameActivity` + `wgpu` + `Ruffle AQW` + `GrimliteService` Foreground Keep-Alive).
 
 ---
 
@@ -50,6 +50,7 @@ libgrimlite_android.so (Rust ARM64 cdylib, applicationId = com.grimforge.client)
 - [x] `grimforge_ui/src/rail.rs`: `MOBILE_RAIL_WIDTH`, `show_mobile_collapsed_handle`, `show_mobile_left_rail`.
 - [x] `grimforge_ui/src/panels/mod.rs`: Notch-safe `max_dock_w` calculation.
 - [x] `android/Cargo.toml` & `android/src/lib.rs`: Thin seam wiring `GrimForgeShell::show_mobile`, `GuardedFlashHost`, `set_gbot_preparer`, Android SAF (`DOC_PICK_BOTS_FOLDER`, `DOC_PICK_GBOT_PATCH`, `DOC_SAVE_COMPILED_GBOT`), and multi-tab Maid Push.
-- [x] Branding Android: `com.grimforge.client`, `versionName = "0.10.0"`, label `GrimForge`, `GrimliteService` notification, dan 10 launcher icon PNG dari emblem resmi.
+- [x] Branding Android: `com.grimforge.client`, `versionName = "0.11.0"` (`versionCode = 1100`), label `GrimForge`, `GrimliteService` notification, dan 10 launcher icon PNG dari emblem resmi.
 - [x] CI Workflow: `.github/workflows/build.yml` (Windows x64 + Android arm64-v8a defaults + SHA-256) + local scripts `scripts/build-android-apk.ps1` & `scripts/build-android-apk.sh`.
-- [x] Unit test viewport HP (`844×390dp`, `safe_left_dp = 32dp`, collapsed + expanded semua 8 panel di `en-US` & `id-ID`) lulus di `grimforge_ui`.
+- [x] Stabilitas UI Mobile v0.11: responsive `aqw_tab_bar`, clamped `max_dock_w` (portrait & landscape aman tanpa overflow), adaptif dock header `<390dp`/`<340dp`, scrollable mobile tab popover, clamped toast `max_width`, safe rail scroll reservation (`BOTTOM_UTILITY_H = 58dp`), horizontal scroll `grimlite_bot_manager` pada dock sempit, `mobile_panel_wide_modes` + `request_wide_mode` support.
+- [x] Unit test viewport lintas ukuran (`740×360dp`, `844×390dp`, `390×844dp` portrait + `1280×720dp` desktop, semua 8 panel di `en-US` & `id-ID`) lulus di `grimforge_ui`.

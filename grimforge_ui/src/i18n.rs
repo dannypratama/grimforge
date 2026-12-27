@@ -611,6 +611,17 @@ pub struct Strings {
     pub lbl_active_room_id: &'static str,
     pub msg_login_to_send_packet: &'static str,
     pub msg_packet_sent: &'static str,
+
+    // v0.11: Community Knowledge Expansion, Multi-Comp Ultra & Faction Roadmap
+    pub cat_membership: &'static str,
+    pub lbl_strategy_variant: &'static str,
+    pub opt_match_active_ultra: &'static str,
+    pub sec_faction_roadmap: &'static str,
+    pub opt_show_low_factions: &'static str,
+    pub ph_search_factions: &'static str,
+    pub msg_no_faction_match: &'static str,
+    pub lbl_acronyms_dir: &'static str,
+    pub ph_search_acronyms: &'static str,
 }
 
 const EN_US: Strings = Strings {
@@ -1175,6 +1186,16 @@ const EN_US: Strings = Strings {
     lbl_active_room_id: "Active Room ID",
     msg_login_to_send_packet: "Enter a map in-game to enable room-based packets.",
     msg_packet_sent: "Packet sent",
+
+    cat_membership: "Membership",
+    lbl_strategy_variant: "Strategy",
+    opt_match_active_ultra: "Match Active Ultra Strategy",
+    sec_faction_roadmap: "FACTION REPUTATION ROADMAP",
+    opt_show_low_factions: "Show Low-Priority Factions",
+    ph_search_factions: "Search faction (Blacksmithing, Yokai, SC...)",
+    msg_no_faction_match: "No factions match the current filter.",
+    lbl_acronyms_dir: "AQW ACRONYMS DIRECTORY",
+    ph_search_acronyms: "Search acronym or meaning (LR, SoE, ENNH...)",
 };
 
 const ID_ID: Strings = Strings {
@@ -1739,6 +1760,16 @@ const ID_ID: Strings = Strings {
     lbl_active_room_id: "Room ID Aktif",
     msg_login_to_send_packet: "Masuk ke map di dalam game untuk mengirim paket berbasis room.",
     msg_packet_sent: "Packet terkirim",
+
+    cat_membership: "Membership",
+    lbl_strategy_variant: "Strategi",
+    opt_match_active_ultra: "Ikuti Strategi Ultra Aktif",
+    sec_faction_roadmap: "PANDUAN REPUTASI FACTION",
+    opt_show_low_factions: "Tampilkan Faction Prioritas Rendah",
+    ph_search_factions: "Cari faction (Blacksmithing, Yokai, SC...)",
+    msg_no_faction_match: "Tidak ada faction yang cocok dengan filter.",
+    lbl_acronyms_dir: "KAMUS SINGKATAN AQW",
+    ph_search_acronyms: "Cari singkatan atau arti (LR, SoE, ENNH...)",
 };
 
 pub const fn strings(locale: Locale) -> &'static Strings {

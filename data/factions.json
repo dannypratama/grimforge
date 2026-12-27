@@ -155,6 +155,195 @@
       "unlocks": ["Monster Hunter themed gear & repeatable questlines"],
       "bestMap": "pilgrimage",
       "bestMethod": "Complete Monster Hunter repeatable quests in /join pilgrimage / /join monsterworld with Rep Boost."
+    },
+    {
+      "name": "Aegis",
+      "priority": "low",
+      "unlocks": ["Aegis merge shop & classic sky pirate cosmetics"],
+      "bestMap": "skytower",
+      "bestMethod": "Complete Aegis repeatable quests in /join skytower with Rep Boost."
+    },
+    {
+      "name": "Baconcat",
+      "priority": "low",
+      "unlocks": ["Baconcat cosmetics & classic novelty quests"],
+      "bestMap": "baconcatlair",
+      "bestMethod": "Complete Baconcat quests in /join baconcatlair / /join flyingbaconcatfortress."
+    },
+    {
+      "name": "BeastMaster",
+      "priority": "low",
+      "unlocks": ["BeastMaster class (Member) & pet cosmetics"],
+      "bestMap": "northpointe",
+      "bestMethod": "Member-only BeastMaster quests in /join northpointe (or Swag Token A turn-ins)."
+    },
+    {
+      "name": "Chaos Militia",
+      "priority": "low",
+      "unlocks": ["Chaos Militia merge shop & storyline armor sets"],
+      "bestMap": "crownsreach",
+      "bestMethod": "Repeat Chaos Militia quests in /join crownsreach / /join citadel."
+    },
+    {
+      "name": "CraggleRock",
+      "priority": "low",
+      "unlocks": ["CraggleRock cosmetics & Stone story rewards"],
+      "bestMap": "wanderingmountain",
+      "bestMethod": "Complete CraggleRock quests in /join wanderingmountain with Rep Boost."
+    },
+    {
+      "name": "Death Pit Arena",
+      "priority": "low",
+      "unlocks": ["Death Pit Arena merge items & armor sets"],
+      "bestMap": "deathpit",
+      "bestMethod": "Complete repeatable quests in /join deathpit with Rep Boost."
+    },
+    {
+      "name": "Death Pit Brawl",
+      "priority": "low",
+      "unlocks": ["Death Pit Brawl PvP cosmetics & gear"],
+      "bestMap": "deathpitbrawl",
+      "bestMethod": "Farm trophies in /join deathpitbrawl with Rep Boost."
+    },
+    {
+      "name": "Diabolical",
+      "priority": "low",
+      "unlocks": ["Diabolical Warlord gear & Evil side-saga merges"],
+      "bestMap": "lostruins",
+      "bestMethod": "Repeat Diabolical quests in /join lostruins / /join lostruinswar."
+    },
+    {
+      "name": "Dreadfire",
+      "priority": "low",
+      "unlocks": ["Dreadfire themed weapons & cosmetics"],
+      "bestMap": "dreadfire",
+      "bestMethod": "Complete Dreadfire storyline & repeatable quests in /join dreadfire."
+    },
+    {
+      "name": "Dreadrock",
+      "priority": "low",
+      "unlocks": ["Dreadrock Citadel merge shop & Legion/Undead farm access"],
+      "bestMap": "dreadrock",
+      "bestMethod": "Repeat quests in /join dreadrock (supports Legion Token side-quests)."
+    },
+    {
+      "name": "Druid Grove",
+      "priority": "low",
+      "unlocks": ["Druid Grove nature cosmetics & story rewards"],
+      "bestMap": "druidgrove",
+      "bestMethod": "Complete repeatable quests in /join druidgrove with Rep Boost."
+    },
+    {
+      "name": "Dwarfhold",
+      "priority": "low",
+      "unlocks": ["Dwarfhold Chaos Saga merge shop & classic gear"],
+      "bestMap": "dwarfhold",
+      "bestMethod": "Complete Dwarfhold quests in /join dwarfhold / /join pinewood."
+    },
+    {
+      "name": "Elemental Master",
+      "priority": "low",
+      "unlocks": ["Elemental Master mage cosmetics & spell gear"],
+      "bestMap": "gilead",
+      "bestMethod": "Complete Elemental Master quests in /join gilead with Rep Boost."
+    },
+    {
+      "name": "Eternal",
+      "priority": "low",
+      "unlocks": ["Eternal Inversionist (6-target AoE mid-game farmer)"],
+      "bestMap": "fourdpyramid",
+      "bestMethod": "Repeat Eternal quests in /join fourdpyramid with Rep Boost."
+    },
+    {
+      "name": "EtherStorm",
+      "priority": "low",
+      "unlocks": ["EtherStorm dragon gear & Elementalist cosmetics"],
+      "bestMap": "etherwardes",
+      "bestMethod": "Repeat quests in /join etherwardes / /join elemental."
+    },
+    {
+      "name": "Faerie Court",
+      "priority": "low",
+      "unlocks": ["Faerie Court seasonal/storyline cosmetics"],
+      "bestMap": "faeriecourt",
+      "bestMethod": "Complete repeatable quests in /join faeriecourt."
+    },
+    {
+      "name": "Fishing",
+      "priority": "low",
+      "unlocks": ["Fishing rods, trophies & novelty badges"],
+      "bestMap": "greenguardwest",
+      "bestMethod": "Use Fishing mini-game in /join greenguardwest / /join fishing."
+    },
+    {
+      "name": "Glacera",
+      "priority": "low",
+      "unlocks": ["Glacial Berserker & Glacera seasonal merge gear"],
+      "bestMap": "icewindpass",
+      "bestMethod": "Repeat Glacera quests in /join icewindpass / /join frozenruins."
+    },
+    {
+      "name": "Horc",
+      "priority": "low",
+      "unlocks": ["Horc Evader (early high-dodge soloist class)"],
+      "bestMap": "bloodtusk",
+      "bestMethod": "Repeat Horc quests in /join bloodtusk / /join bloodtuskwar."
+    },
+    {
+      "name": "Infernal Army",
+      "priority": "low",
+      "unlocks": ["Infernal Army gear & Celestial Arena side-content"],
+      "bestMap": "infernalspire",
+      "bestMethod": "Repeat quests in /join infernalspire / /join celestialrealm."
+    },
+    {
+      "name": "Lycan",
+      "priority": "low",
+      "unlocks": ["Lycan class (reliable early physical solo/PvP)"],
+      "bestMap": "lycan",
+      "bestMethod": "Repeat Lycan quests in /join lycan / /join darkoviaforest."
+    },
+    {
+      "name": "Mysterious Dungeon",
+      "priority": "low",
+      "unlocks": ["Mysterious Dungeon novelty items & cosmetics"],
+      "bestMap": "curio",
+      "bestMethod": "Complete repeatable quests tied to /join curio / /join darkdungeon."
+    },
+    {
+      "name": "Pet Tamer",
+      "priority": "low",
+      "unlocks": ["Battle pet & Aria's Pet Shop cosmetics"],
+      "bestMap": "ariapet",
+      "bestMethod": "Repeat Aria's pet quests in /join ariapet."
+    },
+    {
+      "name": "Skyguard",
+      "priority": "low",
+      "unlocks": ["Skyguard Grenadier & Member skyship gear"],
+      "bestMap": "skyguard",
+      "bestMethod": "Member-only quests in /join skyguard (or Swag Token A turn-ins)."
+    },
+    {
+      "name": "Swordhaven",
+      "priority": "low",
+      "unlocks": ["Royal Swordhaven armor sets & King Alteon merges"],
+      "bestMap": "swordhaven",
+      "bestMethod": "Repeat Swordhaven quests in /join swordhaven / /join castle."
+    },
+    {
+      "name": "ThunderForge",
+      "priority": "low",
+      "unlocks": ["Darkblood StormKing & ThunderForge merge shop"],
+      "bestMap": "deathpits",
+      "bestMethod": "Repeat quests in /join deathpits / /join falconreach."
+    },
+    {
+      "name": "Yokai",
+      "priority": "low",
+      "unlocks": ["Imperial Chunin & Yami no Ronin prerequisite"],
+      "bestMap": "dragonkoiz",
+      "bestMethod": "Repeat Yokai quests in /join dragonkoiz / /join yokai."
     }
   ]
 }

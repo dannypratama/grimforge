@@ -1,7 +1,7 @@
 //! Multi-account synergy planner and Maid Remake follower configuration generator.
 
 use crate::CoreError;
-use crate::catalog::GameCatalog;
+use crate::catalog::{GameCatalog, UltraBossSlot};
 use crate::types::{CombatRole, EquipmentSlot, NormalizedItem, NormalizedSnapshot};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -516,6 +516,95 @@ pub fn plan_synergy_at(
         },
         maid_configs,
     })
+}
+
+/// Plans multi-account assignments prioritizing the exact 4 class slots of an active Ultra Boss
+/// strategy variant (preferring Rank 10 owners, falling back to standard synergy otherwise).
+pub fn plan_synergy_for_ultra_slots(
+    snapshots: &[NormalizedSnapshot],
+    catalog: &GameCatalog,
+    target_slots: &[UltraBossSlot],
+) -> Result<SynergyPlan, CoreError> {
+    let mut plan = plan_synergy(snapshots, catalog)?;
+    if target_slots.is_empty() || snapshots.len() < 2 {
+        return Ok(plan);
+    }
+
+    // Build owned class lookup per username (lowercase class name -> (original name, is_rank_10)).
+    let owned_by_user: HashMap<String, HashMap<String, (String, bool)>> = snapshots
+        .iter()
+        .map(|snap| {
+            let is_member = snap.is_member.unwrap_or(false);
+            let mut map = HashMap::new();
+            for item in &snap.items {
+                if item.slot == EquipmentSlot::Class && (!item.is_member_only || is_member) {
+                    map.insert(
+                        item.name.to_ascii_lowercase(),
+                        (item.name.clone(), item.class_rank == Some(10)),
+                    );
+                }
+            }
+            (snap.username.clone(), map)
+        })
+        .collect();
+
+    let mut used_accounts: HashSet<usize> = HashSet::new();
+    let mut assigned_override: HashMap<usize, (String, bool)> = HashMap::new();
+
+    // First pass: assign Rank 10 owners to exact target slots.
+    // Second pass: assign any owner to remaining target slots.
+    for require_r10 in [true, false] {
+        for slot in target_slots {
+            let target_l = slot.class_name.to_ascii_lowercase();
+            if assigned_override
+                .values()
+                .any(|(cls, _)| cls.to_ascii_lowercase() == target_l)
+            {
+                continue;
+            }
+            let matched = plan.assignments.iter().enumerate().find(|(idx, a)| {
+                if used_accounts.contains(idx) {
+                    return false;
+                }
+                owned_by_user
+                    .get(&a.username)
+                    .and_then(|m| m.get(&target_l))
+                    .is_some_and(|(_, is_r10)| !require_r10 || *is_r10)
+            });
+            if let Some((idx, a)) = matched
+                && let Some((orig_name, _)) = owned_by_user
+                    .get(&a.username)
+                    .and_then(|m| m.get(&target_l))
+            {
+                used_accounts.insert(idx);
+                assigned_override.insert(idx, (orig_name.clone(), slot.taunt));
+            }
+        }
+    }
+
+    for (idx, assignment) in plan.assignments.iter_mut().enumerate() {
+        if let Some((cls_name, is_taunt)) = assigned_override.get(&idx) {
+            assignment.assigned_class = Some(cls_name.clone());
+            if let Some(maid) = plan
+                .maid_configs
+                .iter_mut()
+                .find(|m| m.username == assignment.username)
+            {
+                maid.assigned_class = Some(cls_name.clone());
+                let slug_user = slugify_token(&assignment.username);
+                let slug_class = slugify_token(cls_name);
+                maid.file_name = format!("maid_{slug_user}_{slug_class}.json");
+                maid.config.SkillList = skill_list_for_class(Some(cls_name.as_str()), catalog);
+                maid.config.SafeSkillList =
+                    safe_skill_list_for_class(Some(cls_name.as_str()), catalog);
+                if *is_taunt {
+                    maid.config.AntiCounter = true;
+                }
+            }
+        }
+    }
+
+    Ok(plan)
 }
 
 /// Renders a multi-account synergy plan to Markdown.

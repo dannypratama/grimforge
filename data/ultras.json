@@ -43,6 +43,30 @@
         { "name": "Scroll of Enrage", "kind": "scroll", "requiredForTaunt": true, "note": "Safety taunt backup on 2M HP thresholds (mandatory if non-CAV taunter)." },
         { "name": "Fate Tonic", "kind": "tonic", "requiredForTaunt": false, "note": "Steady crit/luck boost for Chaos Avenger & ArchPaladin." },
         { "name": "Potent Honor Potion", "kind": "potion", "requiredForTaunt": false, "note": "Optional +75% damage burst below 2M HP." }
+      ],
+      "variants": [
+        {
+          "id": "cav-taunt",
+          "name": "CAV Taunt (Safe)",
+          "summary": "Chaos Avenger holds 2M HP threshold taunts comfortably while AP/LoO/SC sustain and buff.",
+          "slots": [
+            { "role": "Primary Taunter / DPS", "className": "Chaos Avenger", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Taunt every 2M HP threshold with Skill 2 or Scroll of Enrage." },
+            { "role": "Damage Reduction / Heal", "className": "ArchPaladin", "taunt": false, "requiredEnhancements": ["Awe Blast", "Penitence"], "notes": "Time Skill 4 (Righteous Seal) before nuke thresholds." },
+            { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep all buffs rolling and heal after nukes." },
+            { "role": "Support / Mana & Haste", "className": "StoneCrusher", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Alternative: Legion Revenant or LightCaster." }
+          ]
+        },
+        {
+          "id": "budget-ap-taunt",
+          "name": "AP Taunt (No CAV)",
+          "summary": "First-clear friendly comp when nobody owns Chaos Avenger yet: AP taunts every 2M threshold with Scroll of Enrage.",
+          "slots": [
+            { "role": "Primary Taunter / Heal", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Awe Blast", "Penitence"], "notes": "Use Scroll of Enrage every 2M HP threshold and keep Commandment up." },
+            { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Heal immediately after each 2M threshold nuke." },
+            { "role": "Support / Haste", "className": "StoneCrusher", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Keeps mana full for AP/LR." },
+            { "role": "Sub-2M Burn / Debuff", "className": "Legion Revenant", "taunt": false, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Alternative: LightCaster or Verus DoomKnight." }
+          ]
+        }
       ]
     },
     {
@@ -76,6 +100,30 @@
             { "cue": "nuke", "cells": ["Final 30% HP", "Faster Charge Cycles", "DECAY + Burn", "Full Burn", "Safe Buffs + Zone", "Full Burn + Zone"] }
           ]
         }
+      ],
+      "variants": [
+        {
+          "id": "standard-ldk",
+          "name": "LDK Decay (Safe)",
+          "summary": "Classic zero-heal safe clear with Legion DoomKnight maintaining permanent Decay.",
+          "slots": [
+            { "role": "Decay / DPS", "className": "Legion DoomKnight", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Maintains Decay to block Dage's massive self-heal." },
+            { "role": "Bruiser DPS", "className": "Chaos Avenger", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Do NOT use heal skills when Noxious Decay is active." },
+            { "role": "Support / Haste", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Do NOT press Skill 3 heal! Buff with 2/4/5 only." },
+            { "role": "Support / Debuff", "className": "Legion Revenant", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Alternative: ArchPaladin (no heal) or Verus DoomKnight." }
+          ]
+        },
+        {
+          "id": "fast-dauntless",
+          "name": "Dauntless Speed",
+          "summary": "High-DPS clear replacing LDK with Verus DoomKnight and Dauntless/Health Vamp lifesteal.",
+          "slots": [
+            { "role": "Burst DPS (Dauntless)", "className": "Chaos Avenger", "taunt": false, "requiredEnhancements": ["Dauntless", "Penitence"], "notes": "Dauntless Decay + lifesteal shreds Dage; avoid Skill 3 heal." },
+            { "role": "Shred / Decay DPS", "className": "Verus DoomKnight", "taunt": false, "requiredEnhancements": ["Dauntless", "Penitence"], "notes": "Time Decay windows and step into Charge zones." },
+            { "role": "Support / Haste", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Health Vamp", "Penitence"], "notes": "Buff 2/4/5 only (NO Skill 3)." },
+            { "role": "Arcana Support", "className": "Legion Revenant", "taunt": false, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Use Scroll of Life Steal if not on Health Vamp." }
+          ]
+        }
       ]
     },
     {
@@ -107,6 +155,30 @@
             { "cue": "taunt", "cells": ["10s - 20s", "Taunt Handoff", "Heal + Debuff", "TAUNT #2", "Quelling + Heal", "Burn Nulgath"] },
             { "cue": "warning", "cells": ["Overfiend Blade Spawn", "Room Wipe if Left Alive", "Keep Nulgath Taunt", "CLEAVE BLADE", "Buff + Heal", "FOCUS BLADE NOW"] },
             { "cue": "nuke", "cells": ["Blade Dead -> Repeat", "Resume Loop", "TAUNT #1", "TAUNT #2 next", "Keep Haste Cap", "Honor Pot + Burn"] }
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "ap-lr-loop",
+          "name": "AP + LR Loop (Safe)",
+          "summary": "Reliable F2P clear with AP and LR looping Scroll of Enrage while DoT melts Overfiend Blade.",
+          "slots": [
+            { "role": "Loop Taunter 1", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternate Scroll of Enrage taunts on Nulgath with LR." },
+            { "role": "Loop Taunter 2 / Cleave", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Cleave Overfiend Blade down quickly while sharing taunt loop." },
+            { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep party haste/crit/heals maxed." },
+            { "role": "Main DPS", "className": "Dragon of Time", "taunt": false, "requiredEnhancements": ["Elysium", "Hearty"], "notes": "Swap immediately to Overfiend Blade on spawn." }
+          ]
+        },
+        {
+          "id": "fast-chrono",
+          "name": "Fast CSS/VDK Burn",
+          "summary": "High-speed clear replacing DoT with Chrono ShadowSlayer or Verus DoomKnight for rapid Blade clears.",
+          "slots": [
+            { "role": "Loop Taunter 1", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternate Scroll of Enrage taunts with LR." },
+            { "role": "Loop Taunter 2 / Cleave", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Maintain Arcana's Concerto and cleave Overfiend Blade." },
+            { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Maintain haste and heals." },
+            { "role": "Burst DPS", "className": "Chrono ShadowSlayer", "taunt": false, "requiredEnhancements": ["Valiance", "Lament"], "notes": "Alternative: Verus DoomKnight or Chaos Avenger." }
           ]
         }
       ]
@@ -161,6 +233,30 @@
             { "cue": "nuke", "cells": ["< 4.5M (Enrage Race)", "Countdown to Wipe", "TAUNT + Honor Pot", "Full Burn + Pot", "Buffs + Clean Heal", "Full Burn + Pot"] }
           ]
         }
+      ],
+      "variants": [
+        {
+          "id": "standard-safe",
+          "name": "Standard Safe (SC)",
+          "summary": "Balanced 3-support clear with steady sustain and low wipe risk through Seed HP inversion.",
+          "slots": [
+            { "role": "Taunter / Support", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Loop Scroll of Enrage on Darkon's phase transitions." },
+            { "role": "Healer / Cleanse", "className": "LightCaster", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Hold heal briefly during Seed HP inversion." },
+            { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Hold Skill 3 heal during Seed window." },
+            { "role": "Burst / Sustain Support", "className": "StoneCrusher", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Alternative: ArchPaladin or Dragon of Time." }
+          ]
+        },
+        {
+          "id": "fast-burn",
+          "name": "Fast Burn (VDK/CSS)",
+          "summary": "High-DPS clear skipping StoneCrusher to beat Darkon's <4.5M enrage timer rapidly.",
+          "slots": [
+            { "role": "Taunter / Support", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Loop Scroll of Enrage and keep Arcana maxed." },
+            { "role": "Healer / Cleanse", "className": "LightCaster", "taunt": false, "requiredEnhancements": ["Valiance", "Absolution"], "notes": "Sync heals cleanly after Seed phase." },
+            { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Keep buffs maxed and hold heal on Seed." },
+            { "role": "Main Burn DPS", "className": "Verus DoomKnight", "taunt": false, "requiredEnhancements": ["Ravenous", "Penitence"], "notes": "Alternative: Chrono ShadowSlayer for fastest <4.5M burn." }
+          ]
+        }
       ]
     },
     {
@@ -207,6 +303,65 @@
             { "cue": "truth", "cells": ["3", "Truth", "TAUNT (Out)", "Heal + Debuff", "Buffs", "Full DPS"] },
             { "cue": "listen", "cells": ["4", "Listen (Zone)", "IN ZONE", "TAUNT (Out)", "IN ZONE", "IN ZONE"] },
             { "cue": "warning", "cells": ["5", "Equal -> Repeat", "Arcana Refresh", "SYNC HEAL + Seal", "SYNC HEAL", "Shred + Burn"] }
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "4-taunt",
+          "name": "4-Taunt Safe",
+          "summary": "Safest pub/guild clear: all 4 players rotate Scroll of Enrage while 3 stand inside each Listen red zone.",
+          "slots": [
+            { "role": "Taunter 1 (Truth)", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Follow strict taunt chart for Truth & Listen zones." },
+            { "role": "Taunter 2 (Truth / Heal)", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Taunt scheduled Truth hits and time Righteous Seal." },
+            { "role": "Taunter 3 (Core Support)", "className": "Lord of Order", "taunt": true, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Stand in red zone when not taunting; sync heals after Truth." },
+            { "role": "Taunter 4 / DPS", "className": "Verus DoomKnight", "taunt": true, "requiredEnhancements": ["Dauntless", "Penitence"], "notes": "Alternative: Quantum Chronomancer or Obsidian Paladin Chronomancer." }
+          ]
+        },
+        {
+          "id": "3-taunt",
+          "name": "3-Taunt Balanced",
+          "summary": "LR, AP, and LoO handle taunts while the 4th slot (CAv/CSS) focuses pure DPS and red-zone timing.",
+          "slots": [
+            { "role": "Taunter 1 (Truth)", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Lead opening Truth taunt and keep Arcana stacks rolling." },
+            { "role": "Taunter 2 (Listen / Heal)", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Taunt Listen cues and sync Seal with LoO heals." },
+            { "role": "Taunter 3 (Support)", "className": "Lord of Order", "taunt": true, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Cover 3rd taunt slot and keep buffs steady." },
+            { "role": "Pure DPS (No Taunt)", "className": "Chaos Avenger", "taunt": false, "requiredEnhancements": ["Dauntless", "Penitence"], "notes": "Alternative: Chrono ShadowSlayer or Verus DoomKnight." }
+          ]
+        },
+        {
+          "id": "2-taunt",
+          "name": "2-Taunt Fast",
+          "summary": "Experienced LR + AP duo handles all Truth/Listen taunts; LoO and QCM/VDK maximize DPS and buff uptime.",
+          "slots": [
+            { "role": "Taunter 1 (Truth)", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Taunt every Truth cue outside red zone." },
+            { "role": "Taunter 2 (Listen / Seal)", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Taunt every Listen cue outside red zone; sync Equal heal." },
+            { "role": "Zone Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Stay inside Listen zones and sync heals." },
+            { "role": "Zone DPS / Support", "className": "Quantum Chronomancer", "taunt": false, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Alternative: Verus DoomKnight or Chrono ShadowSlayer." }
+          ]
+        },
+        {
+          "id": "1.5-taunt",
+          "name": "1.5-Taunt Speed",
+          "summary": "Advanced red-zone counting speed comp: AP anchors Truth/Listen while LR/DPS off-taunts only Equal transitions.",
+          "slots": [
+            { "role": "Anchor Taunter", "className": "ArchPaladin", "taunt": true, "requiredEnhancements": ["Valiance", "Penitence"], "notes": "Strict red-zone counting; handle primary taunts and Seal." },
+            { "role": "Off-Taunter (0.5)", "className": "Legion Revenant", "taunt": true, "requiredEnhancements": ["Arcana's Concerto", "Penitence"], "notes": "Cover transition taunts on Equal and maximize Arcana uptime." },
+            { "role": "Core Support", "className": "Lord of Order", "taunt": false, "requiredEnhancements": ["Awe Blast", "Absolution"], "notes": "Zero taunt responsibility; pure buff & synced heal uptime." },
+            { "role": "Speed Burst DPS", "className": "Chrono ShadowSlayer", "taunt": false, "requiredEnhancements": ["Valiance", "Lament"], "notes": "Alternative: Verus DoomKnight with Dauntless + Potent Honor." }
+          ],
+          "tauntCharts": [
+            {
+              "name": "1.5-Taunt Red-Zone Counting Chart (AP Anchor + LR 0.5)",
+              "notes": "Count red zones carefully: AP taunts every main cycle outside zone, LR covers only Equal handoff while LoO and CSS stay inside red zones and burn.",
+              "columns": ["Red Zone #", "Speaker Cue", "AP (Anchor)", "LR (0.5)", "LoO", "CSS / DPS"],
+              "rows": [
+                { "cue": "truth", "cells": ["Pre-Zone", "Truth", "TAUNT (Out)", "Arcana + DPS", "Buffs", "Full Burn"] },
+                { "cue": "listen", "cells": ["Zone 1", "Listen", "TAUNT (Out)", "IN ZONE", "IN ZONE + Heal", "IN ZONE + Burn"] },
+                { "cue": "warning", "cells": ["Zone 2", "Equal (Handoff)", "IN ZONE + Seal", "TAUNT (Out)", "SYNC HEAL", "IN ZONE + Burn"] },
+                { "cue": "truth", "cells": ["Zone 3", "Truth -> Repeat", "TAUNT (Out)", "Arcana Refresh", "Buffs", "Honor Pot + Burn"] }
+              ]
+            }
           ]
         }
       ]

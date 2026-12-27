@@ -164,6 +164,7 @@ pub struct GrimForgeShell {
     dock_pinned: bool,
     mobile_tabs_open: bool,
     panel_wide_modes: [bool; 8],
+    mobile_panel_wide_modes: [bool; 8],
     zen_mode: bool,
     dock_open_before_zen: bool,
     show_about: bool,
@@ -230,6 +231,7 @@ impl GrimForgeShell {
             dock_pinned: false,
             mobile_tabs_open: false,
             panel_wide_modes: RailPanel::ALL.map(RailPanel::default_wide_dock),
+            mobile_panel_wide_modes: [false; 8],
             zen_mode: false,
             dock_open_before_zen: false,
             show_about: false,
@@ -985,13 +987,15 @@ impl GrimForgeShell {
             mobile_out.shell.requested_locale = Some(next_locale);
         }
 
-        // Compact mobile multi-tab switcher popover right beside the rail
+        // Compact mobile multi-tab switcher popover right beside the rail (clamped & scrollable).
         let mut tabs_rect: Option<Rect> = None;
         if self.mobile_tabs_open {
             let pop_origin = egui::pos2(
                 rail_event.rail_rect.right() + 4.0,
                 rail_event.rail_rect.top() + 6.0,
             );
+            let max_pop_w = (ctx.content_rect().right() - pop_origin.x - 8.0).clamp(180.0, 270.0);
+            let max_pop_h = (ctx.content_rect().height() - 80.0).max(96.0);
             let resp = Area::new(Id::new("grimforge_mobile_tabs_popover"))
                 .order(Order::Foreground)
                 .fixed_pos(pop_origin)
@@ -1003,8 +1007,8 @@ impl GrimForgeShell {
                         .corner_radius(CornerRadius::same(4))
                         .inner_margin(Margin::same(8))
                         .show(ui, |ui| {
-                            ui.set_min_width(220.0);
-                            ui.set_max_width(270.0);
+                            ui.set_min_width(max_pop_w.min(220.0));
+                            ui.set_max_width(max_pop_w);
                             ui.spacing_mut().item_spacing.y = 5.0;
                             ui.horizontal(|ui| {
                                 ui.label(
@@ -1023,32 +1027,40 @@ impl GrimForgeShell {
                                     },
                                 );
                             });
-                            for tab in tabs {
-                                let is_active = tab.id == active_tab_id;
-                                ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 4.0;
-                                    let lbl = if tab.bot_running {
-                                        format!("{} (Bot)", tab.label)
-                                    } else {
-                                        tab.label.clone()
-                                    };
-                                    if aqw_secondary_btn(ui, &lbl, is_active, 24.0).clicked() {
-                                        mobile_out.switch_tab = Some(tab.id);
-                                        self.mobile_tabs_open = false;
-                                    }
-                                    if aqw_secondary_btn(ui, "Eco", tab.low_resource, 24.0)
-                                        .clicked()
-                                    {
-                                        mobile_out.toggle_low_resource = Some(tab.id);
-                                    }
-                                    if tabs.len() > 1
-                                        && aqw_secondary_btn(ui, "X", false, 24.0).clicked()
-                                    {
-                                        mobile_out.close_tab = Some(tab.id);
-                                        self.mobile_tabs_open = false;
+                            egui::ScrollArea::vertical()
+                                .id_salt("grimforge_mobile_tabs_scroll")
+                                .max_height(max_pop_h)
+                                .show(ui, |ui| {
+                                    ui.spacing_mut().item_spacing.y = 4.0;
+                                    for tab in tabs {
+                                        let is_active = tab.id == active_tab_id;
+                                        ui.horizontal_wrapped(|ui| {
+                                            ui.spacing_mut().item_spacing = vec2(4.0, 2.0);
+                                            let lbl = if tab.bot_running {
+                                                format!("{} (Bot)", tab.label)
+                                            } else {
+                                                tab.label.clone()
+                                            };
+                                            if aqw_secondary_btn(ui, &lbl, is_active, 24.0)
+                                                .clicked()
+                                            {
+                                                mobile_out.switch_tab = Some(tab.id);
+                                                self.mobile_tabs_open = false;
+                                            }
+                                            if aqw_secondary_btn(ui, "Eco", tab.low_resource, 24.0)
+                                                .clicked()
+                                            {
+                                                mobile_out.toggle_low_resource = Some(tab.id);
+                                            }
+                                            if tabs.len() > 1
+                                                && aqw_secondary_btn(ui, "X", false, 24.0).clicked()
+                                            {
+                                                mobile_out.close_tab = Some(tab.id);
+                                                self.mobile_tabs_open = false;
+                                            }
+                                        });
                                     }
                                 });
-                            }
                         });
                 });
             tabs_rect = Some(resp.response.rect);
@@ -1056,9 +1068,9 @@ impl GrimForgeShell {
 
         let opened_this_frame = !was_open && self.dock_open;
         let s = strings(self.locale);
-        // Default mobile panels to compact unless the user explicitly toggles Wide on tablets.
-        let mut mobile_wide =
-            self.panel_wide_modes[self.active_panel.index()] && ctx.content_rect().width() >= 920.0;
+        // Default mobile panels to compact; allow Wide toggle whenever the viewport beside the rail fits >= 580dp.
+        let can_wide = (ctx.content_rect().right() - rail_event.rail_rect.right() - 4.0) >= 580.0;
+        let mut mobile_wide = can_wide && self.mobile_panel_wide_modes[self.active_panel.index()];
         let dock_rect = panels::show_dock_panel(
             ctx,
             rail_event.rail_rect,
@@ -1076,8 +1088,13 @@ impl GrimForgeShell {
             s,
             &mut mobile_out.shell,
         );
-        if ctx.content_rect().width() >= 920.0 {
-            self.panel_wide_modes[self.active_panel.index()] = mobile_wide;
+        if can_wide {
+            self.mobile_panel_wide_modes[self.active_panel.index()] = mobile_wide;
+        }
+        if let Some(req_wide) = mobile_out.shell.request_wide_mode.take()
+            && can_wide
+        {
+            self.mobile_panel_wide_modes[self.active_panel.index()] = req_wide;
         }
 
         if let Some(next_panel) = mobile_out.shell.switch_panel.take() {
@@ -1266,12 +1283,13 @@ impl GrimForgeShell {
         // Request timely repaint so expired toasts fade out smoothly.
         ctx.request_repaint_after(Duration::from_millis(250));
 
+        let toast_max_w = (ctx.content_rect().width() - 28.0).clamp(180.0, 340.0);
         Area::new(Id::new("grimforge_viewport_toasts"))
             .order(Order::Foreground)
             .anchor(Align2::RIGHT_BOTTOM, vec2(-14.0, -14.0))
             .interactable(false)
             .show(ctx, |ui| {
-                ui.set_max_width(340.0);
+                ui.set_max_width(toast_max_w);
                 ui.spacing_mut().item_spacing.y = 5.0;
                 for toast in &self.toasts {
                     let (accent, icon) = match toast.level {
@@ -2148,6 +2166,121 @@ mod tests {
                         slot_rect.right() <= phone.right() + 1.0,
                         "Mobile slot overflowed phone width: {slot_rect:?}"
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn mobile_and_portrait_viewports_never_overflow_across_all_panels_and_subtabs() {
+        let fixture = include_str!("../../tests/fixtures/veteran-mid.raw.json");
+        let raw: RawTelemetryBundle = serde_json::from_str(fixture).unwrap();
+        let catalog = embedded_catalog().unwrap();
+        let prefs = AccountPreferences::for_username("veteran_hero");
+        let dir = tempfile::tempdir().unwrap();
+        let mut shell = GrimForgeShell::new_with_storage(
+            Bot::new(),
+            StorageRoot::from_path(dir.path().to_path_buf()),
+        );
+        shell.bridge().load_raw_bundle(
+            &raw,
+            &NormalizeOptions {
+                captured_at: "2026-12-28T00:00:00Z".to_string(),
+                char_page_badges: vec!["11 Years Played".to_string()],
+            },
+            catalog,
+            &prefs,
+        );
+        // Exercise rich v0.11 interactive states across panels.
+        shell.state.audit_tab = panels::AuditTab::Gaps;
+        shell.state.faction_roadmap_expanded = true;
+        shell.state.selected_ultra_id = "ultra-speaker".to_string();
+        shell
+            .state
+            .selected_ultra_variants
+            .insert("ultra-speaker".to_string(), "1.5-taunt".to_string());
+        shell.state.options_sub_tab = panels::OptionsSubTab::Guide;
+        shell.state.id_lookup_expanded = true;
+        shell.state.tools_sub_tab = panels::ToolsSubTab::QuickTools;
+        shell.state.packet_sub_tab = panels::PacketSubTab::Presets;
+
+        let tabs = vec![
+            MobileTabInfo {
+                id: 1,
+                label: "veteran_hero".to_string(),
+                bot_running: true,
+                low_resource: false,
+            },
+            MobileTabInfo {
+                id: 2,
+                label: "alt_support".to_string(),
+                bot_running: false,
+                low_resource: true,
+            },
+            MobileTabInfo {
+                id: 3,
+                label: "alt_dps".to_string(),
+                bot_running: false,
+                low_resource: false,
+            },
+        ];
+
+        let viewports = [
+            ("small_landscape", 740.0, 360.0, 28.0_f32),
+            ("standard_landscape", 844.0, 390.0, 32.0_f32),
+            ("portrait_phone", 390.0, 844.0, 0.0_f32),
+        ];
+
+        let ctx = egui::Context::default();
+        for (vp_name, w, h, safe_left) in viewports {
+            let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(w, h));
+            let mut collapsed = false;
+            for locale in ["en-US", "id-ID"] {
+                shell.sync_locale_tag(locale);
+                for panel in RailPanel::ALL {
+                    shell.select_panel(panel);
+                    let mut out_res = MobileShellOutput::default();
+                    let mut out = ctx.run_ui(
+                        egui::RawInput {
+                            screen_rect: Some(rect),
+                            ..Default::default()
+                        },
+                        |ui| {
+                            out_res = shell.show_mobile(
+                                &ctx,
+                                ui,
+                                &tabs,
+                                1,
+                                safe_left,
+                                &mut collapsed,
+                                &[],
+                            );
+                        },
+                    );
+                    out.textures_delta.clear();
+                    if let Some((_, slot_rect)) = out_res.shell.hosted_tool {
+                        assert!(
+                            slot_rect.left() >= MOBILE_RAIL_WIDTH + safe_left - 2.0,
+                            "{vp_name} ({locale}) {panel:?}: slot left overlapped rail: {slot_rect:?}"
+                        );
+                        assert!(
+                            slot_rect.right() <= rect.right() + 1.5,
+                            "{vp_name} ({locale}) {panel:?}: slot right overflowed viewport: {slot_rect:?}"
+                        );
+                        assert!(
+                            slot_rect.bottom() <= rect.bottom() - 20.0,
+                            "{vp_name} ({locale}) {panel:?}: slot overlapped footer: {slot_rect:?}"
+                        );
+                    }
+                    if let Some(dock_rect) =
+                        ctx.memory(|m| m.area_rect(Id::new("grimforge_left_dock_overlay")))
+                    {
+                        assert!(
+                            dock_rect.right() <= rect.right() + 1.5,
+                            "{vp_name} ({locale}) {panel:?}: dock overflowed right edge: {dock_rect:?} > {}",
+                            rect.right()
+                        );
+                    }
                 }
             }
         }

@@ -495,8 +495,8 @@ impl Default for MobileRailInteraction {
 /// Returns `true` when tapped to expand the rail.
 pub fn show_mobile_collapsed_handle(ctx: &Context, safe_left_dp: f32, any_active: bool) -> bool {
     let screen = ctx.content_rect();
-    let handle_w = 24.0_f32;
-    let handle_h = 74.0_f32;
+    let handle_w = 28.0_f32;
+    let handle_h = 78.0_f32;
     let pos = pos2(
         screen.left() + safe_left_dp.max(0.0),
         (screen.center().y - handle_h * 0.5).max(screen.top() + 8.0),
@@ -585,7 +585,7 @@ pub fn show_mobile_left_rail(
             egui::Frame::new()
                 .fill(AqwPalette::BG_LIST)
                 .inner_margin(Margin {
-                    left: (inset.round() as i8).saturating_add(5),
+                    left: (inset.round().clamp(0.0, 100.0) as i8).saturating_add(5),
                     right: 5,
                     top: 6,
                     bottom: 6,
@@ -618,8 +618,10 @@ pub fn show_mobile_left_rail(
                     interaction.trigger_sync = true;
                 }
 
-                // Scrollable 8-panel list so even 360dp landscape phones never clip a panel button.
-                let scroll_h = (ui.available_height() - 56.0).max(120.0);
+                // Scrollable 8-panel list so even 360dp landscape phones never clip a panel button
+                // or collide with the bottom utility strip (Guide + EN/ID + About).
+                const BOTTOM_UTILITY_H: f32 = 58.0;
+                let scroll_h = (ui.available_height() - BOTTOM_UTILITY_H).max(48.0);
                 ScrollArea::vertical()
                     .id_salt("grimforge_mobile_rail_scroll")
                     .max_height(scroll_h)

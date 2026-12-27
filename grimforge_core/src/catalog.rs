@@ -71,6 +71,8 @@ pub enum ProvenanceSource {
     UpstreamGbot,
     #[serde(rename = "aqw-hub")]
     AqwHub,
+    #[serde(rename = "aqwg")]
+    Aqwg,
     #[serde(rename = "lorepedia")]
     Lorepedia,
     #[serde(rename = "aqwikitools-mit")]
@@ -290,6 +292,8 @@ pub struct SecretPredicate {
     pub missing_any_item: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_owned_dmg_all: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requires_member: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -527,6 +531,20 @@ pub struct UltraTauntChart {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct UltraCompVariant {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub summary: String,
+    pub slots: Vec<UltraBossSlot>,
+    #[serde(default)]
+    pub consumables: Vec<UltraConsumableSpec>,
+    #[serde(default)]
+    pub taunt_charts: Vec<UltraTauntChart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UltraBossEntry {
     pub id: String,
     pub name: String,
@@ -539,6 +557,8 @@ pub struct UltraBossEntry {
     pub consumables: Vec<UltraConsumableSpec>,
     #[serde(default)]
     pub taunt_charts: Vec<UltraTauntChart>,
+    #[serde(default)]
+    pub variants: Vec<UltraCompVariant>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1234,6 +1254,69 @@ fn validate_catalog_integrity(
                         row.cells.len(),
                         chart.columns.len()
                     )));
+                }
+            }
+        }
+        let mut seen_variant_ids = HashSet::new();
+        for variant in &ultra.variants {
+            if variant.id.trim().is_empty() || variant.name.trim().is_empty() {
+                return Err(CoreError::CatalogValidation(format!(
+                    "ultra boss '{}' has variant with empty id or name",
+                    ultra.id
+                )));
+            }
+            if !seen_variant_ids.insert(variant.id.as_str()) {
+                return Err(CoreError::CatalogValidation(format!(
+                    "ultra boss '{}' has duplicate variant id '{}'",
+                    ultra.id, variant.id
+                )));
+            }
+            if variant.slots.len() != 4 {
+                return Err(CoreError::CatalogValidation(format!(
+                    "ultra boss '{}' variant '{}' must define 4 slots (got {})",
+                    ultra.id,
+                    variant.id,
+                    variant.slots.len()
+                )));
+            }
+            for slot in &variant.slots {
+                if !seen_classes.contains(&slot.class_name.to_ascii_lowercase()) {
+                    return Err(CoreError::CatalogValidation(format!(
+                        "ultra boss '{}' variant '{}' slot '{}' references unknown class '{}'",
+                        ultra.id, variant.id, slot.role, slot.class_name
+                    )));
+                }
+                for enh_name in &slot.required_enhancements {
+                    let exists = enhancements.tiers.standard.contains_key(enh_name)
+                        || enhancements.tiers.awe.contains_key(enh_name)
+                        || enhancements.tiers.forge.contains_key(enh_name);
+                    if !exists {
+                        return Err(CoreError::CatalogValidation(format!(
+                            "ultra boss '{}' variant '{}' slot '{}' references unknown enhancement '{enh_name}'",
+                            ultra.id, variant.id, slot.role
+                        )));
+                    }
+                }
+            }
+            for chart in &variant.taunt_charts {
+                if chart.columns.is_empty() {
+                    return Err(CoreError::CatalogValidation(format!(
+                        "ultra boss '{}' variant '{}' taunt chart '{}' must define at least one column",
+                        ultra.id, variant.id, chart.name
+                    )));
+                }
+                for (row_idx, row) in chart.rows.iter().enumerate() {
+                    if row.cells.len() != chart.columns.len() {
+                        return Err(CoreError::CatalogValidation(format!(
+                            "ultra boss '{}' variant '{}' taunt chart '{}' row {} has {} cells (expected {})",
+                            ultra.id,
+                            variant.id,
+                            chart.name,
+                            row_idx,
+                            row.cells.len(),
+                            chart.columns.len()
+                        )));
+                    }
                 }
             }
         }

@@ -21,16 +21,26 @@ pub enum HardFarmCategory {
     EndgameClass,
     BoostWeapon,
     BoostArmor,
+    UtilitySet,
     Forge,
 }
 
 impl HardFarmCategory {
+    pub const ALL: [Self; 5] = [
+        Self::EndgameClass,
+        Self::BoostWeapon,
+        Self::BoostArmor,
+        Self::UtilitySet,
+        Self::Forge,
+    ];
+
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::EndgameClass => "Endgame Class",
             Self::BoostWeapon => "+51% / Boost Weapon",
             Self::BoostArmor => "Boost Armor",
+            Self::UtilitySet => "Utility / Set",
             Self::Forge => "Forge Unlock",
         }
     }
@@ -277,14 +287,14 @@ pub fn evaluate_hard_farms(
         }
 
         if !query.is_empty() {
-            let matches_header = target.name.to_ascii_lowercase().contains(&query)
-                || target.summary.to_ascii_lowercase().contains(&query)
-                || target.action_map.to_ascii_lowercase().contains(&query)
-                || target.target_item.to_ascii_lowercase().contains(&query);
+            let matches_header = crate::acronyms::matches_with_acronyms(&query, &target.name)
+                || crate::acronyms::matches_with_acronyms(&query, &target.summary)
+                || crate::acronyms::matches_with_acronyms(&query, &target.action_map)
+                || crate::acronyms::matches_with_acronyms(&query, &target.target_item);
             let matches_material = target
                 .materials
                 .iter()
-                .any(|m| m.name.to_ascii_lowercase().contains(&query));
+                .any(|m| crate::acronyms::matches_with_acronyms(&query, &m.name));
             if !matches_header && !matches_material {
                 continue;
             }
@@ -411,15 +421,20 @@ mod tests {
     }
 
     #[test]
-    fn embedded_hard_farms_catalog_has_14_valid_targets() {
+    fn embedded_hard_farms_catalog_has_32_valid_targets_including_utility_set() {
         let cat = load_embedded_hard_farms().expect("embedded hard-farms.json parses cleanly");
-        assert_eq!(cat.targets.len(), 14);
+        assert_eq!(cat.targets.len(), 32);
         assert!(cat.targets.iter().any(|t| t.id == "nsod"));
         assert!(cat.targets.iter().any(|t| t.id == "rgow"));
         assert!(
             cat.targets
                 .iter()
                 .any(|t| t.id == "sdka" && t.requires_member)
+        );
+        assert!(
+            cat.targets
+                .iter()
+                .any(|t| t.id == "ennh" && t.category == HardFarmCategory::UtilitySet)
         );
     }
 
@@ -439,8 +454,14 @@ mod tests {
             ..HardFarmFilter::for_snapshot(&snap)
         };
         let evaluated = evaluate_hard_farms(&cat, &snap, &filter);
-        assert_eq!(evaluated.len(), 1);
-        let nsod = &evaluated[0];
+        assert!(
+            !evaluated.is_empty() && evaluated.iter().any(|t| t.id == "nsod"),
+            "expected 'nsod' acronym search to match NSoD and its variants"
+        );
+        let nsod = evaluated
+            .iter()
+            .find(|t| t.id == "nsod")
+            .expect("NSoD entry");
         assert!(!nsod.target_owned);
 
         let va = nsod

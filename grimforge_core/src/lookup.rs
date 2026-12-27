@@ -405,11 +405,11 @@ pub fn filter_lookup_entries<'a>(
                 return true;
             }
             e.id.to_string().contains(&q)
-                || e.name.to_ascii_lowercase().contains(&q)
-                || e.category.to_ascii_lowercase().contains(&q)
+                || crate::acronyms::matches_with_acronyms(&q, &e.name)
+                || crate::acronyms::matches_with_acronyms(&q, &e.category)
                 || e.map
                     .as_deref()
-                    .is_some_and(|m| m.to_ascii_lowercase().contains(&q))
+                    .is_some_and(|m| crate::acronyms::matches_with_acronyms(&q, m))
         })
         .collect()
 }

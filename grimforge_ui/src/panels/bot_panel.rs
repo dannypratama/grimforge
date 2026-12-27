@@ -9,8 +9,8 @@ use crate::panels::{BotSubTab, PanelState, host_inline_tool};
 use crate::storage::BotRecoveryMetadata;
 use crate::theme::{
     AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_toggle, aqw_dropdown,
-    aqw_inset_box, aqw_pill, aqw_primary_btn, aqw_secondary_btn, aqw_secondary_button,
-    aqw_status_badge, aqw_steel_btn, aqw_text_input,
+    aqw_inset_box, aqw_pill, aqw_primary_btn, aqw_secondary_btn, aqw_status_badge, aqw_steel_btn,
+    aqw_tab_bar, aqw_text_input,
 };
 use egui::{Color32, CornerRadius, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
 use grimforge_core::{
@@ -64,21 +64,11 @@ pub fn show(
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    ui.columns(BotSubTab::ALL.len(), |cols| {
-        for (idx, tab) in BotSubTab::ALL.into_iter().enumerate() {
-            let w = cols[idx].available_width().max(80.0);
-            if aqw_secondary_button(
-                &mut cols[idx],
-                tab.label(s),
-                state.bot_sub_tab == tab,
-                vec2(w, 25.0),
-            )
-            .clicked()
-            {
-                state.bot_sub_tab = tab;
-            }
-        }
-    });
+    let bot_tabs = [
+        (BotSubTab::SmartBot, s.tab_bot_smart),
+        (BotSubTab::BotManager, s.tab_bot_manager),
+    ];
+    aqw_tab_bar(ui, &bot_tabs, &mut state.bot_sub_tab, 25.0);
 
     if state.bot_sub_tab == BotSubTab::BotManager {
         host_inline_tool(ui, "bot_manager", output);

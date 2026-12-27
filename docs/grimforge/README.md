@@ -22,15 +22,20 @@ Welcome to the GrimForge documentation index (`dannypratama/grimforge`). Every d
 | [V08_BLUEPRINT.md](V08_BLUEPRINT.md) | 2026 Meta Core, Live Server Boosts & 4x Stacker, Protocol Recorder, Precision Fast Travel, Live Farm Monitor & Near-Cap Alerts, Tri-State Dependency Tree, Ultra War Room, Actionable Dailies & Zen Mode | Completed |
 | [V09_BLUEPRINT.md](V09_BLUEPRINT.md) | Account-Aware Smart Bot Library, Strict `.gbot` Validator/Normalizer, Load Gate, Options Guard, Disconnect-Only Tiered Auto-Relogin, Story Resume & Auto Re-Audit | Completed |
 | [V10_BLUEPRINT.md](V10_BLUEPRINT.md) | Hard-Farm Material Calculator & Collection Filter (`OSS-03`/`04`/`05`), GitHub Release Notifier + SHA-256 (`OSS-16`), Quest & Shop ID Lookup (`OSS-19`), User-Friendly Packet Presets (`OSS-20`) | Completed |
+| [V11_BLUEPRINT.md](V11_BLUEPRINT.md) | AQW Hub & AQWG Knowledge Expansion (32 Hard-Farms, 47 Factions, Nation Reagent Matrix, Membership-Active Secrets), Acronym Alias Search (`data/acronyms.json`), Multi-Comp Ultra War Room, Android/Desktop UI Stability & 14-Chapter Categorized Codex | Completed (v0.11) |
 | [ANDROID_BLUEPRINT.md](ANDROID_BLUEPRINT.md) | Full Native GrimForge Android (`com.grimforge.client`, arm64-v8a), Collapsible Mobile Rail, Touch Dock, SAF Bot Packs, Guarded Host & Cloud APK CI | Completed |
 | [master-plan.md](master-plan.md) & [vision.md](vision.md) | Long-term product direction and platform roadmap | Reference |
+
+> **Parallel-Chat Collision Guard:** Check **Active File Ownership** in [V11_BLUEPRINT.md](V11_BLUEPRINT.md) before modifying overlapping `data/`, `grimforge_core/`, or `grimforge_ui/` files in another chat session.
 
 ---
 
 ## Player Guides & Mechanics Reference
 
-- **[Enhancement Handbook](guides/enhancement-handbook.md)** — Standard, Awe, and 19 Forge enhancement proc breakdowns and progression order.
-- **[Hidden Secrets & High-ROI Unlocks](guides/hidden-secrets.md)** — Veteran milestones, AC-saving shortcuts, and missed farmable upgrades.
+- **[Enhancement Handbook](guides/enhancement-handbook.md)** — Standard, Awe, and 19 Forge enhancement proc breakdowns (incl. reworked Ravenous & Hearty) and progression order.
+- **[Chronomancer, Combat Models & Ultra Guide](guides/chrono-and-combat-guide.md)** — HeroMart Chronomancer comparison, TCM hourglass modes, 8 class stat models, DoT rules, consumables, and multi-comp Ultra strategies.
+- **[Nation Reagent Matrix & 47-Faction Guide](guides/nation-and-reputation-guide.md)** — F2P vs Pet Nulgath reagent caps/routes and full 47-faction priority roadmap.
+- **[Hidden Secrets & High-ROI Unlocks](guides/hidden-secrets.md)** — Veteran milestones, Membership-active checklist, Bonus Packages, free 1,500 ACs/year, and Wheel of Doom math.
 - **[IoDA Anti-Regret Guide](guides/ioda-guide.md)** — High-ROI Item of Donated Awesomeness picks and unlock traps to avoid.
 - **[Seasonal Events Reference](events.md)** — AQW monthly seasonal calendar and limited-time farmable items.
 

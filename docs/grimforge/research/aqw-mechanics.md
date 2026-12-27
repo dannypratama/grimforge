@@ -127,3 +127,43 @@ SmartFox JSON packets arrive wrapped as `{"t":"xt","b":{"r":<roomId>,"o":{"cmd":
 - `world.shopinfo` — active shop metadata (`ShopID`, `sName`, `Location`, `items[]` with `ItemID`, `ShopItemID`, `EnhID`, `EnhPatternID`, `ProcID`, `bCoins`, `iCost`).
 - `world.questTree` — loaded quest tree keyed by Quest ID (`QuestID`, `sName`, `iSlot`, `iValue`). *(Note: path is `world.questTree`, not `world.quests`.)*
 - `world.myAvatar.items` — inventory items carrying live `EnhID`, `EnhPatternID`, `ProcID`, and `EnhLvl` on equipped/owned Forge & Awe gear.
+
+---
+
+## 8. Combat Stat Models, DoT Scaling & Consumables Reference (`Advisory: AQW Hub / AQWDex, Oct 2026`)
+
+Clean-room reference summary from **AQW Hub** (`aqwhub.com/aqwdex` & `Forge Guide`, updated through Oct 2026) to guide Ultra War Room advice (`v0.11`) and the planned **In-App Build / DPS Expected-Value Estimator** (`OSS-27`, `v0.12`).
+
+> **Provenance note:** All numbers and formulas below are advisory game-mechanics references (`verified: false` for server packets). Do **not** treat Forge entries as verified `ShopID`/`ProcID`/`EnhPatternID` values for Auto-Enhance until confirmed via live dump.
+
+### 8.1 Eight Class Stat Models
+AQW classes distribute base stats (`STR`, `INT`, `DEX`, `WIS`, `END`, `LUK`) according to 8 archetypes:
+1. **Tank Melee** — high `STR`/`END` survivability and steady physical scaling.
+2. **Dodge Melee** — high `DEX`/`LUK` evasion and haste (e.g., solo dodge specialists).
+3. **Power Melee** — offensive `STR`/`LUK` physical burst scaling.
+4. **Offensive Caster** — high `INT`/`LUK` magical damage and crit pressure.
+5. **Defensive Caster** — balanced `INT`/`END`/`WIS` sustain and mitigation.
+6. **Power Caster** — maximized `INT` spell-power scaling.
+7. **Luck Hybrid** — `LUK`-heavy mixed AP/SP crit scaling (dominant endgame DPS model).
+8. **Full Hybrid** — balanced physical/magical distribution (`STR`/`INT`/`DEX`/`WIS`/`END`/`LUK`).
+
+### 8.2 Damage Functions, Expected Value & DoT Scaling
+- **Primary Scaling Bases:** `AP` (Attack Power, physical), `SP` (Spell Power, magical), and `AP+SP` (hybrid skills), combined with Weapon DPS and weapon range.
+- **Skill Damage Types:** `Physical`, `Magical`, `True` (bypasses normal defense/resist layers), and `DoT` (Damage over Time).
+- **Expected-Value (EV) DPS Weighting:**
+  $$\text{EV}_{\text{hit}} = p_{\text{hit}} \cdot \Big( (1 - p_{\text{crit}}) \cdot D_{\text{normal}} + p_{\text{crit}} \cdot D_{\text{crit}} \Big)$$
+  where forced-hit / forced-crit skills clamp `p_hit` or `p_crit` to `1.0` before factoring cooldown (capped by haste), mana cost/refund, and stacking aura multipliers.
+- **DoT Scaling Behavior:** Standard DoT ticks **cannot crit** and scale from skill coefficient + `AP`/`SP` (and `All`/`Racial` outgoing boosts & DoT-specific modifiers) rather than Crit Multiplier; DoT effects apply reliably through high-defense/dodge encounters.
+
+### 8.3 Forge Enhancements & Stat Progression Summary (19 Enhancements)
+- **Helm Forge (5):** `Vim` (high `DEX`/`WIS`, haste & `-33%` mana cost via *Ether*), `Pneuma` (high `INT`, `+10%` Hit via *Clairvoyance*), `Anima` (high `STR`, `+10%` Hit via *Clairvoyance*), `Examen` (high `WIS`/`INT`, `-33%` mana cost via *Ether*), `Hearty` (massive `END`/HP scaling for tanking & HP-scaling classes).
+- **Cape Forge (5):** `Vainglory` (`+15%` outgoing dmg, `-50%` healing intake), `Lament` (`+20%` Crit Chance, `-5%` Haste), `Penitence` (`+25%` Damage Resistance, `-25%` DoT), `Avarice` (`+10%` Haste, `-35%` Damage Resistance), `Absolution` (`+50%` Healing output, `-20%` physical dmg).
+- **Weapon Forge (9):** Early (`Lacerate`, `Smite`, `Praxis`) and Endgame (`Valiance`, `Elysium`, `Arcana's Concerto`, `Dauntless`, `Acheron`, and reworked **`Ravenous`** — Skill 3 execute proc with *Consumed* stacking target debuff).
+- **Protocol Guard:** Every Forge `ShopID`, `EnhPatternID`, and `ProcID` remains `verified: false` in `data/enhancements.json` until proven by live capture.
+
+### 8.4 Consumable Buff Presets (31 Tonics / Elixirs / Philtres / Scrolls)
+AQWDex catalogs **31 stat-buff consumables** across 4 mutually complementary slots (verify exact live item values before hard-coding DPS math in `OSS-27`):
+- **Tonics (Stat Base):** e.g., `Fate Tonic` (+LUK), `Sage Tonic` (+INT), `Might Tonic` (+STR), `Body Tonic` (+END), `Judgement Tonic` (+WIS), `Velocity Tonic` (+DEX) — plus *Unstable* variants.
+- **Elixirs (Combat Multipliers):** e.g., `Potent Battle Elixir` (+Phys dmg), `Potent Malevolence Elixir` (+Mag dmg), `Potent Destruction Elixir` (+Crit dmg), `Potent Revitalize Elixir` (+HoT), `Divine/Keen/Velocity Elixirs` — plus *Unstable* variants.
+- **Potions / Philtres (Short Burst):** e.g., `Potent Honor Potion` / `Potent Malice Potion` (+all outgoing dmg burst), `Felicitous Philtre` (+LUK burst safe against *Noxious Decay*), `Velocity/Focus/Shielding` potions.
+- **Utility Scrolls (Spellcrafting):** e.g., `Scroll of Enrage` (mandatory Ultra taunt), `Scroll of Life Steal` (safe sustain without active heal inversion), `Scroll of Decay` (heal-block backup).

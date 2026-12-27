@@ -72,6 +72,8 @@ Daftar konsolidasi fitur & aset yang lolos kurasi dari seluruh repo di bawah (ak
 | `OSS-24` | `Purn's Shop` | Quick Win UX | **Month-Aware Seasonal Grind Reminders** — deteksi bulan berjalan (100% lokal, nol API) dan tampilkan tip kontekstual di `Audit` jika item/class musiman bernilai tinggi belum dimiliki (*Mar:* Shogun Paragon Pet; *Mei:* Dark Lord; *Jun:* Burning Sword of Doom; *Sep:* Polly Roger & Celestial Pirate Commander; *Des:* Frostval Barbarian). | `data/` + `grimforge_core` (`auditor.rs`) + `grimforge_ui` | `Done (v0.8)` |
 | `OSS-25` | `K-Shop` | High-Impact Core | **Endgame Prerequisite Dependency Tree Resolver** — petakan pohon syarat terstruktur (Level, Storyline, Class, Rep Rank, Legion, Item) untuk setiap target Forge/Class/+51%/Ultra → evaluasi otomatis terhadap live snapshot akun (*"[✓] Lv 100 · [✓] LOO · [✗] Dragon of Time · [✗] Drakath Armor"*). | `data/` + `grimforge_core` + `grimforge_ui` (`panels/audit.rs`) | `Done (v0.8)` |
 | `OSS-26` | `Solaris` | Quick Win UX | **AQW Server-Time (EST) Daily & Weekly Reset Countdown + Acronyms Glossary** — hitung mundur real-time reset harian (`00:00 EST`) & mingguan (`Jumat 00:00 EST`) 100% lokal (nol API) di header/panel `Audit` sebelah Dailies/Weeklies + bab mini **AQW Acronyms** (*LOO, AP, VDK, CAv, AI, KE, HBV, RGoW, PCM, CSS, dll.*) di GrimForge Codex. | `grimforge_core` (EST clock math) + `grimforge_ui` (`panels/audit.rs`, `panels/codex.rs`) | `Done (v0.8)` |
+| `OSS-27` | `AQW Hub (/aqwdex)` | Future Feature | **In-App Build / DPS Expected-Value Estimator** — simulasi DPS berbasis 8 Class Models, rumus AP/SP/DoT, dan 31 preset consumable buff tanpa jaringan. | `grimforge_core` + `grimforge_ui` | `Backlog (v0.12)` |
+| `OSS-28` | `AQW Hub (AQW-md)`, `AQWG (aqwg-net)` | Knowledge & UX Expansion | **Community Knowledge Expansion, Acronym Alias Search & Multi-Comp Ultra War Room** — ekspansi Hard-Farm (14 -> 32 + kategori `Utility / Set`), Factions (20 -> 47), Nation Reagent Library + Unofficial Droprates, Membership-active & AC/WoD secrets, `data/acronyms.json` (137 alias pencarian di Audit/Lookup/Codex), Multi-Comp Ultra selector (4/3/2/1.5 Taunt), stabilitas UI Android/Desktop, dan 14 bab Codex terkategori. | `data/`, `grimforge_core`, `grimforge_ui`, `egui_ui` | `Done (v0.11)` |
 
 ---
 
@@ -204,6 +206,17 @@ Daftar konsolidasi fitur & aset yang lolos kurasi dari seluruh repo di bawah (ak
 
 #### Catatan Integrasi Potensial
 - Saat masuk fase pembaruan katalog meta (`OSS-09`), gunakan repo ini (bersama Wiki/Design Notes) untuk menambahkan 5 class yang terlewat + 3+ item boosted endgame ke [data/classes.json](../../../data/classes.json) & [data/boost-ladder.json](../../../data/boost-ladder.json) dengan penulisan *clean-room* dan provenance `"AQW Hub / Wiki (clean-room curation)"`.
+
+#### Addendum Audit Penuh (`aqwhub.com`) — 2026-12-28
+- **Status Pemeliharaan:** Aktif diperbarui hingga **Okt 2026** (71 entri panduan di `/contents/`: **12 Class Obtain**, **14 Class Usage** termasuk `TCM - Paradise/Power/Transience` & `Choosing a Chronomancer`, **22 Item Guides**, **7 Multi-Comp Ultra Guides**, **15 Other Guides** + kalkulator interaktif **`/aqwdex`**).
+  - *Catatan minor:* tautan `Consumable Guide` di `/contents/` menuju `/404`; halaman `/other-guides/test/` masih WIP.
+- **Posisi vs GrimForge Saat Ini (Des 2026):**
+  - **GrimForge sudah lebih lengkap** pada beberapa konten 2025–2026: `Sovereign of Storms`, `Lich`, `Phantom Chronomancer`, serta panduan khusus untuk `Ultra Gramiel`, `GrimChallenge`, `TempleShrine`, `AstralShrine`, dan `KathoolDepths` (di AQW Hub hanya tercantum ringkas di `Weeklies and Dailies`).
+  - **Area unggulan AQW Hub untuk v0.11 (`OSS-28`) & v0.12 (`OSS-27`):**
+    1. Multi-comp Ultra Boss (mis. `Ultra Speaker`: **4 Man / 3 Man / 2 Man / 1.5 Taunt** + metode hitung zona merah).
+    2. Resep Item & Class Obtain tambahan untuk `Hard-Farm Material Calculator` (`Awescended`, `Hollowborn Sword of Doom`, `Necrotic Blade of the Underworld`, `Sin of the Underworld`, `Starlight of the Empyrean`, `Celestial of Mysteries`, `ArchDoomKnight`, `Arcana Invoker`, `King's Echo`, `Martial Artist`, `Scion of Flames`, `Kathool Adept`, `Lord of Order`, `ArchPaladin`, `ArchFiend`).
+    3. `Unofficial Droprates` & panduan Chrono mendalam (`CSS`, `SSoT`, `TCM`, `ECM`, `CMP`).
+    4. Rumus **`/aqwdex`** (8 Class Models, AP/SP/DoT scaling, 31 preset consumable buff) → didokumentasikan di [aqw-mechanics.md](aqw-mechanics.md) sebagai referensi backlog **`OSS-27` (v0.12)**.
 
 ---
 
@@ -521,3 +534,24 @@ Daftar konsolidasi fitur & aset yang lolos kurasi dari seluruh repo di bawah (ak
 #### Abaikan
 - Scraping/embedding `/api/guides` maupun teks `.txt` panduan milik Solaris Guild (hak cipta tertutup).
 - Fitur rekrutmen guild, Discord bot/ticketing, dan link YouTube video proxy.
+
+---
+
+### #17 — `AQWG` (`sites.google.com/view/aqwg-net`)
+
+- **URL:** https://sites.google.com/view/aqwg-net/home
+- **Lisensi:** **Tidak ada lisensi terbuka (situs komunitas Google Sites).** Hanya digunakan sebagai referensi fakta *evergreen* secara *clean-room* ([ADR-0004](../adr/0004-data-driven-clean-room-catalog.md)); **DILARANG menyalin prosa/gambar mentah.**
+- **Status:** `Evaluated (Evergreen Reference Only — Stale Meta)`
+- **Update Terakhir:** Konten terakhir diperbarui **Mei 2023** (hanya ada pengumuman pergantian admin pada **16 Juni 2024**).
+- **Ringkasan:** Arsip panduan klasik AQW (171 path unik) yang sangat rapi untuk referensi *evergreen*, namun **sudah usang** untuk meta kelas, Forge, dan Ultra Boss modern (berhenti di `ArchMage`, 17 Forge tanpa `Hearty`/`Ravenous`, tanpa `Ultra Speaker`/`Gramiel`/Shrines).
+
+#### Ambil (5 Dataset Evergreen untuk v0.11 / `OSS-28`)
+1. **47 Halaman Faction Reputation:** Melengkapi [data/factions.json](../../../data/factions.json) dari **20 → 47 faction** (`Aegis`, `Baconcat`, `BeastMaster`, `Chaos Militia`, `CraggleRock`, `Death Pit Arena/Brawl`, `Diabolical`, `Dreadfire`, `Dreadrock`, `Druid Grove`, `Dwarfhold`, `Elemental Master`, `Eternal`, `EtherStorm`, `Faerie Court`, `Fishing`, `Glacera`, `Horc`, `Infernal Army`, `Lycan`, `Mysterious Dungeon`, `Pet Tamer`, `Skyguard`, `Swordhaven`, `ThunderForge`, `TreasureHunter`, `Troll`, `Vampire`, `Yokai`).
+2. **Nation Reagent Library (`Nulgath`):** Matriks reagent lengkap dengan **stack cap**, **drop rate**, dan ranking jalur **F2P vs Nulgath's Birthday Gift vs Crag & Bamboozle**.
+3. **Kamus 225 Singkatan (`Acronyms`):** Fondasi *clean-room* untuk `data/acronyms.json` & alias pencarian global (`Audit`, `Tools -> ID Lookup`, `Codex`).
+4. **Checklist Membership, Free ACs, Wheel of Doom & Badges:** Daftar wajib farm saat Membership aktif (`SDKA`, `Chrono Assassin`, `DragonBlade`, Bonus Package seperti `Infinity Titan`/`FireLord Summoner`/Bank Pet, 2× daily 1hr boost), 1,500 Free ACs/tahun (Anniversary/Frostval/Honourable Hero), dan mekanik WoD/IoDA.
+5. **Target Hard-Farm Klasik Tambahan:** `ENNH`, `AFDL`, `HBDK`, `HotLB`, `Fire Champion's Armor`, `Infernal Flame Pyromancer`, `DragonBlade of Nulgath`, `Prince Darkon's Poleaxe`.
+
+#### Abaikan
+- Halaman **Classes**, **Forge Enhancements**, dan **Ultra Bosses** di AQWG (meta 2022–2023, kalah lengkap dibanding GrimForge & AQW Hub).
+- Zero Protocol IDs — seluruh entri wajib ditandai `verified: false` advisory.

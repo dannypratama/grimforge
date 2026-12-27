@@ -2,6 +2,7 @@
 //!
 //! Zero UI, Ruffle, or filesystem coupling: deterministic JSON in, structured data out.
 
+pub mod acronyms;
 pub mod ai_bridge;
 pub mod auditor;
 pub mod bot_pack;
@@ -47,6 +48,10 @@ pub enum CoreError {
     InsufficientSynergyAccounts(usize),
 }
 
+pub use acronyms::{
+    AcronymCategory, AcronymEntry, AcronymsCatalog, embedded_acronyms, expand_query_terms,
+    matches_with_acronyms, parse_acronyms_catalog, search_acronyms,
+};
 pub use ai_bridge::{
     AiStrategyPlan, ImportedAiPlan, export_ai_context_prompt, export_ai_context_prompt_with_goal,
     extract_json_block, parse_and_compile_ai_plan,
@@ -70,8 +75,8 @@ pub use catalog::{
     FactionCatalogEntry, FactionsCatalog, GameCatalog, MissionCategory, MissionFactionTarget,
     MissionSpec, MissionStep, PrerequisiteCategory, PrerequisiteCondition, PrerequisiteTarget,
     PrerequisitesCatalog, Provenance, ProvenanceSource, RacialLadderEntry, TaskCadence,
-    TauntCueKind, UltraBossEntry, UltraBossSlot, UltraConsumableSpec, UltraTauntChart,
-    UltraTauntRow, UltrasCatalog, embedded_catalog, load_embedded_catalog,
+    TauntCueKind, UltraBossEntry, UltraBossSlot, UltraCompVariant, UltraConsumableSpec,
+    UltraTauntChart, UltraTauntRow, UltrasCatalog, embedded_catalog, load_embedded_catalog,
 };
 pub use enhancements::{
     EnhancementPlan, EnhancementStep, EnhancementTier, LockedForgeUpgrade, OutdatedClassEntry,
@@ -133,7 +138,7 @@ pub use story_resume::{
 pub use synergy::{
     FollowerMaidOutput, MaidRemakeConfig, PartyAssignment, PartyRole,
     ProgressionSplitRecommendation, SynergyPlan, UltraQuartetCoverage, plan_synergy,
-    plan_synergy_at, render_synergy_markdown,
+    plan_synergy_at, plan_synergy_for_ultra_slots, render_synergy_markdown,
 };
 pub use telemetry::{NormalizeOptions, RawTelemetryBundle, diff_snapshots, normalize_telemetry};
 pub use types::{
@@ -148,7 +153,9 @@ pub use updater::{
     is_valid_sha256_hex, parse_github_release_json, parse_semver, parse_sha256_for_asset,
 };
 pub use war_room::{
-    ConsumableStockStatus, EvaluatedConsumable, LfgCalloutInput, UltraConsumablesReport,
-    abbreviate_class_name, detect_default_filled_slots, evaluate_ultra_consumables,
-    format_lfg_callout,
+    ConsumableStockStatus, EvaluatedConsumable, LfgCalloutInput, ResolvedUltraComp,
+    UltraConsumablesReport, abbreviate_class_name, detect_default_filled_slots,
+    detect_default_filled_slots_for_slots, evaluate_ultra_consumables,
+    evaluate_ultra_consumables_for_comp, format_lfg_callout, format_lfg_callout_for_comp,
+    resolve_ultra_variant, ultra_variant_options,
 };

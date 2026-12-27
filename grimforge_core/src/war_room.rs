@@ -3,7 +3,10 @@
 //! Zero I/O, zero UI dependencies: evaluates live Inventory + Bank stocks against boss & class
 //! consumable recommendations and formats ready-to-paste LFG callouts.
 
-use crate::catalog::{ConsumableKind, GameCatalog, UltraBossEntry};
+use crate::catalog::{
+    ConsumableKind, GameCatalog, UltraBossEntry, UltraBossSlot, UltraConsumableSpec,
+    UltraTauntChart,
+};
 use crate::types::{AccountPreferences, ItemLocation, NormalizedSnapshot};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -47,10 +50,94 @@ pub struct UltraConsumablesReport {
     pub scroll_of_enrage_in_bank: bool,
 }
 
+/// Resolved active Ultra Boss strategy (either a named multi-comp variant or the default safe comp).
+#[derive(Debug, Clone)]
+pub struct ResolvedUltraComp<'a> {
+    pub variant_id: Option<&'a str>,
+    pub variant_name: &'a str,
+    pub summary: &'a str,
+    pub slots: &'a [UltraBossSlot],
+    pub consumables: &'a [UltraConsumableSpec],
+    pub taunt_charts: &'a [UltraTauntChart],
+    pub is_default: bool,
+}
+
+/// Returns selectable `(id, name)` strategy options for an Ultra Boss (empty when single-comp only).
+#[must_use]
+pub fn ultra_variant_options(ultra: &UltraBossEntry) -> Vec<(&str, &str)> {
+    ultra
+        .variants
+        .iter()
+        .map(|v| (v.id.as_str(), v.name.as_str()))
+        .collect()
+}
+
+/// Resolves an Ultra Boss strategy variant by `variant_id`, falling back to `variants[0]` or the
+/// top-level default composition while inheriting boss-level consumables/taunt charts when empty.
+#[must_use]
+pub fn resolve_ultra_variant<'a>(
+    ultra: &'a UltraBossEntry,
+    variant_id: Option<&str>,
+) -> ResolvedUltraComp<'a> {
+    if !ultra.variants.is_empty() {
+        let idx = variant_id
+            .and_then(|id| ultra.variants.iter().position(|v| v.id == id))
+            .unwrap_or(0);
+        let variant = &ultra.variants[idx];
+        let consumables = if variant.consumables.is_empty() {
+            ultra.consumables.as_slice()
+        } else {
+            variant.consumables.as_slice()
+        };
+        let taunt_charts = if variant.taunt_charts.is_empty() {
+            ultra.taunt_charts.as_slice()
+        } else {
+            variant.taunt_charts.as_slice()
+        };
+        return ResolvedUltraComp {
+            variant_id: Some(variant.id.as_str()),
+            variant_name: variant.name.as_str(),
+            summary: variant.summary.as_str(),
+            slots: variant.slots.as_slice(),
+            consumables,
+            taunt_charts,
+            is_default: idx == 0,
+        };
+    }
+
+    ResolvedUltraComp {
+        variant_id: None,
+        variant_name: "Default",
+        summary: ultra.key_mechanics.as_str(),
+        slots: ultra.slots.as_slice(),
+        consumables: ultra.consumables.as_slice(),
+        taunt_charts: ultra.taunt_charts.as_slice(),
+        is_default: true,
+    }
+}
+
 /// Evaluates live Inventory + Bank stock for an Ultra Boss's consumables (merged with active class consumables).
 #[must_use]
 pub fn evaluate_ultra_consumables(
     ultra: &UltraBossEntry,
+    catalog: &GameCatalog,
+    snapshot: Option<&NormalizedSnapshot>,
+    active_class_name: Option<&str>,
+) -> UltraConsumablesReport {
+    evaluate_ultra_consumables_for_comp(
+        ultra.slots.as_slice(),
+        ultra.consumables.as_slice(),
+        catalog,
+        snapshot,
+        active_class_name,
+    )
+}
+
+/// Evaluates live Inventory + Bank stock for any resolved Ultra strategy composition.
+#[must_use]
+pub fn evaluate_ultra_consumables_for_comp(
+    slots: &[UltraBossSlot],
+    base_consumables: &[UltraConsumableSpec],
     catalog: &GameCatalog,
     snapshot: Option<&NormalizedSnapshot>,
     active_class_name: Option<&str>,
@@ -80,7 +167,7 @@ pub fn evaluate_ultra_consumables(
     let mut seen: HashSet<String> = HashSet::new();
     let mut specs: Vec<(String, ConsumableKind, bool, String)> = Vec::new();
 
-    for c in &ultra.consumables {
+    for c in base_consumables {
         let key = c.name.trim().to_ascii_lowercase();
         if !key.is_empty() && seen.insert(key) {
             specs.push((c.name.clone(), c.kind, c.required_for_taunt, c.note.clone()));
@@ -113,7 +200,7 @@ pub fn evaluate_ultra_consumables(
                         name.clone(),
                         resolved_kind,
                         name.eq_ignore_ascii_case("Scroll of Enrage")
-                            && ultra.slots.iter().any(|s| s.taunt),
+                            && slots.iter().any(|s| s.taunt),
                         format!("{label} for {}", cls_entry.name),
                     ));
                 }
@@ -151,7 +238,7 @@ pub fn evaluate_ultra_consumables(
         })
         .collect();
 
-    let boss_needs_taunt = ultra.slots.iter().any(|s| s.taunt);
+    let boss_needs_taunt = slots.iter().any(|s| s.taunt);
     let enrage_inv = inv_counts.get("scroll of enrage").copied().unwrap_or(0);
     let enrage_bank = bank_counts.get("scroll of enrage").copied().unwrap_or(0);
     let critical_taunt_missing = boss_needs_taunt && snapshot.is_some() && enrage_inv == 0;
@@ -170,11 +257,20 @@ pub fn detect_default_filled_slots(
     ultra: &UltraBossEntry,
     active_class: Option<&str>,
 ) -> Vec<bool> {
-    let mut filled = vec![false; ultra.slots.len()];
+    detect_default_filled_slots_for_slots(ultra.slots.as_slice(), active_class)
+}
+
+/// Returns initial LFG checkbox states for any slice of Ultra slots, auto-checking the matching class.
+#[must_use]
+pub fn detect_default_filled_slots_for_slots(
+    slots: &[UltraBossSlot],
+    active_class: Option<&str>,
+) -> Vec<bool> {
+    let mut filled = vec![false; slots.len()];
     let Some(active) = active_class.map(str::trim).filter(|s| !s.is_empty()) else {
         return filled;
     };
-    for (idx, slot) in ultra.slots.iter().enumerate() {
+    for (idx, slot) in slots.iter().enumerate() {
         if slot.class_name.eq_ignore_ascii_case(active) {
             filled[idx] = true;
             break;
@@ -220,6 +316,16 @@ pub struct LfgCalloutInput<'a> {
 /// Formats a clean, ready-to-paste LFG callout for Discord / guild / in-game chat.
 #[must_use]
 pub fn format_lfg_callout(input: &LfgCalloutInput<'_>) -> String {
+    format_lfg_callout_for_comp(input, input.ultra.slots.as_slice(), None)
+}
+
+/// Formats a clean LFG callout for a specific Ultra strategy variant (appends `[Variant]` when non-default).
+#[must_use]
+pub fn format_lfg_callout_for_comp(
+    input: &LfgCalloutInput<'_>,
+    slots: &[UltraBossSlot],
+    variant_label: Option<&str>,
+) -> String {
     let server = input
         .live_server
         .map(str::trim)
@@ -249,9 +355,7 @@ pub fn format_lfg_callout(input: &LfgCalloutInput<'_>) -> String {
         _ => have_class.to_string(),
     };
 
-    let missing_roles: Vec<String> = input
-        .ultra
-        .slots
+    let missing_roles: Vec<String> = slots
         .iter()
         .enumerate()
         .filter(|(idx, _)| !input.filled_slots.get(*idx).copied().unwrap_or(false))
@@ -264,10 +368,12 @@ pub fn format_lfg_callout(input: &LfgCalloutInput<'_>) -> String {
         format!("Need: {}", missing_roles.join(", "))
     };
 
-    format!(
-        "[LFG] {} | {} | {} | Have: {} | {}",
-        input.ultra.name, server, join_cmd, have_part, need_part
-    )
+    let boss_title = match variant_label.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(lbl) => format!("{} [{lbl}]", input.ultra.name),
+        None => input.ultra.name.clone(),
+    };
+
+    format!("[LFG] {boss_title} | {server} | {join_cmd} | Have: {have_part} | {need_part}")
 }
 
 #[cfg(test)]
@@ -416,5 +522,54 @@ mod tests {
             off_map,
             "[LFG] Ultra First Speaker | Yorumi | /join ultraspeaker | Have: ArchPaladin (Lv 100) | Need: LR, LoO, VDK"
         );
+    }
+
+    #[test]
+    fn resolves_multi_comp_variants_and_formats_variant_lfg() {
+        let catalog = embedded_catalog().unwrap();
+        let speaker = catalog
+            .ultras
+            .ultras
+            .iter()
+            .find(|u| u.id == "ultra-speaker")
+            .unwrap();
+        let opts = ultra_variant_options(speaker);
+        assert_eq!(opts.len(), 4);
+
+        let default_comp = resolve_ultra_variant(speaker, None);
+        assert!(default_comp.is_default);
+        assert_eq!(default_comp.variant_id, Some("4-taunt"));
+        assert_eq!(default_comp.taunt_charts.len(), speaker.taunt_charts.len());
+
+        let speed_comp = resolve_ultra_variant(speaker, Some("1.5-taunt"));
+        assert!(!speed_comp.is_default);
+        assert_eq!(speed_comp.variant_name, "1.5-Taunt Speed");
+        assert_eq!(speed_comp.slots.len(), 4);
+        assert_eq!(speed_comp.taunt_charts.len(), 1);
+        assert!(
+            speed_comp.taunt_charts[0]
+                .name
+                .contains("1.5-Taunt Red-Zone")
+        );
+
+        let filled = detect_default_filled_slots_for_slots(speed_comp.slots, Some("ArchPaladin"));
+        assert_eq!(filled, vec![true, false, false, false]);
+        let prefs = AccountPreferences::for_username("hero");
+        let lfg = format_lfg_callout_for_comp(
+            &LfgCalloutInput {
+                ultra: speaker,
+                live_server: Some("Artix"),
+                preferences: &prefs,
+                live_map: Some("ultraspeaker"),
+                live_room_id: Some(777),
+                active_class: Some("ArchPaladin"),
+                level: Some(100),
+                filled_slots: &filled,
+            },
+            speed_comp.slots,
+            Some(speed_comp.variant_name),
+        );
+        assert!(lfg.contains("[1.5-Taunt Speed]"));
+        assert!(lfg.contains("Chrono ShadowSlayer"));
     }
 }

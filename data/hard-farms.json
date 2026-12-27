@@ -295,6 +295,334 @@
         { "name": "Bones from the Void Realm", "needed": 50, "map": "voidxyfrag", "note": "Void bosses (Xyfrag / Flibbitiestgibbet)" },
         { "name": "The Divine Will", "needed": 1, "map": "celestialpast", "note": "Azalith / Celestial Past questline" }
       ]
+    },
+    {
+      "id": "awescended",
+      "name": "Awescended (Resource & +40% All Set)",
+      "category": "utility_set",
+      "summary": "Armor/Helm/Cape give +30% Gold and +50% CP/Rep (+25% XP); weapon gives +40% dmgAll.",
+      "targetItem": "Awescended",
+      "actionMap": "museum",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Blade of Awe", "needed": 1, "map": "museum", "note": "Base Awe weapon prerequisite" },
+        { "name": "Armor of Awe", "needed": 1, "map": "museum", "note": "Requires Awe merge progression" },
+        { "name": "Helm of Awe", "needed": 1, "map": "museum", "note": "Awe set helm piece" },
+        { "name": "Cape of Awe", "needed": 1, "map": "museum", "note": "Awe set cape piece" },
+        { "name": "Awe-scended Pauldrons", "needed": 1, "map": "museum", "note": "Lorepedia / Trissa Awe-scension questline" }
+      ]
+    },
+    {
+      "id": "ennh",
+      "name": "Enchanted Nulgath Nation House (ENNH)",
+      "category": "utility_set",
+      "summary": "Best utility house with direct portal to /tercessuinotlim and Nulgath quest NPCs.",
+      "targetItem": "Enchanted Nulgath Nation House",
+      "actionMap": "tercessuinotlim",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Nulgath Nation House", "needed": 1, "map": "tercessuinotlim", "note": "Base house from Dirtlicker merge shop" },
+        { "name": "Unidentified 10", "needed": 200, "map": "tercessuinotlim", "note": "Supplies / Assistant / Crag" },
+        { "name": "Tainted Gem", "needed": 100, "map": "tercessuinotlim", "note": "Cube Reagent / Swindle" },
+        { "name": "Dark Crystal Shard", "needed": 100, "map": "tercessuinotlim", "note": "Essence of Defeat / Supplies" },
+        { "name": "Diamond of Nulgath", "needed": 150, "map": "tercessuinotlim", "note": "Supplies / Evil War Nul" },
+        { "name": "Blood Gem of the Archfiend", "needed": 15, "map": "tercessuinotlim", "note": "Kiss the Void / Bloody Chaos" },
+        { "name": "Totem of Nulgath", "needed": 15, "map": "tercessuinotlim", "note": "Voucher Item: Totem of Nulgath" },
+        { "name": "Elders' Blood", "needed": 3, "map": "arcangrove", "note": "Daily quest at Reens (/join arcangrove)" }
+      ]
+    },
+    {
+      "id": "hotlb",
+      "name": "Head of the Legion Beast (HotLB)",
+      "category": "utility_set",
+      "summary": "+40% Human/Undead helm with +30% XP/CP/Gold/Rep; frees Armor slot for dmgAll.",
+      "targetItem": "Head of the Legion Beast",
+      "actionMap": "sevencircleswar",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Helm of the Legion Beast", "needed": 1, "map": "sevencircleswar", "note": "Merge in /join sevencircleswar" },
+        { "name": "Indulgence", "needed": 300, "map": "sevencircleswar", "note": "Gluttony/Circles quests" },
+        { "name": "Penance", "needed": 300, "map": "sevencircleswar", "note": "Wrath/Circles medal merge" },
+        { "name": "Essence of Treachery", "needed": 300, "map": "sevencircleswar", "note": "Treachery boss / Circles farm" },
+        { "name": "Legion Token", "needed": 1000, "map": "legionarena", "note": "Requires Undead Legion access" }
+      ]
+    },
+    {
+      "id": "archdoomknight",
+      "name": "ArchDoomKnight (ADK Set)",
+      "category": "utility_set",
+      "summary": "Classic Evil set granting +35% damage to Human and Dragonkin.",
+      "targetItem": "ArchDoomKnight",
+      "actionMap": "shadowfall",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Dark Spirit Orb", "needed": 250, "map": "shadowfall", "note": "Evil Shadowfall dailies/quests" },
+        { "name": "Void Aura", "needed": 100, "map": "shadowfall", "note": "Shadowfall Void Aura questline" },
+        { "name": "Amulet of Drakath", "needed": 1, "map": "mountdoomskull", "note": "Chaos finale drop" },
+        { "name": "DoomKnight Armor", "needed": 1, "map": "shadowfall", "note": "Requires Evil Rank 10 progression" }
+      ]
+    },
+    {
+      "id": "drakath-armor",
+      "name": "Original Drakath's Armor",
+      "category": "utility_set",
+      "summary": "Iconic Chaos armor required for Forge Valiance and Awescended-adjacent paths.",
+      "targetItem": "Drakath's Armor",
+      "actionMap": "mountdoomskull",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Dage's Scroll Fragment", "needed": 13, "map": "mountdoomskull", "note": "Daily quest from /join mountdoomskull (13 days)" },
+        { "name": "Blinding Light of Destiny", "needed": 1, "map": "necropolis", "note": "Required Good iconic weapon prerequisite" },
+        { "name": "Unidentified 13", "needed": 1, "map": "tercessuinotlim", "note": "Nulgath contract reagent" },
+        { "name": "Elders' Blood", "needed": 5, "map": "arcangrove", "note": "Daily quest at Reens (/join arcangrove)" },
+        { "name": "Treasure Chest Key", "needed": 1, "map": "battleon", "note": "Optional quest milestone check" }
+      ]
+    },
+    {
+      "id": "sepulchure-helm",
+      "name": "Sepulchure's Original Helm",
+      "category": "utility_set",
+      "summary": "Key Evil helm prerequisite for Hollowborn DoomKnight and Sepulchure variant quests.",
+      "targetItem": "Sepulchure's Original Helm",
+      "actionMap": "shadowfall",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Shadow Lich King's Fragment", "needed": 1, "map": "shadowfall", "note": "Gravelyn quest chain in /join shadowfall" },
+        { "name": "Dark Spirit Orb", "needed": 1000, "map": "shadowfall", "note": "Dark Spirit Orb quests (or SDKA bonus)" },
+        { "name": "DoomKnight's Pride", "needed": 1, "map": "necropolis", "note": "Requires Evil storyline completion" },
+        { "name": "Bone Dust", "needed": 500, "map": "battleunderb", "note": "Skeleton Warrior / Fighter" }
+      ]
+    },
+    {
+      "id": "afdl",
+      "name": "ArchFiend DoomLord (AFDL)",
+      "category": "boost_armor",
+      "summary": "+35% dmgAll armor (+15% accessories) and +25% XP/CP/Gold/Rep; stacks with +75% racial weapons.",
+      "targetItem": "ArchFiend DoomLord",
+      "actionMap": "tercessuinotlim",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Unidentified 34", "needed": 10, "map": "tercessuinotlim", "note": "Willpower Extraction quest" },
+        { "name": "Unidentified 35", "needed": 1, "map": "tercessuinotlim", "note": "15% RNG reward from Willpower Extraction" },
+        { "name": "Unidentified 13", "needed": 9, "map": "tercessuinotlim", "note": "Supplies / Assistant / Crag" },
+        { "name": "Blood Gem of the Archfiend", "needed": 20, "map": "tercessuinotlim", "note": "Kiss the Void / Bloody Chaos" },
+        { "name": "Dark Crystal Shard", "needed": 100, "map": "tercessuinotlim", "note": "Supplies / Essence of Defeat" },
+        { "name": "Diamond of Nulgath", "needed": 300, "map": "tercessuinotlim", "note": "Supplies / Originul daily" },
+        { "name": "Totem of Nulgath", "needed": 15, "map": "tercessuinotlim", "note": "Voucher Item: Totem of Nulgath" }
+      ]
+    },
+    {
+      "id": "fire-champion-armor",
+      "name": "Fire Champion's Armor (FCA)",
+      "category": "boost_armor",
+      "summary": "+50% Dragonkin armor (stacks to +126.5% with +51% weapon) and Forge Valiance prerequisite.",
+      "targetItem": "Fire Champion's Armor",
+      "actionMap": "warfury",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Warfury Emblem", "needed": 60, "map": "warfury", "note": "Farm in /join warfury" },
+        { "name": "Flame-Forged Metal", "needed": 13, "map": "firewar", "note": "Firewar boss / merge drops" },
+        { "name": "Void Scale", "needed": 13, "map": "lair", "note": "Dragon scales & Void quests" },
+        { "name": "Polished DragonScale", "needed": 20, "map": "dragonkoiz", "note": "Dragonkoi turn-ins" }
+      ]
+    },
+    {
+      "id": "infernal-flame-pyromancer",
+      "name": "Infernal Flame Pyromancer (IFP)",
+      "category": "boost_armor",
+      "summary": "Fastest +35% dmgAll armor (+25% resources) via daily Ultra Avatar Tyndarius.",
+      "targetItem": "Infernal Flame Pyromancer",
+      "actionMap": "ultratyndarius",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Avatar Tyndarius Insignia", "needed": 20, "map": "ultratyndarius", "note": "Daily Ultra Avatar Tyndarius boss clear" },
+        { "name": "Flame Spirit", "needed": 35, "map": "tyndarius", "note": "Celestial/Fire war farm in /join tyndarius" },
+        { "name": "Ember Seal", "needed": 15, "map": "fireforge", "note": "Embersea story / merge materials" }
+      ]
+    },
+    {
+      "id": "hbsod",
+      "name": "Hollowborn Sword of Doom (HBSoD)",
+      "category": "boost_weapon",
+      "summary": "Authentic NSoD +51% dmgAll variant for holding a dedicated extra Forge enhancement.",
+      "targetItem": "Hollowborn Sword of Doom",
+      "actionMap": "hollowdeep",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Necrotic Sword of Doom", "needed": 1, "map": "shadowfall", "note": "Must be authentic farmed NSoD (non-IoDA)" },
+        { "name": "Hollow Soul", "needed": 2500, "map": "hollowdeep", "note": "Lae's Hollowborn merge quests" },
+        { "name": "Human Soul", "needed": 1500, "map": "shadowrealm", "note": "Hollowborn ShadowRealm farm" },
+        { "name": "Unidentified Energy", "needed": 1000, "map": "shadowrealm", "note": "Hollowborn energy drops" },
+        { "name": "Bone Dust", "needed": 2000, "map": "battleunderb", "note": "Skeleton Warrior / Fighter" }
+      ]
+    },
+    {
+      "id": "nbou",
+      "name": "Necrotic Blade of the Underworld (NBoU)",
+      "category": "boost_weapon",
+      "summary": "+51% dmgAll NSoD & Ultra Dage merge weapon for dedicated Forge slot.",
+      "targetItem": "Necrotic Blade of the Underworld",
+      "actionMap": "ultradage",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Necrotic Sword of Doom", "needed": 1, "map": "shadowfall", "note": "Must be authentic farmed NSoD (non-IoDA)" },
+        { "name": "Dage the Evil Insignia", "needed": 10, "map": "ultradage", "note": "2 weeks of Ultra Dage the Evil" },
+        { "name": "Legion Token", "needed": 25000, "map": "legionarena", "note": "Undead Legion currency" },
+        { "name": "Dark Token", "needed": 600, "map": "seraphicwardage", "note": "Seraphic Wardage quests" }
+      ]
+    },
+    {
+      "id": "sin-of-the-underworld",
+      "name": "Sin of the Underworld (SotU)",
+      "category": "boost_weapon",
+      "summary": "Endgame +51% dmgAll Legion/Hollowborn weapon unlocked via Ultra Dage & Underworld.",
+      "targetItem": "Sin of the Underworld",
+      "actionMap": "ultradage",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Dage the Evil Insignia", "needed": 10, "map": "ultradage", "note": "2 weeks of Ultra Dage the Evil" },
+        { "name": "Soul Sand", "needed": 50, "map": "underworld", "note": "Underworld quest merge" },
+        { "name": "Legion Token", "needed": 15000, "map": "legionarena", "note": "Undead Legion currency" },
+        { "name": "Void Aura", "needed": 250, "map": "shadowfall", "note": "Shadowfall Void Aura quests" }
+      ]
+    },
+    {
+      "id": "starlight-empyrean",
+      "name": "Starlight of the Empyrean (SotE)",
+      "category": "boost_weapon",
+      "summary": "+51% dmgAll endgame weapon from AstralShrine daily challenge.",
+      "targetItem": "Starlight of the Empyrean",
+      "actionMap": "astralshrine",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Star of the Empyrean", "needed": 30, "map": "astralshrine", "note": "Daily /join astralshrine challenge drops" },
+        { "name": "Astral Fragment", "needed": 50, "map": "astralshrine", "note": "AstralShrine boss drops" },
+        { "name": "Exalted Apotheosis", "needed": 1, "map": "timeinn", "note": "Optional TimeInn +51% stepping stone" }
+      ]
+    },
+    {
+      "id": "celestial-mysteries",
+      "name": "Celestial of Mysteries (CoM)",
+      "category": "boost_weapon",
+      "summary": "+51% dmgAll endgame weapon from TempleShrine daily challenge.",
+      "targetItem": "Celestial of Mysteries",
+      "actionMap": "templeshrine",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Sliver of Moonlight", "needed": 35, "map": "templeshrine", "note": "Daily Night Sanctuary clear" },
+        { "name": "Sliver of Sunlight", "needed": 35, "map": "templeshrine", "note": "Daily Dawn Sanctuary clear" },
+        { "name": "Eclipse Ascension", "needed": 1, "map": "templeshrine", "note": "Preceding TempleShrine merge weapon" }
+      ]
+    },
+    {
+      "id": "arcana-invoker",
+      "name": "Arcana Invoker (AI)",
+      "category": "endgame_class",
+      "summary": "Top ramping endgame DPS and farmer via Astravia/Darkon saga or Drago/Darkon insignias.",
+      "targetItem": "Arcana Invoker",
+      "actionMap": "astravia",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "King Drago Insignia", "needed": 40, "map": "ultradrago", "note": "Optional Ultra shortcut (8 weeks or F2P tarot farm)" },
+        { "name": "Darkon Insignia", "needed": 40, "map": "ultradarkon", "note": "Optional Ultra shortcut (8 weeks or F2P tarot farm)" },
+        { "name": "Astravian Medal", "needed": 300, "map": "astravia", "note": "Darkon Elegy of Madness saga farm" },
+        { "name": "Ancient Remnant", "needed": 300, "map": "theworld", "note": "Darkon saga remnant farm" }
+      ]
+    },
+    {
+      "id": "kings-echo",
+      "name": "King's Echo (KE)",
+      "category": "endgame_class",
+      "summary": "Modern high-tier Ultra and solo class unlocked via late-game storyline quests.",
+      "targetItem": "King's Echo",
+      "actionMap": "swordhaven",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Royal Crest", "needed": 100, "map": "swordhaven", "note": "Complete storyline prerequisites first" },
+        { "name": "Echo Fragment", "needed": 50, "map": "swordhaven", "note": "Repeatable boss drop in King's Echo chain" },
+        { "name": "Knight's Resolve", "needed": 25, "map": "castleundead", "note": "Mid-chain quest material" }
+      ]
+    },
+    {
+      "id": "martial-artist",
+      "name": "Martial Artist (MA)",
+      "category": "endgame_class",
+      "summary": "Combo-based physical solo and Ultra class with high burst and dodge flexibility.",
+      "targetItem": "Martial Artist",
+      "actionMap": "dojo",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Martial Seal", "needed": 50, "map": "dojo", "note": "Dojo training questline drops" },
+        { "name": "Yokai Merit", "needed": 30, "map": "yokai", "note": "Yokai story/rep turn-ins" },
+        { "name": "Discipline Scroll", "needed": 15, "map": "dojo", "note": "Boss clear reward in Martial Artist chain" }
+      ]
+    },
+    {
+      "id": "lord-of-order",
+      "name": "Lord of Order (LOO)",
+      "category": "endgame_class",
+      "summary": "The #1 mandatory Ultra Boss support class via 10 sequential daily quests.",
+      "targetItem": "Lord of Order",
+      "actionMap": "battleoff",
+      "ac": true,
+      "requiresMember": false,
+      "rare": false,
+      "seasonal": false,
+      "materials": [
+        { "name": "Mirror Drakath Daily", "needed": 10, "map": "battleoff", "note": "10 sequential daily quests at Mirror Drakath (/join battleoff)" },
+        { "name": "Champion Seal", "needed": 1, "map": "battleoff", "note": "Final quest unlock (Level 50+ recommended)" }
+      ]
     }
   ]
 }

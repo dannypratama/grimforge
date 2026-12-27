@@ -246,6 +246,56 @@
       "summary": "Weekly Malgor Insignias for Dauntless Forge weapon and Radiant Goddess of War armor.",
       "completedIfAnyItem": ["Radiant Goddess of War"],
       "automatable": false
+    },
+    {
+      "id": "weekly-ultra-gramiel",
+      "name": "Ultra Gramiel the Graceful (Weekly)",
+      "cadence": "weekly",
+      "priority": "high",
+      "map": "ultragramiel",
+      "summary": "Weekly endgame Ultra Boss; coordinate Phase 1 Crystal taunts and Phase 2 5.2M threshold burst.",
+      "completedIfAnyItem": [],
+      "automatable": false
+    },
+    {
+      "id": "weekly-grimchallenge",
+      "name": "GrimChallenge (Weekly Challenge)",
+      "cadence": "weekly",
+      "priority": "high",
+      "map": "grimchallenge",
+      "summary": "Weekly Grimskull challenge dungeon for endgame drops and Grimskull Trolling rep progress.",
+      "completedIfAnyItem": [],
+      "automatable": false
+    },
+    {
+      "id": "daily-templeshrine",
+      "name": "TempleShrine (Eclipse Ascension Daily)",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "templeshrine",
+      "summary": "Daily Dawn/Night sanctuary runs for Sliver of Sunlight/Moonlight toward +51% Eclipse Ascension and Celestial of Mysteries.",
+      "completedIfAnyItem": ["Celestial of Mysteries"],
+      "automatable": false
+    },
+    {
+      "id": "daily-astralshrine",
+      "name": "AstralShrine (Daily Challenge)",
+      "cadence": "daily",
+      "priority": "high",
+      "map": "astralshrine",
+      "summary": "Daily AstralShrine boss clear for Starlight of the Empyrean (+51% dmgAll endgame weapon).",
+      "completedIfAnyItem": ["Starlight of the Empyrean"],
+      "automatable": false
+    },
+    {
+      "id": "daily-kathooldepths",
+      "name": "KathoolDepths (Daily Challenge)",
+      "cadence": "daily",
+      "priority": "medium",
+      "map": "kathooldepths",
+      "summary": "Daily Age of Ruin sea challenge for Kathool drops and endgame merge reagents.",
+      "completedIfAnyItem": [],
+      "automatable": false
     }
   ]
 }

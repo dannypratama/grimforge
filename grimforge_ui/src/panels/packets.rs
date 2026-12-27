@@ -7,8 +7,8 @@ use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{PacketSubTab, PanelState, host_inline_tool};
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_inset_box, aqw_pill, aqw_primary_btn, aqw_secondary_btn,
-    aqw_secondary_button, aqw_text_input, section_header,
+    AqwPalette, aqw_card, aqw_inset_box, aqw_pill, aqw_primary_btn, aqw_secondary_btn, aqw_tab_bar,
+    aqw_text_input, section_header,
 };
 use egui::{Color32, Context, Label, RichText, Ui, vec2};
 use grimforge_core::{embedded_packet_presets, render_packet_preset};
@@ -24,21 +24,11 @@ pub fn show(
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    ui.columns(PacketSubTab::ALL.len(), |cols| {
-        for (idx, tab) in PacketSubTab::ALL.into_iter().enumerate() {
-            let w = cols[idx].available_width().max(70.0);
-            if aqw_secondary_button(
-                &mut cols[idx],
-                tab.label(s),
-                state.packet_sub_tab == tab,
-                vec2(w, 25.0),
-            )
-            .clicked()
-            {
-                state.packet_sub_tab = tab;
-            }
-        }
-    });
+    let pkt_tabs: Vec<(PacketSubTab, &'static str)> = PacketSubTab::ALL
+        .into_iter()
+        .map(|t| (t, t.label(s)))
+        .collect();
+    aqw_tab_bar(ui, &pkt_tabs, &mut state.packet_sub_tab, 25.0);
 
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(6.0, 4.0);

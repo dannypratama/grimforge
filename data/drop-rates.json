@@ -266,6 +266,51 @@
                                    "tier":  "guaranteed",
                                    "rate":  "Quest chain",
                                    "note":  "Not a drop. Book of Archmage questline."
-                               }
+                               },
+                  "Unidentified 13":  {
+                                          "tier":  "vr",
+                                          "rate":  "~1–5% (100% Crag)",
+                                          "note":  "Cap 13. Best: Crag & Bamboozle 'Diamond Exchange' (100%); F2P: 'Supplies to Spin the Wheel' / 'New Worlds' (Birthday Gift)."
+                                      },
+                  "Voucher of Nulgath":  {
+                                             "tier":  "r",
+                                             "rate":  "~3%",
+                                             "note":  "Cap 1 (Mem). Drops from 'Supplies to Spin the Wheel' / 'The Assistant'; turn in for gold (250k) or Nation merges."
+                                         },
+                  "Unidentified 35":  {
+                                          "tier":  "r",
+                                          "rate":  "~15%",
+                                          "note":  "Cap 1. Drops from 'Willpower Extraction' (required for ArchFiend DoomLord merge)."
+                                      },
+                  "Burning Blade":  {
+                                        "tier":  "u",
+                                        "rate":  "~5%",
+                                        "note":  "+15% dmgAll starter weapon drop from Diabolical Warlord in /join lostruinswar."
+                                    },
+                  "Burning Blade of Abezeth":  {
+                                                   "tier":  "u",
+                                                   "rate":  "~5%",
+                                                   "note":  "Lv 80 +30% dmgAll weapon drop from Aranx in /join celestialarenad."
+                                               },
+                  "Primarch's Hilt":  {
+                                          "tier":  "vr",
+                                          "rate":  "~1%",
+                                          "note":  "Drops from Colossal Primarch in /join bosschallenge (required for NSoD)."
+                                      },
+                  "Blade Essence":  {
+                                        "tier":  "u",
+                                        "rate":  "~5%",
+                                        "note":  "Drops from Shadow Lord in /join shadowrealm (2 needed for NSoD)."
+                                    },
+                  "Chaorrupted Hourglass":  {
+                                                "tier":  "u",
+                                                "rate":  "~10%",
+                                                "note":  "Drops from Iadoa / Chaos Lords in /join timespace (31 needed for NSoD)."
+                                            },
+                  "Polly Roger":  {
+                                      "tier":  "guaranteed",
+                                      "rate":  "Seasonal Quest",
+                                      "note":  "September TLaPD seasonal quest in /join frozenlair (+30% tagged races pet)."
+                                  }
               }
 }

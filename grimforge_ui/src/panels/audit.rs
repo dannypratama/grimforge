@@ -11,7 +11,7 @@ use crate::theme::{
     AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_header, aqw_collapsible_toggle,
     aqw_dropdown, aqw_inset_box, aqw_map_jump_btn, aqw_metric_tile, aqw_pill, aqw_primary_btn,
     aqw_primary_button, aqw_secondary_btn, aqw_secondary_button, aqw_status_badge, aqw_status_icon,
-    aqw_text_input, help_tooltip, kv_row, responsive_two_columns, section_header,
+    aqw_tab_bar, aqw_text_input, help_tooltip, kv_row, responsive_two_columns, section_header,
 };
 use crate::{GbotDialogRequest, ShellOutput};
 use chrono::Utc;
@@ -29,8 +29,8 @@ use grimforge_core::{
     compute_est_resets, embedded_hard_farms, evaluate_boost_stack_opportunities,
     evaluate_daily_tasks, evaluate_hard_farms, evaluate_mission_readiness,
     evaluate_near_cap_alerts, evaluate_prerequisite_tree, export_ai_context_prompt_with_goal,
-    format_active_duration, format_countdown, format_rate_per_hour, parse_and_compile_ai_plan,
-    set_story_completed,
+    format_active_duration, format_countdown, format_rate_per_hour, matches_with_acronyms,
+    parse_and_compile_ai_plan, set_story_completed,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -63,6 +63,7 @@ fn category_label(raw: &str, s: &Strings) -> &'static str {
         "boost_gear" => s.cat_boost_gear,
         "combat_meta" => s.cat_combat_meta,
         "daily_shortcut" => s.cat_daily_shortcut,
+        "membership" => s.cat_membership,
         _ => s.cat_progression,
     }
 }
@@ -193,29 +194,13 @@ pub fn show(
         s.tab_audit_gaps.to_string()
     };
 
-    ui.columns(4, |cols| {
-        for (idx, (tab, label)) in [
-            (AuditTab::Overview, s.tab_audit_overview.to_string()),
-            (AuditTab::BookOfLore, bol_tab_label),
-            (AuditTab::Gaps, gaps_tab_label),
-            (AuditTab::Builder, s.tab_audit_builder.to_string()),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let w = cols[idx].available_width().max(64.0);
-            if aqw_secondary_button(
-                &mut cols[idx],
-                &label,
-                state.audit_tab == tab,
-                vec2(w, 25.0),
-            )
-            .clicked()
-            {
-                state.audit_tab = tab;
-            }
-        }
-    });
+    let audit_tabs = [
+        (AuditTab::Overview, s.tab_audit_overview),
+        (AuditTab::BookOfLore, bol_tab_label.as_str()),
+        (AuditTab::Gaps, gaps_tab_label.as_str()),
+        (AuditTab::Builder, s.tab_audit_builder),
+    ];
+    aqw_tab_bar(ui, &audit_tabs, &mut state.audit_tab, 25.0);
 
     ui.add_space(4.0);
 
@@ -911,7 +896,7 @@ fn show_overview_tab(
                 ui.spacing_mut().item_spacing.y = 5.0;
 
                 ui.columns(2, |cols| {
-                    let w0 = cols[0].available_width().max(110.0);
+                    let w0 = cols[0].available_width().max(40.0);
                     let enh_label = if enh_gap_count > 0 {
                         format!("{} ({enh_gap_count})", s.act_enhance)
                     } else {
@@ -932,7 +917,7 @@ fn show_overview_tab(
                         }
                     });
 
-                    let w1 = cols[1].available_width().max(110.0);
+                    let w1 = cols[1].available_width().max(40.0);
                     cols[1].add_enabled_ui(!busy, |ui| {
                         if aqw_primary_button(ui, s.btn_equip_loadout, vec2(w1, 26.0))
                             .on_hover_text(s.tip_loadout)
@@ -944,7 +929,7 @@ fn show_overview_tab(
                 });
 
                 ui.columns(2, |cols| {
-                    let w0 = cols[0].available_width().max(110.0);
+                    let w0 = cols[0].available_width().max(40.0);
                     cols[0].add_enabled_ui(!busy, |ui| {
                         if aqw_secondary_button(ui, s.btn_match_race_now, false, vec2(w0, 25.0))
                             .on_hover_text(s.tip_race)
@@ -954,7 +939,7 @@ fn show_overview_tab(
                         }
                     });
 
-                    let w1 = cols[1].available_width().max(110.0);
+                    let w1 = cols[1].available_width().max(40.0);
                     if aqw_secondary_button(&mut cols[1], s.act_build_bot, false, vec2(w1, 25.0))
                         .on_hover_text(s.tip_build_bot)
                         .clicked()
@@ -967,7 +952,7 @@ fn show_overview_tab(
                 });
 
                 ui.columns(2, |cols| {
-                    let w0 = cols[0].available_width().max(110.0);
+                    let w0 = cols[0].available_width().max(40.0);
                     if aqw_secondary_button(&mut cols[0], s.act_party, false, vec2(w0, 25.0))
                         .on_hover_text(s.tip_party)
                         .clicked()
@@ -975,7 +960,7 @@ fn show_overview_tab(
                         output.switch_panel = Some(RailPanel::Party);
                     }
 
-                    let w1 = cols[1].available_width().max(110.0);
+                    let w1 = cols[1].available_width().max(40.0);
                     if aqw_secondary_button(&mut cols[1], s.act_export, false, vec2(w1, 25.0))
                         .on_hover_text(s.tip_export)
                         .clicked()
@@ -1546,6 +1531,8 @@ fn show_gaps_tab(
                 show_prerequisite_tree_section(ui, bot, cat, bridge, data, state, s, output);
                 ui.add_space(6.0);
                 show_hard_farm_calculator_section(ui, bot, cat, data, state, s);
+                ui.add_space(6.0);
+                show_faction_roadmap_section(ui, bot, cat, bridge, data, state, s);
             }
         } else {
             section_header(ui, s.sec_missing_classes);
@@ -2357,12 +2344,7 @@ fn show_hard_farm_calculator_section(
             {
                 state.hard_farm_filter.category = None;
             }
-            for cat in [
-                HardFarmCategory::EndgameClass,
-                HardFarmCategory::BoostWeapon,
-                HardFarmCategory::BoostArmor,
-                HardFarmCategory::Forge,
-            ] {
+            for cat in HardFarmCategory::ALL {
                 if aqw_secondary_btn(
                     ui,
                     cat.label(),
@@ -2600,6 +2582,185 @@ fn show_hard_farm_calculator_section(
                 }
             });
         }
+    });
+}
+
+fn show_faction_roadmap_section(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: &GameCatalog,
+    bridge: &FlashBridge,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    s: &Strings,
+) {
+    let rank_by_lower: std::collections::HashMap<String, u8> = data
+        .snapshot
+        .factions
+        .iter()
+        .map(|f| (f.name.trim().to_ascii_lowercase(), f.rank))
+        .collect();
+    let total_factions = catalog.factions.factions.len();
+    let r10_count = catalog
+        .factions
+        .factions
+        .iter()
+        .filter(|f| rank_by_lower.get(&f.name.to_ascii_lowercase()).copied() == Some(10))
+        .count();
+
+    let badge_label = format!("{r10_count}/{total_factions} R10");
+    let badge_color = if r10_count >= total_factions {
+        AqwPalette::ONLINE_GREEN
+    } else {
+        AqwPalette::CLASS_CYAN
+    };
+
+    section_header(ui, s.sec_faction_roadmap);
+    aqw_collapsible_header(
+        ui,
+        &format!("{} ({total_factions})", s.sec_faction_roadmap),
+        &mut state.faction_roadmap_expanded,
+        Some((StatusIcon::Info, &badge_label, badge_color)),
+    );
+    if !state.faction_roadmap_expanded {
+        return;
+    }
+
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        aqw_text_input(
+            ui,
+            &mut state.faction_search,
+            s.ph_search_factions,
+            ui.available_width(),
+        );
+        aqw_checkbox(
+            ui,
+            &mut state.faction_show_low_priority,
+            s.opt_show_low_factions,
+        );
+
+        let q = state.faction_search.trim().to_string();
+        let searching = !q.is_empty();
+        let mut matched: Vec<_> = catalog
+            .factions
+            .factions
+            .iter()
+            .filter(|f| {
+                if !state.faction_show_low_priority && !searching && f.priority == Priority::Low {
+                    return false;
+                }
+                if searching {
+                    let unlocks_joined = f.unlocks.join(" ");
+                    return matches_with_acronyms(&q, &f.name)
+                        || matches_with_acronyms(&q, &f.best_map)
+                        || matches_with_acronyms(&q, &unlocks_joined);
+                }
+                true
+            })
+            .collect();
+
+        let prio_order = |p: Priority| match p {
+            Priority::Critical => 0u8,
+            Priority::High => 1u8,
+            Priority::Medium => 2u8,
+            Priority::Low => 3u8,
+        };
+        matched.sort_by(|a, b| {
+            let a_r10 = rank_by_lower.get(&a.name.to_ascii_lowercase()).copied() == Some(10);
+            let b_r10 = rank_by_lower.get(&b.name.to_ascii_lowercase()).copied() == Some(10);
+            a_r10
+                .cmp(&b_r10)
+                .then_with(|| prio_order(a.priority).cmp(&prio_order(b.priority)))
+                .then_with(|| {
+                    a.name
+                        .to_ascii_lowercase()
+                        .cmp(&b.name.to_ascii_lowercase())
+                })
+        });
+
+        if matched.is_empty() {
+            wrap_label(
+                ui,
+                RichText::new(s.msg_no_faction_match)
+                    .size(11.0)
+                    .color(AqwPalette::TEXT_MUTED),
+            );
+            return;
+        }
+
+        let logged_in = bot.player_snapshot().logged_in;
+        aqw_inset_box(ui, |ui| {
+            ScrollArea::vertical()
+                .id_salt("grimforge_audit_faction_roadmap_scroll")
+                .max_height(260.0)
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    for faction in matched {
+                        let rank = rank_by_lower
+                            .get(&faction.name.to_ascii_lowercase())
+                            .copied()
+                            .unwrap_or(0);
+                        let (prio_txt, prio_col) = priority_style(faction.priority, s);
+                        let rank_col = if rank >= 10 {
+                            AqwPalette::ONLINE_GREEN
+                        } else if rank >= 4 {
+                            AqwPalette::LATENCY_YELLOW
+                        } else {
+                            AqwPalette::TEXT_MUTED
+                        };
+
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+                            pill(ui, &format!("R{rank}/10"), rank_col);
+                            pill(ui, prio_txt, prio_col);
+                            ui.label(RichText::new(&faction.name).size(11.5).strong().color(
+                                if rank >= 10 {
+                                    AqwPalette::ONLINE_GREEN
+                                } else {
+                                    Color32::WHITE
+                                },
+                            ));
+                        });
+                        if !faction.unlocks.is_empty() {
+                            wrap_label(
+                                ui,
+                                RichText::new(faction.unlocks.join(" · "))
+                                    .size(10.5)
+                                    .color(AqwPalette::TEXT_SECONDARY),
+                            );
+                        }
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
+                            if !faction.best_map.trim().is_empty()
+                                && ui
+                                    .add_enabled_ui(logged_in, |ui| {
+                                        aqw_map_jump_btn(ui, &faction.best_map)
+                                    })
+                                    .inner
+                                    .clicked()
+                            {
+                                bot.spawn_flash_action(
+                                    "joinMap",
+                                    vec![
+                                        FlashArg::from(faction.best_map.as_str()),
+                                        FlashArg::from("Enter"),
+                                        FlashArg::from("Spawn"),
+                                    ],
+                                );
+                            }
+                            if let Some(mid) = &faction.mission_id
+                                && aqw_secondary_btn(ui, s.btn_build_gbot, false, 20.0).clicked()
+                            {
+                                state.selected_mission_id = mid.clone();
+                                state.audit_tab = AuditTab::Builder;
+                                rebuild_selected_mission(Some(catalog), data, state, bridge);
+                            }
+                        });
+                        ui.separator();
+                    }
+                });
+        });
     });
 }
 

@@ -50,3 +50,22 @@ Modern AQW has dozens of quality-of-life shortcuts, free veteran claims, and com
   In modern AQW (especially Ultra Bosses), **Tonics, Elixirs, and Scrolls** are mandatory power multipliers:
   - **Scroll of Enrage** (`/join spellcraft`) — forces Ultra Bosses to focus a tank/taunter during lethal mechanics.
   - **Fate Tonic / Sage Tonic** + **Potent Battle / Malevolence Elixir** + **Felicitous Philtre** (`/join alchemyacademy`) — easily boost solo & party DPS by 2x+.
+
+---
+
+## 5. Membership-Active Checklist, Free ACs & Wheel of Doom
+- **While Membership (Legend) Is Active — Farm Permanent Unlocks First:**
+  - **Sepulchure's DoomKnight Armor (`SDKA`):** 3× faster Void Aura farm for NSoD.
+  - **Chrono Assassin:** Permanent high-dodge speed class.
+  - **DragonBlade of Nulgath:** `+75%` Dragonkin endgame weapon.
+  - **DeathKnight Lord daily** and **BeastMaster / Skyguard** reputations.
+  - Claim **2 free 1-hour boosts daily** (Wheel of Doom Legend Spin + Ragnar in `/join battleon`).
+- **Best Bonus Package Picks (`account.aq.com`, spending ≥ \$9.95 once):**
+  - **Infinity Titan** (StoneCrusher clone + house), **FireLord Summoner** (Blaze Binder clone + house), or a **Bank Pet** package (*Hollowborn ShadowRaptor*, *Necrotic Pirate Commander*, *Akiban Blademaster*, *Apocalyptic Lich King*).
+- **~1,500+ Free ACs Every Year:**
+  - **500 ACs** — AQW Anniversary (October)
+  - **500 ACs** — Frostval (December)
+  - **500 ACs** — Honourable Hero (January, no 24h+ mutes/bans)
+- **Wheel of Doom (`/join doom`) & IoDA Math:**
+  - Spin weekly using **3 free Gears of Doom** (or daily Legend Spin). Trade unwanted 1hr XP boosts for Gold/Rep/CP boosts in the Merge Shop.
+  - **1,000 Treasure Potions** redeem a **WIoDA** (or 0.1% **EIoDA** drop). Your first **6 IoDAs** each grant **+1 Bonus IoDA**.

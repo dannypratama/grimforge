@@ -997,8 +997,12 @@ pub fn show_detached_window_sized_ex(
                 ),
             inner_size,
         );
-        let needs_h_scroll = min_size
-            .is_some_and(|[mw, _]| mw > inner_size.x + 12.0 && id != "grimlite_bot_manager");
+        let effective_min_w = if id == "grimlite_bot_manager" {
+            min_size.map(|[mw, _]| mw.min(540.0)).or(Some(520.0))
+        } else {
+            min_size.map(|[mw, _]| mw)
+        };
+        let needs_h_scroll = effective_min_w.is_some_and(|mw| mw > inner_size.x + 12.0);
         let needs_v_scroll = inner_size.y < 440.0;
         let virtual_h = inner_size.y.max(440.0);
         let resp = egui::Area::new(egui::Id::new(id).with("docked"))
@@ -1024,7 +1028,7 @@ pub fn show_detached_window_sized_ex(
                     }
                     let content_h = (inner_rect.bottom() - ui.cursor().top()).max(60.0);
                     if needs_h_scroll && needs_v_scroll {
-                        let min_w = min_size.map_or(inner_size.x, |[mw, _]| mw);
+                        let min_w = effective_min_w.unwrap_or(inner_size.x);
                         ScrollArea::both()
                             .id_salt((id, "docked_both_scroll"))
                             .max_width(inner_size.x)
@@ -1042,7 +1046,7 @@ pub fn show_detached_window_sized_ex(
                                 );
                             });
                     } else if needs_h_scroll {
-                        let min_w = min_size.map_or(inner_size.x, |[mw, _]| mw);
+                        let min_w = effective_min_w.unwrap_or(inner_size.x);
                         ScrollArea::horizontal()
                             .id_salt((id, "docked_h_scroll"))
                             .max_width(inner_size.x)

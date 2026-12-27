@@ -48,10 +48,13 @@ Requires **Blacksmithing Rep** (Rank 4 for early quests, Rank 10 for endgame wea
   - **Vainglory:** +15% outgoing damage (general farming & soloing).
   - **Lament:** +20% crit chance (low-crit DPS classes).
   - **Penitence:** +25% damage resistance (crucial for Ultra Boss survival).
-  - **Absolution:** +50% healing output (supports & healers).
+  - **Absolution:** +50% healing output, -20% physical dmg (supports & healers).
+  - **Avarice:** +10% haste, -35% damage resistance (high-speed farming).
+- **Extra Helm Forge (Rank 10):**
+  - **Hearty:** Massive Endurance/HP scaling for tanking, Ultra survival, and HP-scaling classes.
 - **Weapon Forge:**
-  - *Early:* **Lacerate** (debuff + guaranteed hit), **Smite** (big Skill 5 nuke).
-  - *Endgame:* **Valiance** (+30% core stats universal BiS), **Elysium** (magic burst + mana regen), **Dauntless** (extreme physical DPS + lifesteal), **Ravenous** (scaling execute).
+  - *Early:* **Lacerate** (Skill 2 debuff + guaranteed hit/crit), **Smite** (Skill 5 500% Hybrid burst), **Praxis** (Skill 2 stacking dmg).
+  - *Endgame:* **Valiance** (+30% core stats universal BiS), **Elysium** (magic burst + mana regen), **Dauntless** (extreme physical DPS + lifesteal), **Acheron** (dark-box multi-target caster), **Arcana's Concerto** (party-wide +22% incoming damage debuff), and reworked **Ravenous** (Skill 3 execute proc with *Consumed* stacking target debuff).
 
 ---
 

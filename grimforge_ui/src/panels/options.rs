@@ -10,7 +10,7 @@ use crate::panels::{OptionsSubTab, PanelState, codex, host_inline_tool};
 use crate::release_checker::{ApkUpdateState, ReleaseChecker};
 use crate::theme::{
     AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_pill, aqw_primary_btn,
-    aqw_secondary_btn, aqw_secondary_button, aqw_text_input, help_tooltip, responsive_two_columns,
+    aqw_secondary_btn, aqw_tab_bar, aqw_text_input, help_tooltip, responsive_two_columns,
     section_header,
 };
 use egui::{Color32, Context, Label, RichText, Slider, Ui, vec2};
@@ -55,29 +55,13 @@ pub fn show(
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    ui.columns(4, |cols| {
-        for (idx, (tab, label)) in [
-            (OptionsSubTab::Gameplay, s.tab_opt_gameplay),
-            (OptionsSubTab::GrimForge, s.tab_opt_grimforge),
-            (OptionsSubTab::Guide, s.tab_opt_guide),
-            (OptionsSubTab::Advanced, s.tab_opt_advanced),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let w = cols[idx].available_width().max(64.0);
-            if aqw_secondary_button(
-                &mut cols[idx],
-                label,
-                state.options_sub_tab == tab,
-                vec2(w, 25.0),
-            )
-            .clicked()
-            {
-                state.options_sub_tab = tab;
-            }
-        }
-    });
+    let opt_tabs = [
+        (OptionsSubTab::Gameplay, s.tab_opt_gameplay),
+        (OptionsSubTab::GrimForge, s.tab_opt_grimforge),
+        (OptionsSubTab::Guide, s.tab_opt_guide),
+        (OptionsSubTab::Advanced, s.tab_opt_advanced),
+    ];
+    aqw_tab_bar(ui, &opt_tabs, &mut state.options_sub_tab, 25.0);
 
     ui.add_space(4.0);
 
