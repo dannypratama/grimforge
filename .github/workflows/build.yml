@@ -365,6 +365,8 @@ jobs:
           fi
 
       - name: Attest build provenance (Sigstore / GitHub)
+        if: ${{ github.event.repository.private == false }}
+        continue-on-error: true
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
