@@ -19,6 +19,7 @@ pub mod protocol_recorder;
 pub mod relogin;
 pub mod session;
 pub mod story_resume;
+pub mod swf_patch;
 pub mod synergy;
 pub mod telemetry;
 pub mod types;
@@ -80,8 +81,8 @@ pub use catalog::{
 };
 pub use enhancements::{
     EnhancementPlan, EnhancementStep, EnhancementTier, LockedForgeUpgrade, OutdatedClassEntry,
-    PlanEnhancementsInput, estimate_enhancement_gold, plan_enhancements,
-    plan_single_item_enhancement,
+    PlanEnhancementsInput, detect_unlocked_forge_from_snapshot, estimate_enhancement_gold,
+    plan_enhancements, plan_single_item_enhancement,
 };
 pub use events::{
     ActiveServerBoosts, BoostStackOpportunity, CalendarBoostEvent, OwnedPersonalBoost,
@@ -134,6 +135,10 @@ pub use session::{
 };
 pub use story_resume::{
     StoryResumeReport, detect_story_segment_qids, prune_completed_story_segments,
+};
+pub use swf_patch::{
+    FALLBACK_LOGIN_TITLE, LEGACY_LOGIN_TITLE, format_login_title_slot, parse_gameversion_title,
+    patch_swf_payload_login_title,
 };
 pub use synergy::{
     FollowerMaidOutput, MaidRemakeConfig, PartyAssignment, PartyRole,

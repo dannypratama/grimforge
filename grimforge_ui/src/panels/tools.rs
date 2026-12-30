@@ -10,10 +10,13 @@ use crate::panels::{LogTab, PanelState, ToolsSubTab, host_inline_tool};
 use crate::theme::{
     AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_toggle, aqw_dropdown,
     aqw_inset_box, aqw_map_jump_btn, aqw_pill, aqw_secondary_btn, aqw_status_badge, aqw_text_input,
-    section_header,
+    draw_chevron, section_header,
 };
 use chrono::Utc;
-use egui::{Color32, Context, Label, RichText, ScrollArea, Ui, vec2};
+use egui::{
+    Color32, Context, CornerRadius, Label, Pos2, RichText, ScrollArea, Sense, Stroke, StrokeKind,
+    Ui, vec2,
+};
 use grimforge_core::{
     GameCatalog, LookupKind, LookupKindFilter, LookupVerification, build_unified_lookup,
     embedded_lookup_index, filter_lookup_entries,
@@ -340,6 +343,98 @@ fn generate_random_private_room() -> String {
     room.to_string()
 }
 
+fn tool_description(tab: ToolsSubTab, s: &Strings) -> &'static str {
+    match tab {
+        ToolsSubTab::Loaders => s.desc_tool_loaders,
+        ToolsSubTab::Travel => s.desc_tool_travel,
+        ToolsSubTab::SmartCombat => s.desc_tool_smart,
+        ToolsSubTab::Plugins => s.desc_tool_plugins,
+        ToolsSubTab::Hotkeys => s.desc_tool_hotkeys,
+        ToolsSubTab::FloatingKeys => s.desc_tool_floating,
+        ToolsSubTab::Accounts => s.desc_tool_accounts,
+        ToolsSubTab::Cosmetics => s.desc_tool_cosmetics,
+        ToolsSubTab::Logs => s.desc_tool_logs,
+        ToolsSubTab::QuickTools => "",
+    }
+}
+
+/// Interactive AQW launcher card showing tool name, 1-line description, and vector chevron.
+fn tool_launcher_card(ui: &mut Ui, title: &str, desc: &str) -> bool {
+    let width = ui.available_width().max(120.0);
+    let max_text_w = (width - 34.0).max(80.0);
+    let title_galley = egui::WidgetText::from(
+        RichText::new(title)
+            .size(12.0)
+            .strong()
+            .color(AqwPalette::GOLD_SOFT),
+    )
+    .into_galley(
+        ui,
+        Some(egui::TextWrapMode::Truncate),
+        max_text_w,
+        egui::TextStyle::Body,
+    );
+    let desc_galley = egui::WidgetText::from(
+        RichText::new(desc)
+            .size(10.5)
+            .color(AqwPalette::TEXT_SECONDARY),
+    )
+    .into_galley(
+        ui,
+        Some(egui::TextWrapMode::Wrap),
+        max_text_w,
+        egui::TextStyle::Body,
+    );
+    let height = (14.0 + title_galley.size().y + 2.0 + desc_galley.size().y).max(46.0);
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click());
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+
+    if ui.is_rect_visible(rect) {
+        let hovered = resp.hovered();
+        let fill = if hovered {
+            AqwPalette::BG_CARD
+        } else {
+            AqwPalette::BG_LIST
+        };
+        let border = if hovered {
+            AqwPalette::GOLD_BRIGHT
+        } else {
+            AqwPalette::BORDER_HAIR
+        };
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(4),
+            fill,
+            Stroke::new(1.0, border),
+            StrokeKind::Inside,
+        );
+        let text_x = rect.left() + 10.0;
+        let title_y = rect.top() + 7.0;
+        ui.painter().galley(
+            Pos2::new(text_x, title_y),
+            title_galley.clone(),
+            AqwPalette::GOLD_SOFT,
+        );
+        ui.painter().galley(
+            Pos2::new(text_x, title_y + title_galley.size().y + 2.0),
+            desc_galley,
+            AqwPalette::TEXT_SECONDARY,
+        );
+        draw_chevron(
+            ui.painter(),
+            Pos2::new(rect.right() - 12.0, rect.center().y),
+            3.8,
+            false,
+            if hovered {
+                AqwPalette::GOLD_BRIGHT
+            } else {
+                AqwPalette::TEXT_MUTED
+            },
+        );
+    }
+    resp.clicked()
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn show(
     ctx: &Context,
@@ -348,18 +443,14 @@ pub fn show(
     catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
     state: &mut PanelState,
+    wide: bool,
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    // 3 visual groups for the 10 tools tabs
-    let groups: &[(&str, &[ToolsSubTab])] = &[
+    let launcher_groups: &[(&str, &[ToolsSubTab])] = &[
         (
             s.grp_tools_nav,
-            &[
-                ToolsSubTab::QuickTools,
-                ToolsSubTab::Loaders,
-                ToolsSubTab::Travel,
-            ],
+            &[ToolsSubTab::Loaders, ToolsSubTab::Travel],
         ),
         (
             s.grp_tools_auto,
@@ -380,25 +471,27 @@ pub fn show(
         ),
     ];
 
-    let compact_screen = ctx.content_rect().height() < 520.0;
-    if compact_screen {
+    // When viewing a specific tool, show a compact 1-row navigation header: [All Tools] + switcher dropdown.
+    if state.tools_sub_tab != ToolsSubTab::QuickTools {
         aqw_card(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                ui.label(
-                    RichText::new(format!("{}:", s.title_tools))
-                        .size(11.0)
-                        .strong()
-                        .color(AqwPalette::GOLD_TEXT),
-                );
-                let dd_w = (ui.available_width() - 4.0).max(140.0);
+                if aqw_secondary_btn(ui, s.btn_back_all_tools, false, 23.0).clicked() {
+                    state.tools_sub_tab = ToolsSubTab::QuickTools;
+                }
+                let dd_w = (ui.available_width() - 4.0).max(120.0);
                 aqw_dropdown(
                     ui,
-                    "tools_mobile_tab_dropdown",
+                    "tools_active_switcher_dropdown",
                     state.tools_sub_tab.label(s),
                     dd_w,
                     |ui| {
-                        for (group_title, tabs) in groups {
+                        if ui.selectable_label(false, s.btn_back_all_tools).clicked() {
+                            state.tools_sub_tab = ToolsSubTab::QuickTools;
+                            ui.close();
+                        }
+                        ui.separator();
+                        for (group_title, tabs) in launcher_groups {
                             ui.label(
                                 RichText::new(*group_title)
                                     .size(10.0)
@@ -420,32 +513,41 @@ pub fn show(
                 );
             });
         });
-    } else {
-        aqw_card(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            for (group_title, tabs) in groups {
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
-                    ui.label(
-                        RichText::new(format!("{group_title}:"))
-                            .size(10.5)
-                            .strong()
-                            .color(AqwPalette::GOLD_TEXT),
-                    );
-                    for &tab in *tabs {
-                        let label = tab.label(s);
-                        if aqw_secondary_btn(ui, label, state.tools_sub_tab == tab, 22.0).clicked()
-                        {
-                            state.tools_sub_tab = tab;
-                        }
-                    }
-                });
-            }
-        });
     }
 
     match state.tools_sub_tab {
         ToolsSubTab::QuickTools => {
+            // Categorized Tool Launcher Cards (2 columns in Wide mode, 1 column in Compact mode)
+            let use_two_cols = wide && ui.available_width() >= 580.0;
+            for (group_title, tabs) in launcher_groups {
+                section_header(ui, group_title);
+                aqw_card(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 5.0;
+                    if use_two_cols {
+                        for chunk in tabs.chunks(2) {
+                            ui.columns(2, |cols| {
+                                for (i, &tab) in chunk.iter().enumerate() {
+                                    if tool_launcher_card(
+                                        &mut cols[i],
+                                        tab.label(s),
+                                        tool_description(tab, s),
+                                    ) {
+                                        state.tools_sub_tab = tab;
+                                    }
+                                }
+                            });
+                        }
+                    } else {
+                        for &tab in *tabs {
+                            if tool_launcher_card(ui, tab.label(s), tool_description(tab, s)) {
+                                state.tools_sub_tab = tab;
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Quick Jumps + ID Lookup (all default-collapsed so Tools stays scannable)
             aqw_card(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 // Compact categorized Precision Fast Travel (OSS-14)
@@ -486,10 +588,16 @@ pub fn show(
                         .min(QUICK_JUMP_CATEGORIES.len().saturating_sub(1));
                     let cat = &QUICK_JUMP_CATEGORIES[active_idx];
                     let busy = bridge.is_busy();
+                    let mut sorted_entries: Vec<_> = cat.entries.iter().collect();
+                    sorted_entries.sort_by(|a, b| {
+                        a.label
+                            .to_ascii_lowercase()
+                            .cmp(&b.label.to_ascii_lowercase())
+                    });
                     ui.add_enabled_ui(!busy, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
-                            for entry in cat.entries {
+                            for entry in sorted_entries {
                                 let hover = if entry.cell.eq_ignore_ascii_case("Enter") {
                                     format!("/join {} - {}", entry.map, entry.note)
                                 } else {
@@ -519,11 +627,13 @@ pub fn show(
                 }
             });
 
-            // Collapsible Live Protocol Recorder + Quest & Shop ID Lookup (OSS-19, OSS-21)
-            show_protocol_recorder_card(ctx, ui, bot, bridge, state, s);
             if let Some(cat) = catalog {
                 show_id_lookup_card(ctx, ui, bot, cat, bridge, state, s);
             }
+
+            // Developer Tools tucked cleanly at the bottom (collapsed by default)
+            section_header(ui, s.sec_dev_tools);
+            show_protocol_recorder_card(ctx, ui, bot, bridge, state, s);
         }
         ToolsSubTab::Logs => {
             show_centralized_logs(ui, bot, state, s);
@@ -637,14 +747,49 @@ fn show_id_lookup_card(
     s: &Strings,
 ) {
     let recorded = bridge.protocol_record_snapshot();
-    let unified = build_unified_lookup(catalog, embedded_lookup_index().ok(), Some(&recorded));
-    let filtered = filter_lookup_entries(&unified, &state.id_lookup_filter);
+    let rec_total = recorded.total_entries();
+    let needs_lookup_recompute = state
+        .cached_lookup
+        .as_ref()
+        .is_none_or(|(rt, f, _, _)| *rt != rec_total || *f != state.id_lookup_filter);
+    if needs_lookup_recompute {
+        let unified = build_unified_lookup(catalog, embedded_lookup_index().ok(), Some(&recorded));
+        let total_len = unified.len();
+        let mut filtered: Vec<grimforge_core::LookupEntry> =
+            filter_lookup_entries(&unified, &state.id_lookup_filter)
+                .into_iter()
+                .cloned()
+                .collect();
+        filtered.sort_by(|a, b| {
+            a.kind
+                .label()
+                .to_ascii_lowercase()
+                .cmp(&b.kind.label().to_ascii_lowercase())
+                .then_with(|| {
+                    a.name
+                        .to_ascii_lowercase()
+                        .cmp(&b.name.to_ascii_lowercase())
+                })
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        state.cached_lookup = Some((
+            rec_total,
+            state.id_lookup_filter.clone(),
+            total_len,
+            filtered,
+        ));
+    }
+    let (unified_len, filtered) = state
+        .cached_lookup
+        .as_ref()
+        .map(|(_, _, total, list)| (*total, list.clone()))
+        .unwrap_or_else(|| (0, Vec::new()));
 
     aqw_card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
-            let header_txt = format!("{} ({})", s.sec_id_lookup, unified.len());
+            let header_txt = format!("{} ({})", s.sec_id_lookup, unified_len);
             aqw_collapsible_toggle(ui, &header_txt, &mut state.id_lookup_expanded);
             if state.id_lookup_expanded {
                 for (kind, label) in [
@@ -693,7 +838,17 @@ fn show_id_lookup_card(
                     }
 
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    for entry in filtered.iter().take(60) {
+                    let mut last_kind: Option<LookupKind> = None;
+                    for entry in filtered.iter().take(120) {
+                        if state.id_lookup_filter.kind == LookupKindFilter::All
+                            && last_kind != Some(entry.kind)
+                        {
+                            if last_kind.is_some() {
+                                ui.add_space(4.0);
+                            }
+                            section_header(ui, entry.kind.label());
+                            last_kind = Some(entry.kind);
+                        }
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing = vec2(5.0, 2.0);
                             let kind_color = match entry.kind {

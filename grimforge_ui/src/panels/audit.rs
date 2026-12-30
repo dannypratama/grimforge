@@ -245,7 +245,9 @@ fn show_today_in_aqw_strip(
     let boosts = bridge.server_boosts();
 
     aqw_card(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.spacing_mut().item_spacing.y = 5.0;
+
+        // Row 1: Header + Clear Reset Timers + Refresh
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
             ui.label(
@@ -256,7 +258,7 @@ fn show_today_in_aqw_strip(
             );
             pill(
                 ui,
-                &format!("{} {daily_str}", s.lbl_daily),
+                &format!("{}: {daily_str}", s.lbl_daily_reset),
                 AqwPalette::CLASS_CYAN,
             )
             .on_hover_text(format!(
@@ -265,7 +267,7 @@ fn show_today_in_aqw_strip(
             ));
             pill(
                 ui,
-                &format!("{} {weekly_str}", s.lbl_weekly),
+                &format!("{}: {weekly_str}", s.lbl_weekly_reset),
                 AqwPalette::GOLD_TEXT,
             )
             .on_hover_text(s.tip_weekly_reset);
@@ -279,10 +281,17 @@ fn show_today_in_aqw_strip(
             }
         });
 
+        // Row 2: Active Server Boosts (labeled clearly for new players)
         if let Some(active_boosts) = &boosts {
             if !active_boosts.active.is_empty() {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                    ui.label(
+                        RichText::new(format!("{}:", s.lbl_server_boost))
+                            .size(10.5)
+                            .strong()
+                            .color(AqwPalette::TEXT_MUTED),
+                    );
                     if let Some(data) = analysis {
                         let opps =
                             evaluate_boost_stack_opportunities(active_boosts, &data.snapshot);
@@ -295,13 +304,13 @@ fn show_today_in_aqw_strip(
                                 AqwPalette::LATENCY_YELLOW
                             };
                             let label = if opp.is_four_x_ready {
-                                format!("{} · {}", opp.kind.label(), s.lbl_4x_ready)
+                                format!("{} ({})", opp.kind.label(), s.lbl_4x_ready)
                             } else {
                                 opp.kind.label().to_string()
                             };
                             pill(ui, &label, color).on_hover_text(&opp.summary);
                             if let Some(mission_id) = opp.recommended_mission_id
-                                && aqw_secondary_btn(ui, s.btn_build_short, false, 19.0)
+                                && aqw_secondary_btn(ui, s.btn_build_boost_bot, false, 20.0)
                                     .on_hover_text(format!(
                                         "{}: '{mission_id}'",
                                         s.btn_build_mission
@@ -320,20 +329,25 @@ fn show_today_in_aqw_strip(
                     }
                 });
             } else if let Some(next_ev) = active_boosts.upcoming.first() {
-                ui.label(
-                    RichText::new(format!(
-                        "{} · {} ({}d, {})",
-                        s.lbl_no_server_boost,
-                        next_ev.kind.label(),
-                        next_ev.days_until_start,
-                        next_ev.start_date
-                    ))
-                    .size(10.5)
-                    .color(AqwPalette::TEXT_MUTED),
+                ui.add(
+                    Label::new(
+                        RichText::new(format!(
+                            "{}: {} (next: {} in {}d, {})",
+                            s.lbl_server_boost,
+                            s.lbl_no_server_boost,
+                            next_ev.kind.label(),
+                            next_ev.days_until_start,
+                            next_ev.start_date
+                        ))
+                        .size(10.5)
+                        .color(AqwPalette::TEXT_MUTED),
+                    )
+                    .wrap(),
                 );
             }
         }
 
+        // Row 3: Seasonal Reminders with crisp vector map jump chip
         if let Some(data) = analysis {
             let reminders = active_seasonal_reminders(resets.est_month, &data.snapshot);
             for rem in reminders.into_iter().filter(|r| !r.already_owned) {
@@ -346,8 +360,7 @@ fn show_today_in_aqw_strip(
                             .size(11.0)
                             .color(AqwPalette::TEXT_PRIMARY),
                     );
-                    let join_lbl = format!("/join {}", rem.map);
-                    if aqw_secondary_btn(ui, &join_lbl, false, 19.0).clicked() {
+                    if aqw_map_jump_btn(ui, &rem.map).clicked() {
                         bot.spawn_flash_action(
                             "joinMap",
                             vec![
@@ -373,10 +386,16 @@ fn show_daily_hub_card(
     s: &Strings,
 ) {
     let evaluated = evaluate_daily_tasks(cat, &data.snapshot);
-    let dailies: Vec<_> = evaluated
+    let mut dailies: Vec<_> = evaluated
         .into_iter()
         .filter(|d| d.task.cadence == TaskCadence::Daily)
         .collect();
+    dailies.sort_by(|a, b| {
+        a.task
+            .name
+            .to_ascii_lowercase()
+            .cmp(&b.task.name.to_ascii_lowercase())
+    });
     if dailies.is_empty() {
         return;
     }
@@ -1188,30 +1207,63 @@ fn show_overview_tab(
                         report.owned_meta_classes.len()
                     ),
                 );
+                let tier_rank = |tier: ClassTier| match tier {
+                    ClassTier::Endgame => 0u8,
+                    ClassTier::Chrono => 1u8,
+                    ClassTier::CoreSupport => 2u8,
+                    ClassTier::Mid => 3u8,
+                    ClassTier::Early => 4u8,
+                };
+                let mut sorted_owned: Vec<_> = report.owned_meta_classes.iter().collect();
+                sorted_owned.sort_by(|a, b| {
+                    tier_rank(a.tier).cmp(&tier_rank(b.tier)).then_with(|| {
+                        a.name
+                            .to_ascii_lowercase()
+                            .cmp(&b.name.to_ascii_lowercase())
+                    })
+                });
                 aqw_card(ui, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-                        for cls in &report.owned_meta_classes {
-                            let (tier_name, color) = class_tier_style(cls.tier);
-                            let roles = cls
-                                .roles
-                                .iter()
-                                .map(|r| role_label(*r))
-                                .collect::<Vec<_>>()
-                                .join(" / ");
-                            let loc = match cls.location {
-                                ItemLocation::Bank => s.loc_bank,
-                                ItemLocation::Inventory => s.loc_inv,
-                                ItemLocation::House => s.loc_house,
-                            };
-                            let tip = format!(
-                                "{} (Rank {})\nTier: {tier_name} | Roles: {roles}\nEnh Lv {} | {loc}",
-                                cls.name, cls.rank, cls.enh_level
-                            );
-                            pill(ui, &format!("{} R{}", cls.name, cls.rank), color)
-                                .on_hover_text(tip);
+                    ui.spacing_mut().item_spacing.y = 5.0;
+                    let mut idx = 0usize;
+                    while idx < sorted_owned.len() {
+                        let tier = sorted_owned[idx].tier;
+                        let (tier_name, color) = class_tier_style(tier);
+                        let start = idx;
+                        while idx < sorted_owned.len() && sorted_owned[idx].tier == tier {
+                            idx += 1;
                         }
-                    });
+                        if start > 0 {
+                            ui.add_space(2.0);
+                        }
+                        ui.label(
+                            RichText::new(format!("{tier_name} ({})", idx - start))
+                                .size(10.5)
+                                .strong()
+                                .color(color),
+                        );
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                            for cls in &sorted_owned[start..idx] {
+                                let roles = cls
+                                    .roles
+                                    .iter()
+                                    .map(|r| role_label(*r))
+                                    .collect::<Vec<_>>()
+                                    .join(" / ");
+                                let loc = match cls.location {
+                                    ItemLocation::Bank => s.loc_bank,
+                                    ItemLocation::Inventory => s.loc_inv,
+                                    ItemLocation::House => s.loc_house,
+                                };
+                                let tip = format!(
+                                    "{} (Rank {})\nTier: {tier_name} | Roles: {roles}\nEnh Lv {} | {loc}",
+                                    cls.name, cls.rank, cls.enh_level
+                                );
+                                pill(ui, &format!("{} R{}", cls.name, cls.rank), color)
+                                    .on_hover_text(tip);
+                            }
+                        });
+                    }
                 });
             }
         }
@@ -1484,18 +1536,61 @@ fn show_book_of_lore_tab(
                             .color(AqwPalette::ONLINE_GREEN),
                     );
                 } else {
-                    for pick in &report.ioda_advice.filtered_picks {
+                    let ioda_cat_label = |raw: &str| -> String {
+                        match raw.trim().to_ascii_lowercase().as_str() {
+                            "collection_chest" => "Collection Chests".to_string(),
+                            "rare_cosmetic" => "Rare Cosmetics".to_string(),
+                            "rare_farming_pet" => "Rare Farming Pets".to_string(),
+                            other => other
+                                .split('_')
+                                .filter(|w| !w.is_empty())
+                                .map(|w| {
+                                    let mut chars = w.chars();
+                                    match chars.next() {
+                                        Some(first) => {
+                                            format!(
+                                                "{}{}",
+                                                first.to_ascii_uppercase(),
+                                                chars.as_str()
+                                            )
+                                        }
+                                        None => String::new(),
+                                    }
+                                })
+                                .collect::<Vec<_>>()
+                                .join(" "),
+                        }
+                    };
+                    let mut sorted_picks: Vec<_> =
+                        report.ioda_advice.filtered_picks.iter().collect();
+                    sorted_picks.sort_by(|a, b| {
+                        ioda_cat_label(&a.category)
+                            .to_ascii_lowercase()
+                            .cmp(&ioda_cat_label(&b.category).to_ascii_lowercase())
+                            .then_with(|| {
+                                a.name
+                                    .to_ascii_lowercase()
+                                    .cmp(&b.name.to_ascii_lowercase())
+                            })
+                    });
+                    let mut last_pick_cat: Option<String> = None;
+                    for pick in sorted_picks {
+                        let cat_lbl = ioda_cat_label(&pick.category);
+                        if last_pick_cat.as_deref() != Some(cat_lbl.as_str()) {
+                            if last_pick_cat.is_some() {
+                                ui.add_space(4.0);
+                            }
+                            section_header(ui, &cat_lbl);
+                            last_pick_cat = Some(cat_lbl);
+                        }
                         aqw_inset_box(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 3.0;
-                            ui.horizontal_wrapped(|ui| {
-                                ui.label(
-                                    RichText::new(&pick.name)
-                                        .size(12.0)
-                                        .strong()
-                                        .color(Color32::WHITE),
-                                );
-                                pill(ui, &pick.category, AqwPalette::GOLD_TEXT);
-                            });
+                            ui.label(
+                                RichText::new(&pick.name)
+                                    .size(12.0)
+                                    .strong()
+                                    .color(Color32::WHITE),
+                            );
                             wrap_label(
                                 ui,
                                 RichText::new(&pick.why)
@@ -1812,13 +1907,32 @@ fn show_next_best_bot_card(
         .iter()
         .map(|i| i.entry.clone())
         .collect();
-    let tree = evaluate_prerequisite_tree(
-        cat,
-        &data.snapshot,
-        &state.preferences,
-        data.enhancements.reference_level,
-        data.audit.is_legion_member,
+    let prereq_cache_key = format!(
+        "{}|{}|{}",
+        data.snapshot.captured_at, data.enhancements.reference_level, data.audit.is_legion_member
     );
+    let needs_prereq_recompute = state.cached_prereqs.as_ref().is_none_or(|(k, stories, _)| {
+        *k != prereq_cache_key || *stories != state.preferences.completed_stories
+    });
+    if needs_prereq_recompute {
+        let computed = evaluate_prerequisite_tree(
+            cat,
+            &data.snapshot,
+            &state.preferences,
+            data.enhancements.reference_level,
+            data.audit.is_legion_member,
+        );
+        state.cached_prereqs = Some((
+            prereq_cache_key,
+            state.preferences.completed_stories.clone(),
+            computed,
+        ));
+    }
+    let tree = state
+        .cached_prereqs
+        .as_ref()
+        .map(|(_, _, t)| t.clone())
+        .unwrap_or_default();
     let Some(best) =
         grimforge_core::resolve_next_best_bot(cached_bot_links(), &tree, &pack_entries)
     else {
@@ -1868,13 +1982,32 @@ fn show_prerequisite_tree_section(
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    let tree = evaluate_prerequisite_tree(
-        cat,
-        &data.snapshot,
-        &state.preferences,
-        data.enhancements.reference_level,
-        data.audit.is_legion_member,
+    let prereq_cache_key = format!(
+        "{}|{}|{}",
+        data.snapshot.captured_at, data.enhancements.reference_level, data.audit.is_legion_member
     );
+    let needs_prereq_recompute = state.cached_prereqs.as_ref().is_none_or(|(k, stories, _)| {
+        *k != prereq_cache_key || *stories != state.preferences.completed_stories
+    });
+    if needs_prereq_recompute {
+        let computed = evaluate_prerequisite_tree(
+            cat,
+            &data.snapshot,
+            &state.preferences,
+            data.enhancements.reference_level,
+            data.audit.is_legion_member,
+        );
+        state.cached_prereqs = Some((
+            prereq_cache_key,
+            state.preferences.completed_stories.clone(),
+            computed,
+        ));
+    }
+    let tree = state
+        .cached_prereqs
+        .as_ref()
+        .map(|(_, _, t)| t.clone())
+        .unwrap_or_default();
 
     section_header(ui, s.sec_prereq_tree);
     aqw_card(ui, |ui| {
@@ -1978,12 +2111,22 @@ fn show_prerequisite_tree_section(
 
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
-            aqw_status_badge(ui, StatusIcon::Ok, "Met", AqwPalette::ONLINE_GREEN);
-            aqw_status_badge(ui, StatusIcon::Missing, "Missing", AqwPalette::DANGER_RED);
+            aqw_status_badge(
+                ui,
+                StatusIcon::Ok,
+                s.lbl_prereq_met_short,
+                AqwPalette::ONLINE_GREEN,
+            );
+            aqw_status_badge(
+                ui,
+                StatusIcon::Missing,
+                s.lbl_prereq_need_short,
+                AqwPalette::DANGER_RED,
+            );
             aqw_status_badge(
                 ui,
                 StatusIcon::Manual,
-                "Manual Check",
+                s.lbl_prereq_check_short,
                 AqwPalette::LATENCY_YELLOW,
             );
         });
@@ -2034,24 +2177,20 @@ fn show_prerequisite_tree_section(
                 } else {
                     (StatusIcon::Manual, AqwPalette::LATENCY_YELLOW)
                 };
+            let total_prereqs = target.ok_count + target.missing_count + target.manual_count;
             let progress_badge = if target.already_completed {
                 s.badge_done.to_string()
             } else {
-                let mut parts = Vec::new();
-                if target.ok_count > 0 {
-                    parts.push(format!("{} Met", target.ok_count));
-                }
-                if target.missing_count > 0 {
-                    parts.push(format!("{} Need", target.missing_count));
-                }
-                if target.manual_count > 0 {
-                    parts.push(format!("{} Check", target.manual_count));
-                }
-                parts.join(" · ")
+                format!("{}/{}", target.ok_count, total_prereqs.max(1))
             };
             let badge_tip = format!(
-                "{} met, {} missing, {} manual check",
-                target.ok_count, target.missing_count, target.manual_count
+                "{} {}, {} {}, {} {}",
+                target.ok_count,
+                s.lbl_prereq_met_short,
+                target.missing_count,
+                s.lbl_prereq_need_short,
+                target.manual_count,
+                s.lbl_prereq_check_short
             );
 
             let matched_bot_idx = if !is_completed && !state.bot_pack_entries.is_empty() {
@@ -2283,7 +2422,22 @@ fn show_hard_farm_calculator_section(
         state.hard_farm_filter_initialized = true;
     }
 
-    let evaluated = evaluate_hard_farms(hf_catalog, &data.snapshot, &state.hard_farm_filter);
+    let needs_hf_recompute = state.cached_hard_farms.as_ref().is_none_or(|(cap, f, _)| {
+        *cap != data.snapshot.captured_at || *f != state.hard_farm_filter
+    });
+    if needs_hf_recompute {
+        let computed = evaluate_hard_farms(hf_catalog, &data.snapshot, &state.hard_farm_filter);
+        state.cached_hard_farms = Some((
+            data.snapshot.captured_at.clone(),
+            state.hard_farm_filter.clone(),
+            computed,
+        ));
+    }
+    let evaluated = state
+        .cached_hard_farms
+        .as_ref()
+        .map(|(_, _, v)| v.clone())
+        .unwrap_or_default();
 
     section_header(ui, s.sec_hard_farm_calc);
     aqw_card(ui, |ui| {
@@ -2830,16 +2984,41 @@ fn show_builder_tab(
                 });
 
                 // Scrollable categorized mission picker with live readiness badges (Ready | Need Lv X | Done).
+                let mut sorted_missions: Vec<_> = cat
+                    .missions
+                    .iter()
+                    .filter(|m| {
+                        state
+                            .builder_category_filter
+                            .is_none_or(|filter| m.category == filter)
+                    })
+                    .collect();
+                sorted_missions.sort_by(|a, b| {
+                    a.category
+                        .label()
+                        .to_ascii_lowercase()
+                        .cmp(&b.category.label().to_ascii_lowercase())
+                        .then_with(|| {
+                            a.name
+                                .to_ascii_lowercase()
+                                .cmp(&b.name.to_ascii_lowercase())
+                        })
+                });
                 ScrollArea::vertical()
                     .id_salt("grimforge_mission_picker_scroll")
                     .max_height(168.0)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 4.0;
-                        for mission in &cat.missions {
-                            if let Some(filter) = state.builder_category_filter
-                                && mission.category != filter
+                        let mut last_mission_cat: Option<MissionCategory> = None;
+                        for mission in sorted_missions {
+                            if state.builder_category_filter.is_none()
+                                && last_mission_cat != Some(mission.category)
                             {
-                                continue;
+                                if last_mission_cat.is_some() {
+                                    ui.add_space(3.0);
+                                }
+                                section_header(ui, mission.category.label());
+                                last_mission_cat = Some(mission.category);
                             }
                             let active = state.selected_mission_id == mission.id;
                             let readiness = evaluate_mission_readiness(
@@ -2860,7 +3039,7 @@ fn show_builder_tab(
                                 }
                             };
                             ui.horizontal(|ui| {
-                                let btn_w = (ui.available_width() - 96.0).max(140.0);
+                                let btn_w = (ui.available_width() - 82.0).max(120.0);
                                 if aqw_secondary_button(
                                     ui,
                                     &mission.name,
@@ -2968,51 +3147,57 @@ fn show_builder_tab(
                         .filter(|i| i.slot == EquipmentSlot::Class)
                         .map(|i| i.name.clone())
                         .collect();
-                    owned_classes.sort();
-                    owned_classes.dedup();
+                    owned_classes.sort_by_key(|a| a.to_ascii_lowercase());
+                    owned_classes.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
 
                     let mut override_changed = false;
-                    ui.horizontal_wrapped(|ui| {
-                        let current_cls = state
-                            .builder_class_override
-                            .as_deref()
-                            .unwrap_or(s.lbl_auto_best_owned);
-                        aqw_dropdown(
-                            ui,
-                            "gf_builder_class_override",
-                            &format!("Class: {current_cls}"),
-                            175.0,
-                            |ui| {
-                                if ui
-                                    .selectable_label(
-                                        state.builder_class_override.is_none(),
-                                        s.lbl_auto_best_owned,
-                                    )
-                                    .clicked()
-                                {
-                                    state.builder_class_override = None;
+                    let inner_w = ui.available_width();
+                    let current_cls = state
+                        .builder_class_override
+                        .as_deref()
+                        .unwrap_or(s.lbl_auto_best_owned);
+                    aqw_dropdown(
+                        ui,
+                        "gf_builder_class_override",
+                        &format!("Class: {current_cls}"),
+                        (inner_w - 4.0).clamp(140.0, 320.0),
+                        |ui| {
+                            if ui
+                                .selectable_label(
+                                    state.builder_class_override.is_none(),
+                                    s.lbl_auto_best_owned,
+                                )
+                                .clicked()
+                            {
+                                state.builder_class_override = None;
+                                override_changed = true;
+                            }
+                            for cls in &owned_classes {
+                                let selected = state.builder_class_override.as_deref() == Some(cls);
+                                if ui.selectable_label(selected, cls).clicked() {
+                                    state.builder_class_override = Some(cls.clone());
                                     override_changed = true;
                                 }
-                                for cls in &owned_classes {
-                                    let selected =
-                                        state.builder_class_override.as_deref() == Some(cls);
-                                    if ui.selectable_label(selected, cls).clicked() {
-                                        state.builder_class_override = Some(cls.clone());
-                                        override_changed = true;
-                                    }
-                                }
-                            },
-                        );
+                            }
+                        },
+                    );
 
-                        let current_preset = state
-                            .builder_preset_override
-                            .map(|p| p.as_str())
-                            .unwrap_or(s.lbl_auto);
+                    let current_preset = state
+                        .builder_preset_override
+                        .map(|p| p.as_str())
+                        .unwrap_or(s.lbl_auto);
+                    let current_mode = state
+                        .builder_mode_override
+                        .map(|m| m.as_str())
+                        .unwrap_or(s.lbl_account_default);
+                    let half_w = ((inner_w - 14.0) * 0.5).clamp(104.0, 165.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
                         aqw_dropdown(
                             ui,
                             "gf_builder_preset_override",
                             &format!("Preset: {current_preset}"),
-                            128.0,
+                            half_w,
                             |ui| {
                                 if ui
                                     .selectable_label(
@@ -3034,15 +3219,11 @@ fn show_builder_tab(
                             },
                         );
 
-                        let current_mode = state
-                            .builder_mode_override
-                            .map(|m| m.as_str())
-                            .unwrap_or(s.lbl_account_default);
                         aqw_dropdown(
                             ui,
                             "gf_builder_mode_override",
                             &format!("Mode: {current_mode}"),
-                            116.0,
+                            half_w,
                             |ui| {
                                 if ui
                                     .selectable_label(

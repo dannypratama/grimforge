@@ -326,6 +326,9 @@ pub struct AccountPreferences {
     pub bot_pack_path: Option<String>,
     #[serde(default = "default_true")]
     pub auto_adapt_bot_on_load: bool,
+    /// Android Light Mode: skip automatic post-login sync until user taps Sync manually.
+    #[serde(default)]
+    pub android_manual_sync_only: bool,
 }
 
 impl AccountPreferences {
@@ -347,6 +350,7 @@ impl AccountPreferences {
             completed_stories: Vec::new(),
             bot_pack_path: None,
             auto_adapt_bot_on_load: true,
+            android_manual_sync_only: false,
         }
     }
 }

@@ -470,6 +470,7 @@ pub struct MobileRailInteraction {
     pub collapse_rail: bool,
     pub toggle_tabs_popover: bool,
     pub trigger_sync: bool,
+    pub toggle_auto_attack: bool,
     pub open_about: bool,
     pub open_codex: bool,
     pub switch_locale: Option<Locale>,
@@ -483,6 +484,7 @@ impl Default for MobileRailInteraction {
             collapse_rail: false,
             toggle_tabs_popover: false,
             trigger_sync: false,
+            toggle_auto_attack: false,
             open_about: false,
             open_codex: false,
             switch_locale: None,
@@ -568,6 +570,7 @@ pub fn show_mobile_left_rail(
     dock_open: bool,
     tabs_popover_open: bool,
     tab_count: usize,
+    auto_attack_running: bool,
     options_update_badge: bool,
     safe_left_dp: f32,
     locale: Locale,
@@ -614,9 +617,23 @@ pub fn show_mobile_left_rail(
                     }
                 });
 
-                if mobile_compact_btn(ui, s.sync_short, false, vec2(62.0, 24.0), s.qa_sync_tip) {
-                    interaction.trigger_sync = true;
-                }
+                // Quick row: Sync + 1-tap Auto Attack (AA) toggle
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    if mobile_compact_btn(ui, s.sync_short, false, vec2(34.0, 24.0), s.qa_sync_tip)
+                    {
+                        interaction.trigger_sync = true;
+                    }
+                    if mobile_compact_btn(
+                        ui,
+                        "AA",
+                        auto_attack_running,
+                        vec2(24.0, 24.0),
+                        s.nav_aa_tip,
+                    ) {
+                        interaction.toggle_auto_attack = true;
+                    }
+                });
 
                 // Scrollable 8-panel list so even 360dp landscape phones never clip a panel button
                 // or collide with the bottom utility strip (Guide + EN/ID + About).

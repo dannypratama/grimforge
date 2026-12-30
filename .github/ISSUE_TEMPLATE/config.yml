@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation & Guides
+    url: https://github.com/dannypratama/grimforge/blob/main/docs/grimforge/README.md
+    about: Read the Quickstart Guide, Architecture Blueprint, and AQW mechanics handbooks before opening an issue.
+  - name: Latest Official Releases
+    url: https://github.com/dannypratama/grimforge/releases/latest
+    about: Download official signed Windows x64 and Android arm64-v8a builds with SHA-256 verification.

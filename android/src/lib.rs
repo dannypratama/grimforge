@@ -508,11 +508,15 @@ mod runtime {
         }
     }
 
-    #[derive(Clone, Default)]
-    struct NoDialogs;
+    #[derive(Clone)]
+    struct AndroidNavigator {
+        app: AndroidApp,
+    }
 
-    impl NavigatorInterface for NoDialogs {
-        fn navigate_to_website(&self, _url: Url) {}
+    impl NavigatorInterface for AndroidNavigator {
+        fn navigate_to_website(&self, url: Url) {
+            jni_open_url(&self.app, url.as_str());
+        }
 
         async fn open_file(&self, path: &Path) -> std::io::Result<File> {
             File::open(path)
@@ -526,9 +530,10 @@ mod runtime {
     fn ensure_host_swf(data_dir: &Path) -> PathBuf {
         let _ = std::fs::create_dir_all(data_dir);
         let path = data_dir.join("grimlite.swf");
-        let up_to_date = std::fs::read(&path).is_ok_and(|b| b == grimlite_bot::HOST_SWF);
+        let patched = grimforge_ui::host_swf::prepare_patched_host_swf(grimlite_bot::HOST_SWF);
+        let up_to_date = std::fs::read(&path).is_ok_and(|b| b == patched);
         if !up_to_date {
-            let _ = std::fs::write(&path, grimlite_bot::HOST_SWF);
+            let _ = std::fs::write(&path, &patched);
         }
         path
     }
@@ -1377,7 +1382,7 @@ mod runtime {
             HashSet::new(),
             SocketMode::Allow,
             Rc::new(content),
-            NoDialogs,
+            AndroidNavigator { app: app.clone() },
         )
         .with_http_cache(grimlite_frontend::shared_http_cache(
             &data_dir.join("cache").join("gamefiles"),
@@ -1573,12 +1578,17 @@ mod runtime {
             None
         });
 
+        let sync_bot = bot.clone();
         GrimliteUi::new(bot, Some(pick_gbot), Some(save_gbot))
             .with_maid_dialogs(Some(pick_maid), Some(save_maid))
             .with_image_dialog(Some(pick_img))
             .with_plugin_dialog(Some(pick_plugin))
             .with_bots_folder_dialog(Some(pick_bots_folder))
             .with_mobile_perf(mobile_perf)
+            .with_options_changed_hook(Arc::new(move || {
+                grimforge_ui::guarded_host::sync_from_live_bot_options(&sync_bot);
+            }))
+            .with_render_only_game_options(true)
             .with_external_theme()
             .with_external_brand(grimlite_egui::ExternalBrand::new(
                 grimforge_ui::brand::emblem_color_image(),
@@ -2841,7 +2851,9 @@ mod runtime {
 
         let (has_open_ui, has_staff_alert) = tabs.get(*active_idx).map_or((false, false), |t| {
             (
-                t.ui.has_open_window() || t.bot.options.is_low_resource_mode(),
+                t.ui.has_open_window()
+                    || t.grimforge.has_open_overlay()
+                    || t.bot.options.is_low_resource_mode(),
                 t.bot.anti_mod.active_alert().is_some(),
             )
         });
@@ -3581,9 +3593,9 @@ mod runtime {
                         tabs.get(*active_idx)
                             .map_or(MOBILE_RAIL_WIDTH, |t| t.ui.effective_mobile_rail_width())
                     };
-                    let flyout_open = tabs
-                        .get(*active_idx)
-                        .is_some_and(|t| t.ui.has_active_flyout());
+                    let flyout_open = tabs.get(*active_idx).is_some_and(|t| {
+                        t.ui.has_active_flyout() || t.grimforge.has_open_overlay()
+                    });
                     if matches!(kind, TouchKind::Down) {
                         *touch_on_ui = px < rail_w * scale_factor
                             || flyout_open

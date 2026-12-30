@@ -225,6 +225,71 @@ pub fn estimate_enhancement_gold(target_level: u16, tier: EnhancementTier) -> Op
     }
 }
 
+/// Auto-detects Forge enhancements already present on any owned item (Equipped, Inventory, or Bank)
+/// via verified `proc_id` mappings or known `enh_pattern_name` values.
+#[must_use]
+pub fn detect_unlocked_forge_from_snapshot(
+    snapshot: &NormalizedSnapshot,
+    catalog: &GameCatalog,
+) -> Vec<String> {
+    let mut detected: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+
+    for item in &snapshot.items {
+        if !item.enhanceable {
+            continue;
+        }
+        let mut candidate: Option<String> = None;
+        if let Some(pid) = item.proc_id
+            && let Some(proc_name) = catalog.enhancements.proc_ids.get(&pid.to_string())
+            && is_forge_enhancement_name(catalog, proc_name)
+        {
+            candidate = Some(proc_name.clone());
+        }
+        if candidate.is_none() {
+            let pat = pattern_name(catalog, item.enh_pattern_id);
+            if is_forge_enhancement_name(catalog, &pat) {
+                candidate = Some(pat);
+            }
+        }
+        if let Some(name) = candidate
+            && let Some(canonical) = catalog
+                .enhancements
+                .tiers
+                .forge
+                .keys()
+                .find(|k| k.eq_ignore_ascii_case(&name))
+            && seen.insert(canonical.to_ascii_lowercase())
+        {
+            detected.push(canonical.clone());
+        }
+    }
+    detected.sort_by_key(|a| a.to_ascii_lowercase());
+    detected
+}
+
+fn effective_unlocked_forge(
+    snapshot: &NormalizedSnapshot,
+    preferences: &AccountPreferences,
+    catalog: &GameCatalog,
+) -> (Vec<String>, HashSet<String>) {
+    let mut merged: Vec<String> = Vec::new();
+    let mut set: HashSet<String> = HashSet::new();
+    for name in preferences
+        .unlocked_forge
+        .iter()
+        .cloned()
+        .chain(detect_unlocked_forge_from_snapshot(snapshot, catalog))
+    {
+        let key = name.trim().to_ascii_lowercase();
+        if !key.is_empty() && set.insert(key) {
+            merged.push(name);
+        }
+    }
+    merged.sort_by_key(|a| a.to_ascii_lowercase());
+    (merged, set)
+}
+
 fn is_forge_enhancement_name(catalog: &GameCatalog, name: &str) -> bool {
     let trimmed = name.trim();
     if trimmed.is_empty() {
@@ -522,11 +587,7 @@ pub fn plan_single_item_enhancement(
     let slot = to_enhanceable_slot(item.slot)?;
     let (reference_level, _) = resolve_reference_level(snapshot);
     let awe_unlocked = detect_awe_unlocked(snapshot);
-    let unlocked_forge_set: HashSet<String> = preferences
-        .unlocked_forge
-        .iter()
-        .map(|f| f.to_ascii_lowercase())
-        .collect();
+    let (_, unlocked_forge_set) = effective_unlocked_forge(snapshot, preferences, catalog);
     let max_delta = preferences.loadout_policy.max_enh_level_delta;
     let active_class = snapshot
         .items
@@ -557,11 +618,8 @@ pub fn plan_enhancements(input: &PlanEnhancementsInput<'_>) -> EnhancementPlan {
 
     let (reference_level, level_estimated) = resolve_reference_level(snapshot);
     let awe_unlocked = detect_awe_unlocked(snapshot);
-    let unlocked_forge_set: HashSet<String> = preferences
-        .unlocked_forge
-        .iter()
-        .map(|f| f.to_ascii_lowercase())
-        .collect();
+    let (merged_unlocked_forge, unlocked_forge_set) =
+        effective_unlocked_forge(snapshot, preferences, catalog);
     let max_delta = preferences.loadout_policy.max_enh_level_delta;
     let combat_mode = preferences.combat_mode;
 
@@ -588,7 +646,7 @@ pub fn plan_enhancements(input: &PlanEnhancementsInput<'_>) -> EnhancementPlan {
             reference_level,
             level_estimated,
             awe_unlocked,
-            unlocked_forge: preferences.unlocked_forge.clone(),
+            unlocked_forge: merged_unlocked_forge,
             auto_enhance_ready: false,
             steps: Vec::new(),
             locked_forge_upgrades: Vec::new(),
@@ -727,7 +785,7 @@ pub fn plan_enhancements(input: &PlanEnhancementsInput<'_>) -> EnhancementPlan {
         reference_level,
         level_estimated,
         awe_unlocked,
-        unlocked_forge: preferences.unlocked_forge.clone(),
+        unlocked_forge: merged_unlocked_forge,
         auto_enhance_ready,
         steps,
         locked_forge_upgrades,

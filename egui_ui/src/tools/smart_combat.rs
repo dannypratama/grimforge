@@ -79,20 +79,133 @@ impl SmartCombatWindow {
                 ui.spacing_mut().button_padding = egui::vec2(6.0, 2.0);
                 ui.spacing_mut().interact_size.y = 20.0;
 
-                egui::Panel::left("smart_combat_left_list")
-                    .default_size(205.0)
-                    .min_size(175.0)
-                    .max_size(260.0)
-                    .show(ui, |ui| {
-                        self.show_left_panel(ui, &equipped_class);
-                    });
-
-                egui::CentralPanel::default().show(ui, |ui| {
+                if ui.available_width() < 560.0 {
+                    // Compact dock / narrow viewport: class picker bar on top + full-width editor below
+                    self.show_compact_class_bar(ui, &equipped_class);
+                    ui.separator();
                     self.show_right_panel(ui, &equipped_class);
-                });
+                } else {
+                    egui::Panel::left("smart_combat_left_list")
+                        .default_size(205.0)
+                        .min_size(175.0)
+                        .max_size(260.0)
+                        .show(ui, |ui| {
+                            self.show_left_panel(ui, &equipped_class);
+                        });
+
+                    egui::CentralPanel::default().show(ui, |ui| {
+                        self.show_right_panel(ui, &equipped_class);
+                    });
+                }
             },
         );
         self.open = open;
+    }
+
+    fn show_compact_class_bar(&mut self, ui: &mut Ui, equipped_class: &str) {
+        let selected_label = self
+            .profiles
+            .get(self.selected_idx)
+            .map(|p| {
+                if !equipped_class.is_empty() && p.matches_class(equipped_class) {
+                    format!("{} *", p.name)
+                } else {
+                    p.name.clone()
+                }
+            })
+            .unwrap_or_else(|| "Select class".to_string());
+
+        ui.horizontal_wrapped(|ui| {
+            let dd_w = (ui.available_width() - 68.0).clamp(150.0, 260.0);
+            ComboBox::from_id_salt("smart_combat_compact_class_picker")
+                .selected_text(selected_label)
+                .width(dd_w)
+                .show_ui(ui, |ui| {
+                    let mut indices: Vec<usize> = (0..self.profiles.len()).collect();
+                    indices.sort_by_key(|&i| self.profiles[i].name.to_ascii_lowercase());
+                    for idx in indices {
+                        let prof = &self.profiles[idx];
+                        let is_eq =
+                            !equipped_class.is_empty() && prof.matches_class(equipped_class);
+                        let lbl = if is_eq {
+                            format!("{} *", prof.name)
+                        } else {
+                            prof.name.clone()
+                        };
+                        if ui
+                            .selectable_label(idx == self.selected_idx, lbl)
+                            .clicked()
+                        {
+                            self.selected_idx = idx;
+                            self.last_selected_for_buf = None;
+                        }
+                    }
+                });
+
+            if theme::primary_button(ui, "+ Add", [56.0, 20.0]).clicked() {
+                let name = if !equipped_class.trim().is_empty()
+                    && !self
+                        .profiles
+                        .iter()
+                        .any(|p| p.matches_class(equipped_class))
+                {
+                    equipped_class.trim().to_string()
+                } else {
+                    format!("Custom Class {}", self.profiles.len() + 1)
+                };
+                self.profiles.push(SmartClassProfile {
+                    name,
+                    aliases: Vec::new(),
+                    mode: RotationMode::Rotating,
+                    rules: Vec::new(),
+                    guards: Vec::new(),
+                });
+                self.selected_idx = self.profiles.len() - 1;
+                self.last_selected_for_buf = None;
+                self.dirty = true;
+            }
+            let can_edit = self.selected_idx < self.profiles.len();
+            if ui
+                .add_enabled(can_edit, egui::Button::new("Duplicate"))
+                .clicked()
+                && let Some(cur) = self.profiles.get(self.selected_idx).cloned()
+            {
+                let mut copy = cur;
+                copy.name = format!("{} (Copy)", copy.name);
+                copy.aliases.clear();
+                self.profiles.push(copy);
+                self.selected_idx = self.profiles.len() - 1;
+                self.last_selected_for_buf = None;
+                self.dirty = true;
+            }
+            if theme::danger_button(ui, "Delete", can_edit && self.profiles.len() > 1, [54.0, 20.0])
+                .clicked()
+            {
+                self.profiles.remove(self.selected_idx);
+                if self.selected_idx >= self.profiles.len() {
+                    self.selected_idx = self.profiles.len().saturating_sub(1);
+                }
+                self.last_selected_for_buf = None;
+                self.dirty = true;
+            }
+            if ui
+                .button("Reset All")
+                .on_hover_text("Restore all built-in class presets")
+                .clicked()
+            {
+                match self.bot.smart_combat_store.reset_defaults() {
+                    Ok(defaults) => {
+                        self.profiles = defaults;
+                        self.selected_idx = 0;
+                        self.last_selected_for_buf = None;
+                        self.dirty = false;
+                        self.bot.smart_combat.lock().reset();
+                        self.status = "Restored default presets.".into();
+                    }
+                    Err(e) => self.status = format!("Reset failed: {e}"),
+                }
+            }
+        });
     }
 
     fn show_left_panel(&mut self, ui: &mut Ui, equipped_class: &str) {
@@ -238,13 +351,14 @@ impl SmartCombatWindow {
         // Top metadata bar
         theme::card(ui, "Class Profile", |ui| {
             let prof = &mut self.profiles[self.selected_idx];
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Name").small().weak());
+                let name_w = (ui.available_width() - 110.0).clamp(110.0, 180.0);
                 if ui
                     .add(
                         TextEdit::singleline(&mut prof.name)
                             .hint_text("Exact AQW class name")
-                            .desired_width(180.0),
+                            .desired_width(name_w),
                     )
                     .changed()
                 {
@@ -260,10 +374,9 @@ impl SmartCombatWindow {
                     changed = true;
                 }
 
-                ui.add_space(6.0);
                 ui.label(RichText::new("Mode").small().weak());
                 let mut is_priority = prof.mode == RotationMode::Priority;
-                if theme::segmented_switch(ui, &mut is_priority, "Rotating", "Priority", 150.0)
+                if theme::segmented_switch(ui, &mut is_priority, "Rotating", "Priority", 142.0)
                     .changed()
                 {
                     prof.mode = if is_priority {
@@ -282,7 +395,7 @@ impl SmartCombatWindow {
                     .add(
                         TextEdit::singleline(&mut self.aliases_buf)
                             .hint_text("Optional comma-separated aliases (e.g. Chrono ShadowHunter)")
-                            .desired_width(ui.available_width()),
+                            .desired_width((ui.available_width() - 4.0).max(80.0)),
                     )
                     .changed()
                 {
@@ -493,7 +606,7 @@ fn edit_rules_list(ui: &mut Ui, mode: RotationMode, rules: &mut Vec<SmartRule>) 
             .corner_radius(egui::CornerRadius::same(4))
             .inner_margin(egui::Margin::same(6))
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(format!("#{}", idx + 1)).small().strong());
                     changed |= skill_combo(ui, ("sc_rule_skill", idx), &mut rule.skill_idx);
                     changed |= logic_combo(ui, ("sc_rule_logic", idx), &mut rule.match_any);
@@ -501,24 +614,21 @@ fn edit_rules_list(ui: &mut Ui, mode: RotationMode, rules: &mut Vec<SmartRule>) 
                         changed |=
                             theme::checkbox(ui, &mut rule.stop_if_unready, "Wait").changed();
                     }
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("x").on_hover_text("Delete rule").clicked() {
-                            remove_idx = Some(idx);
-                        }
-                        if idx + 1 < total
-                            && ui.small_button("v").on_hover_text("Move down").clicked()
-                        {
-                            move_down = Some(idx);
-                        }
-                        if idx > 0 && ui.small_button("^").on_hover_text("Move up").clicked() {
-                            move_up = Some(idx);
-                        }
-                        if ui.small_button("+ Cond").clicked() {
-                            rule.conditions.push(SmartCondition::default());
-                            changed = true;
-                        }
-                    });
+                    if ui.small_button("+ Cond").clicked() {
+                        rule.conditions.push(SmartCondition::default());
+                        changed = true;
+                    }
+                    if idx > 0 && ui.small_button("^").on_hover_text("Move up").clicked() {
+                        move_up = Some(idx);
+                    }
+                    if idx + 1 < total
+                        && ui.small_button("v").on_hover_text("Move down").clicked()
+                    {
+                        move_down = Some(idx);
+                    }
+                    if ui.small_button("x").on_hover_text("Delete rule").clicked() {
+                        remove_idx = Some(idx);
+                    }
                 });
 
                 changed |= edit_counter_action(ui, idx, &mut rule.counter_action);
@@ -547,7 +657,7 @@ fn edit_rules_list(ui: &mut Ui, mode: RotationMode, rules: &mut Vec<SmartRule>) 
 
 fn edit_counter_action(ui: &mut Ui, rule_idx: usize, action: &mut CounterAction) -> bool {
     let mut changed = false;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("Counter").small().weak());
         let kind_label = match action {
             CounterAction::None => "None",
@@ -628,20 +738,17 @@ fn edit_guards_list(ui: &mut Ui, guards: &mut Vec<SmartGuard>) -> bool {
             .corner_radius(egui::CornerRadius::same(4))
             .inner_margin(egui::Margin::same(6))
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Block").small().strong());
                     changed |= skill_combo(ui, ("sc_guard_skill", idx), &mut guard.skill_idx);
                     changed |= logic_combo(ui, ("sc_guard_logic", idx), &mut guard.match_any);
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("x").on_hover_text("Delete guard").clicked() {
-                            remove_idx = Some(idx);
-                        }
-                        if ui.small_button("+ Cond").clicked() {
-                            guard.conditions.push(SmartCondition::default());
-                            changed = true;
-                        }
-                    });
+                    if ui.small_button("+ Cond").clicked() {
+                        guard.conditions.push(SmartCondition::default());
+                        changed = true;
+                    }
+                    if ui.small_button("x").on_hover_text("Delete guard").clicked() {
+                        remove_idx = Some(idx);
+                    }
                 });
 
                 changed |= edit_conditions_list(ui, ("sc_guard_conds", idx), &mut guard.conditions);
@@ -675,10 +782,10 @@ fn edit_conditions_list(
     }
 
     for (c_idx, cond) in conditions.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ComboBox::from_id_salt((id_salt, "kind", c_idx))
                 .selected_text(cond.kind.label())
-                .width(105.0)
+                .width(100.0)
                 .show_ui(ui, |ui| {
                     for &k in ConditionKind::ALL {
                         changed |= ui
@@ -697,7 +804,7 @@ fn edit_conditions_list(
                     .add(
                         TextEdit::singleline(&mut cond.key)
                             .hint_text(hint)
-                            .desired_width(115.0),
+                            .desired_width(100.0),
                     )
                     .changed();
             }

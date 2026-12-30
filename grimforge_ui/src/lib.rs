@@ -8,6 +8,7 @@ pub mod brand;
 pub mod bridge;
 pub mod gbot_gate;
 pub mod guarded_host;
+pub mod host_swf;
 pub mod i18n;
 pub mod panels;
 pub mod rail;
@@ -183,6 +184,7 @@ pub struct GrimForgeShell {
     notified_inv_near_cap: HashSet<String>,
     toasts: VecDeque<ToastEntry>,
     server_boosts_boot_fetched: bool,
+    mobile_login_seen_at: Option<Instant>,
 }
 
 impl Drop for GrimForgeShell {
@@ -250,6 +252,7 @@ impl GrimForgeShell {
             notified_inv_near_cap: HashSet::new(),
             toasts: VecDeque::new(),
             server_boosts_boot_fetched: false,
+            mobile_login_seen_at: None,
         }
     }
 
@@ -547,7 +550,7 @@ impl GrimForgeShell {
         }
     }
 
-    fn poll_background_automation(&mut self, ctx: &Context) {
+    fn poll_background_automation(&mut self, ctx: &Context, is_mobile: bool) {
         if let Some(loaded_prefs) = self.bridge.take_loaded_preferences() {
             self.state.preferences = loaded_prefs;
         }
@@ -565,6 +568,28 @@ impl GrimForgeShell {
 
         let snap = self.bot.player_snapshot();
         if !snap.logged_in {
+            self.mobile_login_seen_at = None;
+            // Full-Server Sniper (Auto-Retry every 2.5s while at login/server select).
+            if self.state.sniper_active {
+                let due = self
+                    .state
+                    .sniper_last_attempt_at
+                    .is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(2500));
+                if due {
+                    let target = self.state.sniper_server.trim().to_string();
+                    if target.is_empty() {
+                        self.state.sniper_active = false;
+                    } else {
+                        self.state.sniper_attempts = self.state.sniper_attempts.saturating_add(1);
+                        self.state.sniper_last_attempt_at = Some(Instant::now());
+                        self.bot.spawn_flash_action(
+                            "connectServer",
+                            vec![grimlite_bot::host::FlashArg::from(target.as_str())],
+                        );
+                    }
+                }
+                ctx.request_repaint_after(std::time::Duration::from_millis(500));
+            }
             if let Some(prev_user) = self.active_recovery_user.take() {
                 self.bridge.storage().mark_bot_recovery_clean(&prev_user);
                 guarded_host::on_bot_stopped(&self.bot);
@@ -573,6 +598,9 @@ impl GrimForgeShell {
             if self.auto_synced_user.is_some() || self.bridge.analysis().is_some() {
                 self.bridge.cancel_and_reset_session();
                 self.state.cached_synergy = None;
+                self.state.cached_hard_farms = None;
+                self.state.cached_prereqs = None;
+                self.state.cached_lookup = None;
                 self.state.session_monitor.reset();
                 self.state.pending_bot_recovery = None;
                 self.state.daily_ids_initialized = false;
@@ -583,6 +611,18 @@ impl GrimForgeShell {
             self.auto_synced_user = None;
             self.last_race_map.clear();
             return;
+        }
+
+        // Stop Server Sniper cleanly as soon as login succeeds.
+        if self.state.sniper_active {
+            let srv = self.state.sniper_server.clone();
+            let attempts = self.state.sniper_attempts;
+            self.state.sniper_active = false;
+            self.state.sniper_last_attempt_at = None;
+            self.bridge.push_toast(
+                ToastLevel::Success,
+                format!("Connected to {srv} after {attempts} attempt(s)!"),
+            );
         }
 
         let user = snap.username.trim().to_ascii_lowercase();
@@ -652,6 +692,9 @@ impl GrimForgeShell {
             if self.auto_synced_user.is_some() {
                 self.bridge.cancel_and_reset_session();
                 self.state.cached_synergy = None;
+                self.state.cached_hard_farms = None;
+                self.state.cached_prereqs = None;
+                self.state.cached_lookup = None;
                 self.state.session_monitor.reset();
                 self.state.daily_ids_initialized = false;
                 self.state.hard_farm_filter_initialized = false;
@@ -659,18 +702,54 @@ impl GrimForgeShell {
                 self.notified_inv_near_cap.clear();
                 self.last_race_map.clear();
             }
-            if !self.bridge.is_busy() && self.catalog.is_some() {
+
+            // On Android/mobile, wait 4s after initial map load so Ruffle finishes compiling
+            // shaders & loading room assets before reading large bank JSON (prevents blank/ANR).
+            let mobile_ready = if is_mobile {
+                if snap.map.trim().is_empty() {
+                    false
+                } else {
+                    let seen_at = *self.mobile_login_seen_at.get_or_insert_with(Instant::now);
+                    if seen_at.elapsed() < std::time::Duration::from_secs(4) {
+                        ctx.request_repaint_after(std::time::Duration::from_millis(500));
+                        false
+                    } else {
+                        true
+                    }
+                }
+            } else {
+                true
+            };
+
+            if mobile_ready && !self.bridge.is_busy() && self.catalog.is_some() {
                 self.auto_synced_user = Some(user.clone());
                 self.state.preferences.username = user.clone();
                 self.bridge
                     .enqueue_load_account_state(user, Some(ctx.clone()));
-                actions::sync(
-                    ctx,
-                    &self.bot,
-                    self.catalog.as_ref(),
-                    &self.bridge,
-                    &self.state,
-                );
+                if !(is_mobile && self.state.preferences.android_manual_sync_only) {
+                    if is_mobile {
+                        // Light Mobile Auto-Sync: skip automatic CharPage HTTP on initial login.
+                        if let Some(cat) = self.catalog.as_ref() {
+                            let mut light_prefs = self.state.preferences.clone();
+                            light_prefs.char_page.enabled = false;
+                            self.bridge.spawn_sync_account(
+                                Arc::clone(&self.bot),
+                                Arc::clone(cat),
+                                light_prefs,
+                                false,
+                                ctx.clone(),
+                            );
+                        }
+                    } else {
+                        actions::sync(
+                            ctx,
+                            &self.bot,
+                            self.catalog.as_ref(),
+                            &self.bridge,
+                            &self.state,
+                        );
+                    }
+                }
             }
         }
 
@@ -710,7 +789,7 @@ impl GrimForgeShell {
         }
 
         self.poll_dialog_events();
-        self.poll_background_automation(ctx);
+        self.poll_background_automation(ctx, false);
         #[cfg(not(test))]
         self.release_checker.maybe_auto_check(ctx.clone());
 
@@ -904,7 +983,7 @@ impl GrimForgeShell {
         }
 
         self.poll_dialog_events();
-        self.poll_background_automation(ctx);
+        self.poll_background_automation(ctx, true);
         #[cfg(not(test))]
         self.release_checker.maybe_auto_check(ctx.clone());
 
@@ -933,6 +1012,7 @@ impl GrimForgeShell {
             self.dock_open,
             self.mobile_tabs_open,
             tabs.len().max(1),
+            self.bot.auto_attack.is_running(),
             self.release_checker.has_update_badge(),
             safe_left_dp,
             self.locale,
@@ -961,6 +1041,9 @@ impl GrimForgeShell {
                 &self.bridge,
                 &self.state,
             );
+        }
+        if rail_event.toggle_auto_attack {
+            self.bot.auto_attack.toggle(Arc::clone(&self.bot));
         }
         if rail_event.open_about {
             self.show_about = true;
@@ -1471,9 +1554,9 @@ mod tests {
         let mut shell = GrimForgeShell::new(Bot::new());
         shell.select_panel(RailPanel::Tools);
         assert!(shell.is_dock_open());
-        assert_eq!(shell.state.tools_sub_tab, panels::ToolsSubTab::Loaders);
+        assert_eq!(shell.state.tools_sub_tab, panels::ToolsSubTab::QuickTools);
 
-        // Clicking Accounts while on Tools -> Loaders must switch to Accounts, NOT close dock.
+        // Clicking Accounts while on Tools -> All Tools must switch to Accounts, NOT close dock.
         shell.open_accounts_panel();
         assert!(shell.is_dock_open());
         assert_eq!(shell.active_panel(), RailPanel::Tools);

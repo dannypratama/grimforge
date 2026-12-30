@@ -90,6 +90,31 @@ impl LoadersWindow {
         }
     }
 
+    fn step_load_input(&mut self, delta: i32) {
+        let step = if self.load_kind == LoadKind::Quest {
+            delta * self.quest_count.max(1)
+        } else {
+            delta
+        };
+        let trimmed = self.load_input.trim();
+        if trimmed.is_empty() {
+            self.load_input = "1".to_string();
+            return;
+        }
+        if let Ok(num) = trimmed.parse::<i32>() {
+            self.load_input = (num.saturating_add(step)).max(1).to_string();
+            return;
+        }
+        // Comma-separated list: step the final numeric token cleanly.
+        let mut parts: Vec<String> = trimmed.split(',').map(|p| p.trim().to_string()).collect();
+        if let Some(last) = parts.last_mut()
+            && let Ok(num) = last.parse::<i32>()
+        {
+            *last = (num.saturating_add(step)).max(1).to_string();
+            self.load_input = parts.join(",");
+        }
+    }
+
     pub fn show(&mut self, ctx: &Context) {
         if !self.open {
             return;
@@ -124,9 +149,15 @@ impl LoadersWindow {
                     let right_w = 74.0;
                     let spacing = ui.spacing().item_spacing.x;
 
-                    // Row 1: ID input + quest count
+                    // Row 1: ID input + [-][+] sequential stepper + quest count
                     ui.horizontal(|ui| {
-                        let left_w = (ui.available_width() - right_w - spacing).max(80.0);
+                        let step_btn_w = 22.0;
+                        let can_id = self.load_kind != LoadKind::ArmorCustomizer;
+                        let left_w = (ui.available_width()
+                            - right_w
+                            - (step_btn_w * 2.0)
+                            - (spacing * 3.0))
+                            .max(60.0);
                         let hint = match self.load_kind {
                             LoadKind::Quest => "Quest ID (or 1,2,3)",
                             LoadKind::Shop => "Shop ID",
@@ -134,11 +165,27 @@ impl LoadersWindow {
                             LoadKind::ArmorCustomizer => "No ID needed",
                         };
                         ui.add_enabled(
-                            self.load_kind != LoadKind::ArmorCustomizer,
+                            can_id,
                             TextEdit::singleline(&mut self.load_input)
                                 .hint_text(hint)
                                 .desired_width(left_w),
                         );
+                        ui.add_enabled_ui(can_id, |ui| {
+                            if ui
+                                .add_sized([step_btn_w, 20.0], egui::Button::new("-"))
+                                .on_hover_text("Step ID backward")
+                                .clicked()
+                            {
+                                self.step_load_input(-1);
+                            }
+                            if ui
+                                .add_sized([step_btn_w, 20.0], egui::Button::new("+"))
+                                .on_hover_text("Step ID forward")
+                                .clicked()
+                            {
+                                self.step_load_input(1);
+                            }
+                        });
                         ui.add_enabled_ui(is_quest, |ui| {
                             theme::num_input(ui, &mut self.quest_count, 1..=30, right_w);
                         });
@@ -202,9 +249,16 @@ impl LoadersWindow {
                     );
                     if ui
                         .add_sized([right_w, 21.0], egui::Button::new("Clear"))
+                        .on_hover_text("Clear search filter and grabbed list")
                         .clicked()
                     {
                         self.search_text.clear();
+                        if let Ok(mut g) = self.grabbed.lock() {
+                            g.clear();
+                        }
+                        self.selected_key = None;
+                        self.expanded_keys.clear();
+                        self.set_status("Cleared.");
                     }
                 });
 

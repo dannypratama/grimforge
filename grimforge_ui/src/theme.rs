@@ -597,7 +597,10 @@ pub fn aqw_steel_btn(ui: &mut Ui, label: &str, height: f32) -> Response {
 pub fn aqw_pill(ui: &mut Ui, text: &str, color: Color32) -> Response {
     let bg = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 30);
     let pad = vec2(7.0, 2.5);
-    let max_text_w = (ui.available_width() - pad.x * 2.0 - 2.0).max(24.0);
+    // Measure against the container width (not just remaining space on the current wrapped line)
+    // so horizontal_wrapped can move the entire pill cleanly to the next line without truncating.
+    let container_w = ui.max_rect().width().max(ui.available_width());
+    let max_text_w = (container_w - pad.x * 2.0 - 2.0).max(24.0);
     let galley = egui::WidgetText::from(RichText::new(text).size(10.5).strong().color(color))
         .into_galley(
             ui,
@@ -1146,70 +1149,90 @@ pub fn responsive_two_columns(ui: &mut Ui, wide: bool, mut render_col: impl FnMu
 }
 
 /// Square ruby-gold AQW checkbox matching the Advanced Options screen.
+///
+/// Allocates box + label as a single atomic rect measured against the parent container width,
+/// so checkboxes inside `ui.horizontal_wrapped` cleanly wrap to the next row instead of
+/// collapsing their label into 1-character vertical slivers.
 pub fn aqw_checkbox(ui: &mut Ui, checked: &mut bool, label: &str) -> Response {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 7.0;
-        let (box_rect, mut resp) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::click());
-        resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-        let label_resp = if label.is_empty() {
-            None
-        } else {
-            Some(
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(label)
-                            .size(12.5)
-                            .color(AqwPalette::TEXT_PRIMARY),
-                    )
-                    .wrap()
-                    .sense(Sense::click()),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand),
+    let box_size = 16.0_f32;
+    let gap = if label.is_empty() { 0.0 } else { 7.0 };
+    let container_w = ui.max_rect().width().max(ui.available_width());
+    let max_label_w = (container_w - box_size - gap - 4.0).max(96.0);
+
+    let galley = if label.is_empty() {
+        None
+    } else {
+        Some(
+            egui::WidgetText::from(
+                RichText::new(label)
+                    .size(12.5)
+                    .color(AqwPalette::TEXT_PRIMARY),
             )
-        };
+            .into_galley(
+                ui,
+                Some(egui::TextWrapMode::Wrap),
+                max_label_w,
+                egui::TextStyle::Body,
+            ),
+        )
+    };
 
-        let label_clicked = label_resp.as_ref().is_some_and(Response::clicked);
-        let label_hovered = label_resp.as_ref().is_some_and(Response::hovered);
-        if resp.clicked() || label_clicked {
-            *checked = !*checked;
-            resp.mark_changed();
-        }
+    let text_size = galley.as_ref().map_or(vec2(0.0, 0.0), |g| g.size());
+    let total_w = box_size + gap + text_size.x;
+    let total_h = box_size.max(text_size.y);
 
-        if ui.is_rect_visible(box_rect) {
-            let fill = if *checked {
-                Color32::from_rgb(184, 10, 10)
-            } else {
-                Color32::from_rgb(90, 0, 0)
-            };
-            let border = if resp.hovered() || label_hovered {
-                AqwPalette::GOLD_BRIGHT
-            } else {
-                AqwPalette::GOLD_TRIM
-            };
-            ui.painter().rect(
-                box_rect,
-                CornerRadius::same(2),
-                fill,
-                Stroke::new(1.5, border),
-                StrokeKind::Inside,
-            );
-            if *checked {
-                let stroke = Stroke::new(2.0, AqwPalette::GOLD_SPECULAR);
-                let p1 = Pos2::new(box_rect.left() + 3.5, box_rect.center().y + 0.5);
-                let p2 = Pos2::new(box_rect.center().x - 1.0, box_rect.bottom() - 3.5);
-                let p3 = Pos2::new(box_rect.right() - 2.5, box_rect.top() + 3.0);
-                ui.painter().line_segment([p1, p2], stroke);
-                ui.painter().line_segment([p2, p3], stroke);
-            }
-        }
+    let (rect, mut resp) = ui.allocate_exact_size(vec2(total_w, total_h), Sense::click());
+    resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
 
-        if let Some(lr) = label_resp {
-            resp.union(lr)
+    if resp.clicked() {
+        *checked = !*checked;
+        resp.mark_changed();
+    }
+
+    if ui.is_rect_visible(rect) {
+        let box_rect = Rect::from_min_size(
+            Pos2::new(
+                rect.left(),
+                rect.top() + ((total_h - box_size) * 0.5).max(0.0),
+            ),
+            vec2(box_size, box_size),
+        );
+        let fill = if *checked {
+            Color32::from_rgb(184, 10, 10)
         } else {
-            resp
+            Color32::from_rgb(90, 0, 0)
+        };
+        let border = if resp.hovered() {
+            AqwPalette::GOLD_BRIGHT
+        } else {
+            AqwPalette::GOLD_TRIM
+        };
+        ui.painter().rect(
+            box_rect,
+            CornerRadius::same(2),
+            fill,
+            Stroke::new(1.5, border),
+            StrokeKind::Inside,
+        );
+        if *checked {
+            let stroke = Stroke::new(2.0, AqwPalette::GOLD_SPECULAR);
+            let p1 = Pos2::new(box_rect.left() + 3.5, box_rect.center().y + 0.5);
+            let p2 = Pos2::new(box_rect.center().x - 1.0, box_rect.bottom() - 3.5);
+            let p3 = Pos2::new(box_rect.right() - 2.5, box_rect.top() + 3.0);
+            ui.painter().line_segment([p1, p2], stroke);
+            ui.painter().line_segment([p2, p3], stroke);
         }
-    })
-    .inner
+        if let Some(g) = galley {
+            let text_y = rect.top() + ((total_h - g.size().y) * 0.5).max(0.0);
+            ui.painter().galley(
+                Pos2::new(rect.left() + box_size + gap, text_y),
+                g,
+                AqwPalette::TEXT_PRIMARY,
+            );
+        }
+    }
+
+    resp
 }
 
 /// Key-value telemetry row that measures actual pixel width against `ui.available_width()`:

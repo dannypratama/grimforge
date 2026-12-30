@@ -3,8 +3,8 @@
   "provenance": {
     "verified": true,
     "source": "live-dump",
-    "verifiedAt": "2026-12-15",
-    "notes": "Standard (#763, #765) and Awe (#633, #636, #639) shops verified via live dump; all Forge entries remain verified:false advisory until confirmed via live dump."
+    "verifiedAt": "2026-12-31",
+    "notes": "Standard (#763, #765) and Awe (#633, #636, #639) shops verified via live dump; 2026 community Forge BiS recipes audited per class archetype/mode (Forge ShopIDs remain verified:false advisory until confirmed via live dump)."
   },
   "patterns": {
     "1": "Adventurer",
@@ -62,79 +62,93 @@
       "ba": { "standard": "Lucky", "forge": ["Vainglory", "Avarice", "Lament"] }
     },
     "physical_lucky": {
-      "label": "Physical / Endgame Solo DPS (Lucky + Spiral Carve -> Forge)",
+      "label": "Physical / Endgame Solo DPS (Lucky + Spiral Carve -> Dauntless/Ravenous + Anima + Vainglory)",
       "ar": { "standard": "Lucky" },
       "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Dauntless", "Ravenous", "Valiance", "Smite", "Praxis"] },
-      "he": { "standard": "Lucky", "forge": ["Vim", "Anima"] },
-      "ba": { "standard": "Lucky", "forge": ["Vainglory", "Lament"] }
+      "he": { "standard": "Lucky", "forge": ["Anima", "Vim"] },
+      "ba": { "standard": "Lucky", "forge": ["Vainglory", "Lament", "Penitence"] }
     },
     "caster_wizard": {
-      "label": "Magic Caster DPS / Farmer (Wizard + Spiral Carve/Mana Vamp -> Forge)",
+      "label": "Magic Caster DPS / Solo (Wizard + Spiral Carve -> Valiance/Arcana + Pneuma + Vainglory)",
       "ar": { "standard": "Wizard" },
-      "Weapon": { "standard": "Wizard", "awe": "Spiral Carve", "forge": ["Valiance", "Elysium", "Lacerate"] },
+      "Weapon": { "standard": "Wizard", "awe": "Spiral Carve", "forge": ["Valiance", "Arcana's Concerto", "Ravenous", "Elysium", "Lacerate"] },
       "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen"] },
-      "ba": { "standard": "Wizard", "forge": ["Vainglory", "Avarice", "Penitence"] }
+      "ba": { "standard": "Wizard", "forge": ["Vainglory", "Avarice", "Lament", "Penitence"] }
+    },
+    "caster_farm_valiance": {
+      "label": "High-Mana Caster Farmer (Wizard -> Valiance/Arcana + Pneuma + Avarice/Vainglory)",
+      "ar": { "standard": "Wizard" },
+      "Weapon": { "standard": "Wizard", "awe": "Spiral Carve", "forge": ["Valiance", "Arcana's Concerto", "Ravenous", "Lacerate"] },
+      "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen"] },
+      "ba": { "standard": "Wizard", "forge": ["Avarice", "Vainglory", "Lament"] }
     },
     "farm_caster_elysium": {
-      "label": "High-Speed Caster Farmer (Wizard + Health Vamp/Mana Vamp -> Elysium)",
+      "label": "Mana-Hungry Caster Farmer (Wizard + Health Vamp -> Elysium/Acheron + Pneuma + Avarice)",
       "ar": { "standard": "Wizard" },
-      "Weapon": { "standard": "Wizard", "awe": "Health Vamp", "forge": ["Elysium", "Valiance", "Lacerate"] },
+      "Weapon": { "standard": "Wizard", "awe": "Health Vamp", "forge": ["Elysium", "Acheron", "Valiance", "Lacerate"] },
       "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen"] },
-      "ba": { "standard": "Wizard", "forge": ["Avarice", "Vainglory"] }
+      "ba": { "standard": "Wizard", "forge": ["Avarice", "Vainglory", "Penitence"] }
+    },
+    "dot_hybrid_elysium": {
+      "label": "Hybrid DoT Caster (Healer + Health Vamp -> Elysium/Valiance + Pneuma + Vainglory)",
+      "ar": { "standard": "Healer" },
+      "Weapon": { "standard": "Wizard", "awe": "Health Vamp", "forge": ["Elysium", "Valiance", "Praxis"] },
+      "he": { "standard": "Healer", "forge": ["Pneuma", "Hearty"] },
+      "ba": { "standard": "Healer", "forge": ["Vainglory", "Penitence"] }
     },
     "support_lucky": {
-      "label": "Ultra / Party Support — Lucky Base (Lucky + Awe Blast -> Forge)",
+      "label": "Ultra / Party Support — Lucky Base (Lucky + Awe Blast -> Valiance/Arcana + Hearty + Penitence)",
       "ar": { "standard": "Lucky" },
-      "Weapon": { "standard": "Lucky", "awe": "Awe Blast", "forge": ["Valiance", "Arcana's Concerto", "Lacerate"] },
-      "he": { "standard": "Lucky", "forge": ["Anima", "Vim", "Hearty"] },
-      "ba": { "standard": "Lucky", "forge": ["Penitence", "Absolution"] }
+      "Weapon": { "standard": "Lucky", "awe": "Awe Blast", "forge": ["Valiance", "Arcana's Concerto", "Lacerate", "Praxis"] },
+      "he": { "standard": "Lucky", "forge": ["Hearty", "Anima"] },
+      "ba": { "standard": "Lucky", "forge": ["Penitence", "Absolution", "Vainglory"] }
     },
     "support_wizard": {
-      "label": "Ultra / Party Support — Wizard Base (Wizard + Awe Blast -> Forge)",
+      "label": "Ultra / Party Support — Wizard Base (Wizard + Awe Blast -> Valiance/Arcana + Pneuma + Penitence)",
       "ar": { "standard": "Wizard" },
       "Weapon": { "standard": "Wizard", "awe": "Awe Blast", "forge": ["Valiance", "Arcana's Concerto", "Lacerate"] },
       "he": { "standard": "Wizard", "forge": ["Pneuma", "Examen", "Hearty"] },
       "ba": { "standard": "Wizard", "forge": ["Absolution", "Penitence"] }
     },
     "ultra_support_lucky": {
-      "label": "Ultra Boss Support — Lucky Tank/Debuff (Awe Blast -> Arcana's Concerto / Penitence)",
+      "label": "Ultra Boss Support — Lucky Tank/Debuff (Awe Blast -> Arcana's Concerto / Valiance + Hearty + Penitence)",
       "ar": { "standard": "Lucky" },
       "Weapon": { "standard": "Lucky", "awe": "Awe Blast", "forge": ["Arcana's Concerto", "Valiance", "Lacerate", "Praxis"] },
-      "he": { "standard": "Lucky", "forge": ["Hearty", "Vim", "Anima"] },
+      "he": { "standard": "Lucky", "forge": ["Hearty", "Anima"] },
       "ba": { "standard": "Lucky", "forge": ["Penitence", "Absolution"] }
     },
     "ultra_support_wizard": {
-      "label": "Ultra Boss Support — Wizard Caster (Awe Blast -> Arcana's Concerto / Penitence)",
+      "label": "Ultra Boss Support — Wizard Caster (Awe Blast -> Arcana's Concerto / Valiance + Pneuma + Penitence)",
       "ar": { "standard": "Wizard" },
       "Weapon": { "standard": "Wizard", "awe": "Awe Blast", "forge": ["Arcana's Concerto", "Valiance", "Elysium", "Lacerate"] },
       "he": { "standard": "Wizard", "forge": ["Pneuma", "Hearty", "Examen"] },
       "ba": { "standard": "Wizard", "forge": ["Penitence", "Absolution"] }
     },
     "ultra_dps_physical": {
-      "label": "Ultra Boss Physical DPS (Lucky + Spiral Carve -> Dauntless / Valiance / Penitence)",
+      "label": "Ultra Boss Physical DPS (Lucky + Spiral Carve -> Dauntless/Ravenous + Anima + Penitence/Vainglory)",
       "ar": { "standard": "Lucky" },
-      "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Dauntless", "Valiance", "Ravenous", "Praxis"] },
-      "he": { "standard": "Lucky", "forge": ["Anima", "Vim", "Hearty"] },
+      "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Dauntless", "Ravenous", "Valiance", "Praxis"] },
+      "he": { "standard": "Lucky", "forge": ["Anima", "Hearty", "Vim"] },
       "ba": { "standard": "Lucky", "forge": ["Penitence", "Vainglory", "Lament"] }
     },
     "dodge_thief": {
-      "label": "High-Dodge Soloist (Thief / Lucky + Health Vamp -> Vim)",
+      "label": "High-Dodge Soloist (Thief / Lucky + Health Vamp -> Dauntless/Valiance + Vim + Lament)",
       "ar": { "standard": "Thief" },
-      "Weapon": { "standard": "Lucky", "awe": "Health Vamp", "forge": ["Valiance", "Lacerate", "Dauntless"] },
+      "Weapon": { "standard": "Lucky", "awe": "Health Vamp", "forge": ["Dauntless", "Valiance", "Lacerate"] },
       "he": { "standard": "Thief", "forge": ["Vim"] },
       "ba": { "standard": "Lucky", "forge": ["Lament", "Vainglory"] }
     },
     "tank_healer": {
-      "label": "HP-Scaling / Healer Bruiser (Healer -> Elysium / Hearty / Penitence)",
+      "label": "HP-Scaling / Ultra Healer Tank (Healer -> Valiance/Elysium + Hearty + Penitence)",
       "ar": { "standard": "Healer" },
-      "Weapon": { "standard": "Wizard", "awe": "Health Vamp", "forge": ["Elysium", "Valiance"] },
+      "Weapon": { "standard": "Wizard", "awe": "Health Vamp", "forge": ["Valiance", "Elysium", "Praxis"] },
       "he": { "standard": "Healer", "forge": ["Hearty", "Pneuma"] },
-      "ba": { "standard": "Healer", "forge": ["Penitence", "Vainglory", "Absolution"] }
+      "ba": { "standard": "Healer", "forge": ["Penitence", "Absolution", "Vainglory"] }
     },
     "chrono_nuke": {
-      "label": "Chronomancer Burst DPS (Lucky + Spiral Carve -> Dauntless / Valiance / Lament)",
+      "label": "Chronomancer Burst DPS (Lucky + Spiral Carve -> Valiance/Dauntless/Ravenous + Vim + Lament)",
       "ar": { "standard": "Lucky" },
-      "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Dauntless", "Valiance", "Ravenous", "Smite"] },
+      "Weapon": { "standard": "Lucky", "awe": "Spiral Carve", "forge": ["Valiance", "Dauntless", "Ravenous", "Smite"] },
       "he": { "standard": "Lucky", "forge": ["Vim", "Anima", "Examen"] },
       "ba": { "standard": "Lucky", "forge": ["Lament", "Vainglory"] }
     }

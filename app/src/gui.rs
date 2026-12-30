@@ -98,6 +98,7 @@ fn build_grimlite_ui(
     bot: Arc<grimlite_bot::Bot>,
     event_loop: EventLoopProxy<RuffleEvent>,
 ) -> grimlite_egui::GrimliteUi {
+    let sync_bot = bot.clone();
     grimlite_egui::GrimliteUi::new(
         bot,
         Some(Box::new(|| {
@@ -137,6 +138,10 @@ fn build_grimlite_ui(
     })))
     .with_bots_folder_dialog(Some(Box::new(|| rfd::FileDialog::new().pick_folder())))
     .with_desktop_interp(build_desktop_interp_bridge(event_loop))
+    .with_options_changed_hook(Arc::new(move || {
+        grimforge_ui::guarded_host::sync_from_live_bot_options(&sync_bot);
+    }))
+    .with_render_only_game_options(true)
     .with_external_theme()
     .with_external_brand(grimlite_egui::ExternalBrand::new(
         grimforge_ui::brand::emblem_color_image(),

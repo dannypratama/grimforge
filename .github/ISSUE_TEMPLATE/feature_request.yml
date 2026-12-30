@@ -1,0 +1,46 @@
+name: Feature Request / Usul Fitur
+description: Suggest a new feature, UI improvement, or AQW catalog update / Usulkan fitur baru atau pembaruan data AQW
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make GrimForge better, or noticed missing AQW items/factions/hard-farms in the offline catalog? Tell us below!
+        *(Punya ide fitur baru atau menemukan data AQW yang kurang di katalog offline? Tulis di bawah ya!)*
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category / Kategori
+      options:
+        - Companion Panel (Audit / Loadout / Party / War Room)
+        - Smart Bot Library / .gbot Tooling
+        - AQW Knowledge Catalog (Classes / Enhancements / Hard-Farms / Ultras)
+        - UI / UX & Localization (en-US / id-ID)
+        - Android Experience
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve? / Masalah apa yang ingin diselesaikan?
+      description: Describe the gameplay workflow or pain point you are experiencing.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / Solusi yang Diusulkan
+      description: How would you like this feature to work?
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: References or Wiki Links (Optional)
+      description: Link to AQW Wiki pages, item names, or screenshots if relevant.

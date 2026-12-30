@@ -224,6 +224,15 @@ enum BridgeCommand {
         preferences: AccountPreferences,
         ctx: Option<Context>,
     },
+    EnhanceBatchItems {
+        generation: u64,
+        steps: Vec<EnhancementStep>,
+        policy: ProtectionPolicySummary,
+        allow_auto_bank: bool,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Option<Context>,
+    },
     ForceEquipItem {
         generation: u64,
         item_name: String,
@@ -1152,6 +1161,36 @@ impl FlashBridge {
         });
     }
 
+    /// Queues 1-click sequential Unbank -> verified Auto-Enhance across multiple items (`Enhance All`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_enhance_batch(
+        &self,
+        bot: Arc<Bot>,
+        steps: Vec<EnhancementStep>,
+        policy: ProtectionPolicySummary,
+        allow_auto_bank: bool,
+        catalog: Arc<GameCatalog>,
+        preferences: AccountPreferences,
+        ctx: Context,
+    ) {
+        if steps.is_empty() {
+            return;
+        }
+        let label = format!("Enhancing {} item(s)...", steps.len());
+        self.ensure_transport_from_bot(&bot);
+        self.enqueue(label, Some(ctx.clone()), move |generation| {
+            BridgeCommand::EnhanceBatchItems {
+                generation,
+                steps,
+                policy,
+                allow_auto_bank,
+                catalog,
+                preferences,
+                ctx: Some(ctx),
+            }
+        });
+    }
+
     /// Queues a 1-click bypass equip (`Unbank -> Equip`) for a single held item without enhancing.
     pub fn spawn_force_equip_item(
         &self,
@@ -1545,6 +1584,78 @@ fn run_worker_loop(
                 match res {
                     Ok(msg) => guard.commit(BridgeStatus::Ready(msg)),
                     Err(err) => guard.commit(BridgeStatus::Error(err)),
+                }
+            }
+            BridgeCommand::EnhanceBatchItems {
+                generation,
+                steps,
+                policy,
+                allow_auto_bank,
+                catalog,
+                mut preferences,
+                ctx,
+            } => {
+                if shared.is_stale(generation) {
+                    continue;
+                }
+                let mut guard = BusyGuard::new(&shared, generation, ctx);
+                let total = steps.len();
+                let mut succeeded = 0usize;
+                let mut skipped_or_failed: Vec<String> = Vec::new();
+                let mut any_sent = false;
+                for (idx, step) in steps.iter().enumerate() {
+                    if shared.is_stale(generation) {
+                        break;
+                    }
+                    if !shared.is_stale(generation) {
+                        shared.inner.lock().status = BridgeStatus::Busy(format!(
+                            "Enhancing {}/{total}: {}...",
+                            idx + 1,
+                            step.item_name
+                        ));
+                    }
+                    let (res, sent_packet) = run_enhance_single_item_worker(
+                        transport.as_ref(),
+                        step,
+                        &policy,
+                        allow_auto_bank,
+                        &shared,
+                        generation,
+                    );
+                    any_sent |= sent_packet;
+                    match res {
+                        Ok(_) => succeeded += 1,
+                        Err(err) => skipped_or_failed.push(format!("{}: {err}", step.item_name)),
+                    }
+                }
+                if (succeeded > 0 || any_sent) && !shared.is_stale(generation) {
+                    let _ = run_sync_worker(
+                        transport.as_ref(),
+                        http_client.as_ref(),
+                        &catalog,
+                        &mut preferences,
+                        false,
+                        false,
+                        &shared,
+                        generation,
+                    );
+                }
+                if skipped_or_failed.is_empty() {
+                    guard.commit(BridgeStatus::Ready(format!(
+                        "Enhanced all {succeeded}/{total} item(s)."
+                    )));
+                } else if succeeded > 0 {
+                    guard.commit(BridgeStatus::Ready(format!(
+                        "Enhanced {succeeded}/{total} item(s); {} skipped.",
+                        skipped_or_failed.len()
+                    )));
+                } else {
+                    guard.commit(BridgeStatus::Error(
+                        skipped_or_failed
+                            .first()
+                            .cloned()
+                            .unwrap_or_else(|| "Batch enhancement failed.".to_string()),
+                    ));
                 }
             }
             BridgeCommand::ForceEquipItem {

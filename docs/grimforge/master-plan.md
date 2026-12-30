@@ -1,7 +1,7 @@
 # AQW Living Master Plan (Catch-Up & Endgame Reference)
 
 > **Status:** Living document — updated continuously as AQW adds new classes, Forge enhancements, boost gear, and endgame grinds, and as accounts complete milestones.  
-> **Last Updated:** 2026-12-15
+> **Last Updated:** 2026-12-31 (v0.12 Forge BiS Meta & Multi-Stage Overhaul)
 
 ---
 
@@ -41,11 +41,12 @@
 - [ ] **Blacksmithing Rep** Rank 4 → Rank 10.
 - [ ] Base Forge quests unlocked at Cysero (`/join forge`).
 
-### Helm Forge (Highest Early ROI)
-- [ ] **Vim** — Dex/Wis, Haste & Crit boost (VHL, ArchFiend, dodge/physical).
-- [ ] **Anima** — Str/Dex physical DPS boost.
-- [ ] **Pneuma** — Int magic DPS boost (LightCaster, LR, ArchMage, Blaze Binder).
-- [ ] **Examen** — Wis/Int mana sustainability & crit for casters.
+### Helm Forge (Highest Early ROI — 2025/2026 Meta)
+- [ ] **Anima** — Str/Crit Power physical DPS BiS for non-dodge physical classes (VHL, CAv, VDK, ArchFiend).
+- [ ] **Vim** — Dex/Wis, Haste & Mana Cost Reduction (dodge classes like TK/YnR, plus mana-hungry physical farmers).
+- [ ] **Pneuma** — Int/Wis magic DPS BiS (LightCaster, LR, ArchMage, Arcana Invoker, Lich).
+- [ ] **Examen** — Wis/Int mana sustainability & crit for mana-intensive casters (Dragon of Time, Elysium users).
+- [ ] **Hearty** — Massive Endurance HP scaling for high-HP / Ultra survivability & DoT scaling (Dragon of Time / tanks).
 
 ### Cape Forge
 - [ ] **Vainglory** — +15% outgoing damage (general farm/solo).

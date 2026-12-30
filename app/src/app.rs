@@ -51,6 +51,9 @@ struct MainWindow {
     preferred_width: Option<f64>,
     preferred_height: Option<f64>,
     start_fullscreen: bool,
+    /// True once the initial tab has sized/centered/shown the window; prevents subsequent
+    /// account tabs from resizing, re-centering, or un-maximizing an already-open window.
+    initial_window_ready: bool,
     loaded: LoadingState,
     time: Instant,
     next_frame_time: Option<Instant>,
@@ -1490,6 +1493,14 @@ impl MainWindow {
     }
 
     fn on_metadata(&mut self, swf_header: HeaderExt) {
+        if self.initial_window_ready {
+            // Subsequent account tabs must NEVER resize, re-center, or un-maximize the window.
+            self.loaded = LoadingState::Loaded;
+            self.gui.resize(self.gui.window().inner_size());
+            return;
+        }
+        self.initial_window_ready = true;
+
         let (width_offset, height_offset) = if self.gui.window().fullscreen().is_some() {
             (0.0, 0.0)
         } else {
@@ -2325,6 +2336,7 @@ impl ApplicationHandler<RuffleEvent> for App {
                 preferred_width,
                 preferred_height,
                 start_fullscreen,
+                initial_window_ready: false,
                 loaded,
                 minimized: false,
                 occluded: false,

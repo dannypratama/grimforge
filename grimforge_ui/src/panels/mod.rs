@@ -53,17 +53,17 @@ pub enum AuditTab {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum BotSubTab {
     #[default]
-    SmartBot,
     BotManager,
+    SmartBot,
 }
 
 impl BotSubTab {
-    pub const ALL: [Self; 2] = [Self::SmartBot, Self::BotManager];
+    pub const ALL: [Self; 2] = [Self::BotManager, Self::SmartBot];
 
     pub const fn label(self, s: &Strings) -> &'static str {
         match self {
-            Self::SmartBot => s.tab_bot_smart,
             Self::BotManager => s.tab_bot_manager,
+            Self::SmartBot => s.tab_bot_smart,
         }
     }
 }
@@ -108,8 +108,8 @@ impl PacketSubTab {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ToolsSubTab {
-    QuickTools,
     #[default]
+    QuickTools,
     Loaders,
     Travel,
     Plugins,
@@ -172,7 +172,6 @@ pub enum OptionsSubTab {
     Gameplay,
     GrimForge,
     Guide,
-    Advanced,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -211,6 +210,7 @@ pub struct PanelState {
     pub patch_role: RoleKey,
     pub patch_preset: PresetKey,
     pub patch_auto_attach_boosts: bool,
+    pub patcher_expanded: bool,
     pub bot_sub_tab: BotSubTab,
     pub packet_sub_tab: PacketSubTab,
     pub tools_sub_tab: ToolsSubTab,
@@ -253,6 +253,30 @@ pub struct PanelState {
     pub faction_search: String,
     pub options_sub_tab: OptionsSubTab,
     pub options_search: String,
+    pub render_settings_expanded: bool,
+    pub sniper_server: String,
+    pub sniper_active: bool,
+    pub sniper_attempts: u32,
+    pub sniper_last_attempt_at: Option<std::time::Instant>,
+    /// Memoized Hard-Farm results keyed by `(captured_at, filter)` — prevents O(N*M) scans per frame.
+    pub cached_hard_farms: Option<(
+        String,
+        grimforge_core::HardFarmFilter,
+        Vec<grimforge_core::EvaluatedHardFarm>,
+    )>,
+    /// Memoized Prerequisite Tree keyed by `(captured_at, completed_stories_len, category_filter)`.
+    pub cached_prereqs: Option<(
+        String,
+        Vec<String>,
+        Vec<grimforge_core::EvaluatedPrereqTarget>,
+    )>,
+    /// Memoized ID Lookup results keyed by `(recorded_total, filter)`.
+    pub cached_lookup: Option<(
+        usize,
+        grimforge_core::LookupFilter,
+        usize,
+        Vec<grimforge_core::LookupEntry>,
+    )>,
     pub codex_search: String,
     pub codex_category: Option<codex::CodexCategory>,
     pub codex_expanded_chapters: HashSet<String>,
@@ -288,9 +312,10 @@ impl Default for PanelState {
             patch_role: RoleKey::Farm,
             patch_preset: PresetKey::All,
             patch_auto_attach_boosts: true,
-            bot_sub_tab: BotSubTab::SmartBot,
+            patcher_expanded: false,
+            bot_sub_tab: BotSubTab::BotManager,
             packet_sub_tab: PacketSubTab::Sniffer,
-            tools_sub_tab: ToolsSubTab::Loaders,
+            tools_sub_tab: ToolsSubTab::QuickTools,
             quick_jump_category: 0,
             quick_jumps_expanded: false,
             fast_travel_private: false,
@@ -330,9 +355,17 @@ impl Default for PanelState {
             faction_search: String::new(),
             options_sub_tab: OptionsSubTab::Gameplay,
             options_search: String::new(),
+            render_settings_expanded: false,
+            sniper_server: "Artix".to_string(),
+            sniper_active: false,
+            sniper_attempts: 0,
+            sniper_last_attempt_at: None,
+            cached_hard_farms: None,
+            cached_prereqs: None,
+            cached_lookup: None,
             codex_search: String::new(),
             codex_category: None,
-            codex_expanded_chapters: HashSet::from(["quickstart".to_string()]),
+            codex_expanded_chapters: HashSet::new(),
             codex_acronym_category: None,
             logs_filter: String::new(),
             log_tab: LogTab::Debug,
@@ -346,6 +379,21 @@ pub(crate) fn host_inline_tool(ui: &mut Ui, tool_key: &'static str, output: &mut
     let size = vec2(avail.width().max(100.0), avail.height().max(40.0));
     let (slot_rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     output.hosted_tool = Some((tool_key, slot_rect.intersect(ui.clip_rect())));
+}
+
+/// Allocates a fixed-height inline slot inside a scrollable GrimForge panel for a hosted tool.
+pub(crate) fn host_inline_tool_sized(
+    ui: &mut Ui,
+    tool_key: &'static str,
+    height: f32,
+    output: &mut ShellOutput,
+) {
+    let width = ui.available_width().max(120.0);
+    let (slot_rect, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
+    let clipped = slot_rect.intersect(ui.clip_rect());
+    if clipped.width() >= 40.0 && clipped.height() >= 24.0 {
+        output.hosted_tool = Some((tool_key, clipped));
+    }
 }
 
 /// Renders the collapsible left overlay dock immediately right of the `64px` left rail.
@@ -396,8 +444,7 @@ pub fn show_dock_panel(
             && !matches!(
                 state.tools_sub_tab,
                 ToolsSubTab::Logs | ToolsSubTab::QuickTools
-            ))
-        || (active_panel == RailPanel::Options && state.options_sub_tab == OptionsSubTab::Advanced);
+            ));
 
     let area_resp = Area::new(Id::new("grimforge_left_dock_overlay"))
         .order(Order::Middle)
@@ -469,6 +516,7 @@ pub fn show_dock_panel(
                                     bot,
                                     catalog,
                                     bridge,
+                                    analysis.as_deref(),
                                     state,
                                     s,
                                     output,
@@ -485,6 +533,7 @@ pub fn show_dock_panel(
                                     catalog,
                                     bridge,
                                     state,
+                                    is_wide_layout,
                                     s,
                                     output,
                                 );
@@ -560,15 +609,30 @@ pub fn show_dock_panel(
                                         s,
                                         output,
                                     ),
-                                    RailPanel::Bot => {
-                                        bot_panel::show(ui, bot, catalog, bridge, state, s, output)
-                                    }
+                                    RailPanel::Bot => bot_panel::show(
+                                        ui,
+                                        bot,
+                                        catalog,
+                                        bridge,
+                                        analysis.as_deref(),
+                                        state,
+                                        s,
+                                        output,
+                                    ),
                                     RailPanel::Packets => {
                                         packets::show(ctx, ui, bot, bridge, state, s, output);
                                     }
                                     RailPanel::Tools => {
                                         tools::show(
-                                            ctx, ui, bot, catalog, bridge, state, s, output,
+                                            ctx,
+                                            ui,
+                                            bot,
+                                            catalog,
+                                            bridge,
+                                            state,
+                                            is_wide_layout,
+                                            s,
+                                            output,
                                         );
                                     }
                                     RailPanel::Options => {

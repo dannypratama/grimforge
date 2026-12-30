@@ -210,6 +210,9 @@ fn compiles_declarative_mission_spec_tailored_to_mid_level_account() {
         pad: "Spawn".to_string(),
         quests: vec![9421, 9422, 9426],
         drops: vec!["A Whisper".to_string()],
+        unbank_items: Vec::new(),
+        stop_when_target_owned: false,
+        exit_combat_before_quest: false,
         steps: vec![
             MissionStep::EnsureMap {
                 map: "shadowbattleon".to_string(),

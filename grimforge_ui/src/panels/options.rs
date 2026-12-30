@@ -6,12 +6,12 @@ use crate::ShellOutput;
 use crate::actions;
 use crate::bridge::{FlashBridge, ToastLevel};
 use crate::i18n::{Locale, Strings};
-use crate::panels::{OptionsSubTab, PanelState, codex, host_inline_tool};
+use crate::panels::{OptionsSubTab, PanelState, codex, host_inline_tool_sized};
 use crate::release_checker::{ApkUpdateState, ReleaseChecker};
 use crate::theme::{
-    AqwPalette, aqw_card, aqw_checkbox, aqw_inset_box, aqw_pill, aqw_primary_btn,
-    aqw_secondary_btn, aqw_tab_bar, aqw_text_input, help_tooltip, responsive_two_columns,
-    section_header,
+    AqwPalette, aqw_card, aqw_checkbox, aqw_collapsible_toggle, aqw_dropdown, aqw_inset_box,
+    aqw_pill, aqw_primary_btn, aqw_secondary_btn, aqw_tab_bar, aqw_text_input, help_tooltip,
+    responsive_two_columns, section_header,
 };
 use egui::{Color32, Context, Label, RichText, Slider, Ui, vec2};
 use grimforge_core::{CombatMode, GRIMFORGE_RELEASES_PAGE, GameCatalog, ReleaseUpdateDecision};
@@ -19,27 +19,27 @@ use grimlite_bot::Bot;
 use std::sync::Arc;
 
 pub(crate) const CANONICAL_SERVERS: &[&str] = &[
-    "Artix",
     "Alteon",
-    "Yorumi",
-    "Yokai (SEA)",
+    "Artix",
     "Gravelyn",
     "Sepulchure",
+    "Yokai (SEA)",
+    "Yorumi",
 ];
 
 const WEAPON_FORGE: &[&str] = &[
-    "Lacerate",
-    "Smite",
-    "Praxis",
     "Acheron",
-    "Valiance",
-    "Elysium",
-    "Dauntless",
-    "Ravenous",
     "Arcana's Concerto",
+    "Dauntless",
+    "Elysium",
+    "Lacerate",
+    "Praxis",
+    "Ravenous",
+    "Smite",
+    "Valiance",
 ];
-const HELM_FORGE: &[&str] = &["Vim", "Examen", "Anima", "Pneuma", "Hearty"];
-const CAPE_FORGE: &[&str] = &["Penitence", "Lament", "Vainglory", "Avarice", "Absolution"];
+const HELM_FORGE: &[&str] = &["Anima", "Examen", "Hearty", "Pneuma", "Vim"];
+const CAPE_FORGE: &[&str] = &["Absolution", "Avarice", "Lament", "Penitence", "Vainglory"];
 
 #[allow(clippy::too_many_arguments)]
 pub fn show(
@@ -59,14 +59,13 @@ pub fn show(
         (OptionsSubTab::Gameplay, s.tab_opt_gameplay),
         (OptionsSubTab::GrimForge, s.tab_opt_grimforge),
         (OptionsSubTab::Guide, s.tab_opt_guide),
-        (OptionsSubTab::Advanced, s.tab_opt_advanced),
     ];
     aqw_tab_bar(ui, &opt_tabs, &mut state.options_sub_tab, 25.0);
 
     ui.add_space(4.0);
 
     match state.options_sub_tab {
-        OptionsSubTab::Gameplay => show_gameplay_tab(ui, bot, state, wide, s, output),
+        OptionsSubTab::Gameplay => show_gameplay_tab(ui, bot, bridge, state, wide, s, output),
         OptionsSubTab::GrimForge => {
             show_grimforge_prefs_tab(
                 ctx,
@@ -81,13 +80,13 @@ pub fn show(
             );
         }
         OptionsSubTab::Guide => codex::show(ui, bot, state, locale, s, output),
-        OptionsSubTab::Advanced => host_inline_tool(ui, "game_options", output),
     }
 }
 
 fn show_gameplay_tab(
     ui: &mut Ui,
     bot: &Arc<Bot>,
+    bridge: &FlashBridge,
     state: &mut PanelState,
     wide: bool,
     s: &Strings,
@@ -225,21 +224,112 @@ fn show_gameplay_tab(
                     }
                 });
             });
+
+            // Full-Server Sniper (Auto-Retry Full Server via Flash connectServer every 2.5s)
+            section_header(ui, s.sec_server_sniper);
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 5.0;
+                ui.add(
+                    Label::new(
+                        RichText::new(s.msg_server_sniper_help)
+                            .size(10.5)
+                            .color(AqwPalette::TEXT_MUTED),
+                    )
+                    .wrap(),
+                );
+                let logged_in = bot.player_snapshot().logged_in;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+                    let selected_sniper = state.sniper_server.clone();
+                    aqw_dropdown(
+                        ui,
+                        "gf_server_sniper_select",
+                        &selected_sniper,
+                        136.0,
+                        |ui| {
+                            for &srv in CANONICAL_SERVERS {
+                                let selected = state.sniper_server.eq_ignore_ascii_case(srv);
+                                if ui.selectable_label(selected, srv).clicked() {
+                                    state.sniper_server = srv.to_string();
+                                }
+                            }
+                        },
+                    );
+                    if state.sniper_active {
+                        if aqw_secondary_btn(ui, s.btn_stop_sniper, true, 23.0).clicked() {
+                            state.sniper_active = false;
+                            state.sniper_last_attempt_at = None;
+                            bridge.push_toast(ToastLevel::Info, s.btn_stop_sniper);
+                        }
+                        aqw_pill(
+                            ui,
+                            &format!("{} #{}", s.lbl_sniper_retrying, state.sniper_attempts),
+                            AqwPalette::LATENCY_YELLOW,
+                        );
+                    } else {
+                        ui.add_enabled_ui(!logged_in, |ui| {
+                            if aqw_primary_btn(ui, s.btn_start_sniper, 23.0)
+                                .on_disabled_hover_text(s.tip_sniper_logout_first)
+                                .clicked()
+                            {
+                                state.sniper_active = true;
+                                state.sniper_attempts = 0;
+                                state.sniper_last_attempt_at = None;
+                                bridge.push_toast(
+                                    ToastLevel::Info,
+                                    format!("Server Sniper ON -> {}", state.sniper_server),
+                                );
+                            }
+                        });
+                    }
+                });
+            });
+        }
+    });
+
+    // Collapsible Render, Graphics API, FPS Limit & Lag Killer Wallpaper (merged from Advanced tab)
+    ui.add_space(4.0);
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        aqw_collapsible_toggle(
+            ui,
+            s.sec_render_graphics,
+            &mut state.render_settings_expanded,
+        );
+        if state.render_settings_expanded {
+            host_inline_tool_sized(ui, "game_options", 320.0, output);
         }
     });
 
     if changed {
-        let mut prefs = crate::guarded_host::user_prefs_for_bot(bot);
-        prefs.provoke_monsters = opts.provoke_monsters;
-        prefs.lag_killer = opts.lag_killer;
-        prefs.hide_players = opts.hide_players;
-        prefs.disable_animations = opts.disable_animations;
-        prefs.walk_speed_enabled = opts.walk_speed_enabled;
-        prefs.walk_speed = opts.walk_speed.clamp(1, 99);
-        crate::guarded_host::sync_user_prefs(bot, prefs);
-        let state_arc = crate::guarded_host::shared_guard_state(bot);
-        state_arc.lock().effective_skip_cutscenes = Some(opts.skip_cutscenes);
-        bot.apply_live_options(opts);
+        bot.apply_live_options(opts.clone());
+        crate::guarded_host::sync_from_live_bot_options(bot);
+        // Dispatch immediate Flash actions so Gameplay toggles (especially Lag Killer) react instantly.
+        use grimlite_bot::host::FlashArg;
+        let logged_in = bot.player_snapshot().logged_in;
+        let eff_lk = bot.options.effective_lag_killer(logged_in);
+        bot.spawn_flash_action("setLagKiller", vec![FlashArg::Bool(eff_lk)]);
+        bot.spawn_flash_action("setHidePlayers", vec![FlashArg::Bool(opts.hide_players)]);
+        bot.spawn_flash_action(
+            "setDisableAnimations",
+            vec![FlashArg::Bool(opts.disable_animations)],
+        );
+        bot.spawn_flash_action("setEnemyMagnet", vec![FlashArg::Bool(opts.enemy_magnet)]);
+        bot.spawn_flash_action(
+            "setSkipCutscenes",
+            vec![FlashArg::Bool(opts.skip_cutscenes)],
+        );
+        bot.spawn_flash_action(
+            "setWalkSpeedOpt",
+            vec![
+                FlashArg::Bool(opts.walk_speed_enabled),
+                FlashArg::from(opts.walk_speed.clamp(1, 99)),
+            ],
+        );
+        bot.spawn_flash_action("setFPS", vec![FlashArg::from(opts.fps.clamp(10, 60))]);
+        if opts.infinite_range {
+            bot.spawn_flash_action("setInfiniteRange", vec![FlashArg::Bool(true)]);
+        }
     }
 }
 
@@ -307,6 +397,16 @@ fn show_grimforge_prefs_tab(
                     s.opt_auto_match_race,
                 )
                 .changed();
+
+                ui.horizontal_wrapped(|ui| {
+                    prefs_changed |= aqw_checkbox(
+                        ui,
+                        &mut state.preferences.android_manual_sync_only,
+                        s.opt_android_manual_sync,
+                    )
+                    .changed();
+                    help_tooltip(ui, s.tip_android_manual_sync);
+                });
 
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
@@ -455,10 +555,38 @@ fn show_grimforge_prefs_tab(
                 });
             });
         } else {
-            // Full 19-Forge Unlocks Checklist grouped by Weapon / Helm / Cape with AE Lorepedia proc tooltips
+            // Full 19-Forge Unlocks Checklist grouped by Weapon / Helm / Cape with auto-detect + AE Lorepedia tooltips
             section_header(ui, s.lbl_unlocked_forge);
+            let auto_detected_forge: Vec<String> = catalog
+                .zip(bridge.analysis())
+                .map(|(cat, a)| {
+                    grimforge_core::detect_unlocked_forge_from_snapshot(&a.snapshot, cat)
+                })
+                .unwrap_or_default();
             aqw_card(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 5.0;
+                ui.add(
+                    Label::new(
+                        RichText::new(s.lbl_unlocked_forge_hint)
+                            .size(10.5)
+                            .color(AqwPalette::TEXT_MUTED),
+                    )
+                    .wrap(),
+                );
+                if !auto_detected_forge.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
+                        aqw_pill(
+                            ui,
+                            &format!(
+                                "{}: {}",
+                                s.badge_auto_detected,
+                                auto_detected_forge.join(", ")
+                            ),
+                            AqwPalette::ONLINE_GREEN,
+                        );
+                    });
+                }
                 for (group_label, names) in [
                     (s.lbl_weapon_forge, WEAPON_FORGE),
                     (s.lbl_helm_forge, HELM_FORGE),
@@ -473,12 +601,21 @@ fn show_grimforge_prefs_tab(
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
                         for &forge_name in names {
-                            let unlocked = state
+                            let manual_unlocked = state
                                 .preferences
                                 .unlocked_forge
                                 .iter()
                                 .any(|f| f.eq_ignore_ascii_case(forge_name));
-                            let mut resp = aqw_secondary_btn(ui, forge_name, unlocked, 22.0);
+                            let detected = auto_detected_forge
+                                .iter()
+                                .any(|f| f.eq_ignore_ascii_case(forge_name));
+                            let unlocked = manual_unlocked || detected;
+                            let btn_label = if detected && !manual_unlocked {
+                                format!("{forge_name} ({})", s.badge_auto_detected)
+                            } else {
+                                forge_name.to_string()
+                            };
+                            let mut resp = aqw_secondary_btn(ui, &btn_label, unlocked, 22.0);
                             if let Some(summary) = catalog
                                 .and_then(|c| c.enhancements.tiers.forge.get(forge_name))
                                 .map(|m| m.summary.as_str())
@@ -486,16 +623,24 @@ fn show_grimforge_prefs_tab(
                                 resp = resp.on_hover_text(summary);
                             }
                             if resp.clicked() {
-                                if unlocked {
+                                if manual_unlocked {
                                     state
                                         .preferences
                                         .unlocked_forge
                                         .retain(|f| !f.eq_ignore_ascii_case(forge_name));
+                                    bridge.push_toast(
+                                        ToastLevel::Info,
+                                        format!("{forge_name} OFF (Loadout updated)"),
+                                    );
                                 } else {
                                     state
                                         .preferences
                                         .unlocked_forge
                                         .push(forge_name.to_string());
+                                    bridge.push_toast(
+                                        ToastLevel::Success,
+                                        format!("{forge_name} ON (Loadout updated)"),
+                                    );
                                 }
                                 prefs_changed = true;
                             }

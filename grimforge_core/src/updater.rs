@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Canonical GrimForge release version (independent of upstream `Cargo.toml` crate version).
-pub const GRIMFORGE_RELEASE_VERSION: &str = "0.11.0";
+pub const GRIMFORGE_RELEASE_VERSION: &str = "0.12.0";
 
 /// Official GitHub Releases API endpoint for GrimForge.
 pub const GRIMFORGE_RELEASES_API: &str =

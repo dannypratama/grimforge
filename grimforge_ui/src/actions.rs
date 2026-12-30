@@ -124,6 +124,32 @@ pub fn enhance_single_item(
     }
 }
 
+/// Runs 1-click `Enhance All` across multiple verified classes or boost items sequentially.
+pub fn enhance_batch_items(
+    ctx: &Context,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    state: &PanelState,
+    analysis: &AccountAnalysis,
+    steps: Vec<EnhancementStep>,
+) {
+    if bridge.is_busy() || steps.is_empty() {
+        return;
+    }
+    if let Some(cat) = catalog {
+        bridge.spawn_enhance_batch(
+            Arc::clone(bot),
+            steps,
+            analysis.loadouts.protection_policy.clone(),
+            state.preferences.loadout_policy.allow_auto_bank,
+            Arc::clone(cat),
+            state.preferences.clone(),
+            ctx.clone(),
+        );
+    }
+}
+
 /// Equips a single held boost item immediately without enhancing (`Unbank -> Equip`).
 pub fn force_equip_item(
     ctx: &Context,

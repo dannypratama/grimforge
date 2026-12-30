@@ -61,7 +61,7 @@
       },
       "enhancementRecipeId": "caster_wizard",
       "modeRecipes": {
-        "farm": "farm_caster_elysium",
+        "farm": "caster_farm_valiance",
         "solo": "caster_wizard",
         "ultra": "ultra_support_wizard"
       },
@@ -109,7 +109,7 @@
       },
       "enhancementRecipeId": "caster_wizard",
       "modeRecipes": {
-        "farm": "farm_caster_elysium",
+        "farm": "caster_farm_valiance",
         "solo": "caster_wizard",
         "ultra": "ultra_support_wizard"
       },
@@ -289,10 +289,10 @@
         "farm": 84,
         "ultra": 82
       },
-      "enhancementRecipeId": "tank_healer",
+      "enhancementRecipeId": "dot_hybrid_elysium",
       "modeRecipes": {
-        "farm": "tank_healer",
-        "solo": "tank_healer",
+        "farm": "dot_hybrid_elysium",
+        "solo": "dot_hybrid_elysium",
         "ultra": "tank_healer"
       },
       "consumables": {
@@ -2120,7 +2120,7 @@
       },
       "enhancementRecipeId": "caster_wizard",
       "modeRecipes": {
-        "farm": "farm_caster_elysium",
+        "farm": "caster_farm_valiance",
         "solo": "caster_wizard",
         "ultra": "ultra_support_wizard"
       },
@@ -2239,7 +2239,7 @@
       },
       "enhancementRecipeId": "caster_wizard",
       "modeRecipes": {
-        "farm": "farm_caster_elysium",
+        "farm": "caster_farm_valiance",
         "solo": "caster_wizard",
         "ultra": "ultra_support_wizard"
       },
@@ -2483,7 +2483,7 @@
       },
       "enhancementRecipeId": "caster_wizard",
       "modeRecipes": {
-        "farm": "farm_caster_elysium",
+        "farm": "caster_farm_valiance",
         "solo": "caster_wizard",
         "ultra": "ultra_support_wizard"
       },

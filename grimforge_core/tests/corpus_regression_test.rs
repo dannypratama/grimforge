@@ -36,12 +36,20 @@ fn assert_prepared_invariants(label: &str, raw_json: &str) {
         .expect("Commands.$values must be an array");
     for (idx, cmd) in cmds.iter().enumerate() {
         let cmd_type = cmd.get("$type").and_then(Value::as_str).unwrap_or("");
-        if cmd_type.contains("CmdJoin") {
+        if cmd_type.contains("CmdJoin") || cmd_type.contains("CmdMoveToCell") {
             let cell = cmd.get("Cell").and_then(Value::as_str).unwrap_or("");
             let pad = cmd.get("Pad").and_then(Value::as_str).unwrap_or("");
             assert!(
-                !cell.eq_ignore_ascii_case("blank") && !pad.eq_ignore_ascii_case("blank"),
-                "[{label}] fake 'Blank' survived on CmdJoin at command #{idx}: {cmd}"
+                !cell.trim().eq_ignore_ascii_case("blank")
+                    && !pad.trim().eq_ignore_ascii_case("blank"),
+                "[{label}] fake 'Blank' survived on {cmd_type} at command #{idx}: {cmd}"
+            );
+        }
+        if cmd_type.contains("CmdCellIs") {
+            let val1 = cmd.get("Value1").and_then(Value::as_str).unwrap_or("");
+            assert!(
+                !val1.trim().eq_ignore_ascii_case("blank"),
+                "[{label}] fake 'Blank' survived on {cmd_type} at command #{idx}: {cmd}"
             );
         }
         if cmd_type.contains("CmdCompleteQuest")

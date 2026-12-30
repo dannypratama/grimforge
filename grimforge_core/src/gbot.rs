@@ -577,6 +577,16 @@ fn validate_commands_v2(commands: &[Value], errors: &mut Vec<String>, warnings: 
         }
 
         if is_statement {
+            if matches!(short, "CmdCellIs" | "CmdCellIsNot")
+                && obj
+                    .get("Value1")
+                    .and_then(Value::as_str)
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("blank"))
+            {
+                warnings.push(format!(
+                    "{short} #{idx} checks fake cell 'Blank' (normalizes to Enter)."
+                ));
+            }
             if statement_requires_numeric_value1(short) {
                 let v1 = cmd_str_field(obj, &["Value1"]);
                 let trimmed = v1.trim();
@@ -660,7 +670,15 @@ fn validate_commands_v2(commands: &[Value], errors: &mut Vec<String>, warnings: 
                 }
             }
             "CmdMoveToCell" => {
-                // Keep "Blank" on CmdMoveToCell so combat-exit jumps match Grimlite Ri ori.
+                let cell = cmd_str_field(obj, &["Cell"]);
+                let pad = cmd_str_field(obj, &["Pad"]);
+                if cell.trim().eq_ignore_ascii_case("blank")
+                    || pad.trim().eq_ignore_ascii_case("blank")
+                {
+                    warnings.push(format!(
+                        "CmdMoveToCell #{idx} uses fake cell/pad 'Blank' (normalizes to Enter/Spawn)."
+                    ));
+                }
             }
             "CmdKill" => {
                 let monster = cmd_str_field(obj, &["Monster"]);
@@ -1041,8 +1059,10 @@ pub struct GbotNormalizationReport {
 /// - `CmdKillFor` with empty `ItemName` and `QuestId > 0` → `CmdQuestCompleted` kill loop
 ///   with unique labels (handles preceding conditional statements cleanly).
 /// - `CmdProvoke`/`CmdToggleProvoke` with `Set: true` → `Set: false`.
-/// - Fake `"Blank"` cell/pad on `CmdMoveToCell`, `CmdJoin`, `CmdCompleteQuest` → `Enter`/`Spawn`
-///   and `InBlank: false`.
+/// - Fake `"Blank"` cell/pad on `CmdMoveToCell` and `CmdJoin` → `Enter`/`Spawn`
+///   (normalizing `Pad` to `"Spawn"` whenever `Cell` is rewritten from `"Blank"`),
+///   and `"Blank"` `Value1` on `CmdCellIs` / `CmdCellIsNot` → `"Enter"`.
+/// - `CmdCompleteQuest` with `CompleteTry > 1` → `CompleteTry: 1` (single turn-in).
 /// - Legacy `CmdGotoLabel` using `"Name"` instead of `"Label"` → `"Label"`.
 /// - `ExitCombatBeforeQuest` is intentionally preserved (read-only audit of
 ///   `bot/src/commands/quest.rs:484-529` confirmed it uses current cell, never `"Blank"`).
@@ -1147,23 +1167,40 @@ pub fn normalize_gbot_for_engine(gbot: &mut Value) -> GbotNormalizationReport {
                 }
                 out.push(cmd);
             }
-            "CmdMoveToCell" => {
-                // Keep "Blank" on CmdMoveToCell so combat-exit jumps match Grimlite Ri ori.
+            "CmdCellIs" | "CmdCellIsNot" => {
+                let mut changed = false;
+                if let Some(obj) = cmd.as_object_mut()
+                    && obj
+                        .get("Value1")
+                        .and_then(Value::as_str)
+                        .is_some_and(|v| v.trim().eq_ignore_ascii_case("blank"))
+                {
+                    obj.insert("Value1".to_string(), Value::String("Enter".to_string()));
+                    changed = true;
+                }
+                if changed {
+                    report.normalized_count += 1;
+                    report
+                        .actions
+                        .push(format!("Normalized #{idx}: {short} 'Blank' -> Enter"));
+                }
                 out.push(cmd);
             }
-            "CmdJoin" => {
+            "CmdMoveToCell" | "CmdJoin" => {
                 let mut changed = false;
                 if let Some(obj) = cmd.as_object_mut() {
-                    if cmd_str_field(obj, &["Cell"])
-                        .trim()
-                        .eq_ignore_ascii_case("blank")
-                    {
+                    let cell_is_blank = obj
+                        .get("Cell")
+                        .and_then(Value::as_str)
+                        .is_some_and(|c| c.trim().eq_ignore_ascii_case("blank"));
+                    if cell_is_blank {
                         obj.insert("Cell".to_string(), Value::String("Enter".to_string()));
+                        obj.insert("Pad".to_string(), Value::String("Spawn".to_string()));
                         changed = true;
-                    }
-                    if cmd_str_field(obj, &["Pad"])
-                        .trim()
-                        .eq_ignore_ascii_case("blank")
+                    } else if obj
+                        .get("Pad")
+                        .and_then(Value::as_str)
+                        .is_some_and(|p| p.trim().eq_ignore_ascii_case("blank"))
                     {
                         obj.insert("Pad".to_string(), Value::String("Spawn".to_string()));
                         changed = true;
@@ -1173,7 +1210,7 @@ pub fn normalize_gbot_for_engine(gbot: &mut Value) -> GbotNormalizationReport {
                     report.normalized_count += 1;
                     report
                         .actions
-                        .push(format!("Normalized #{idx}: CmdJoin 'Blank' -> Enter/Spawn"));
+                        .push(format!("Normalized #{idx}: {short} 'Blank' -> Enter/Spawn"));
                 }
                 out.push(cmd);
             }
@@ -1946,17 +1983,79 @@ fn compile_mission_step(step: &MissionStep) -> Vec<Value> {
             "$type": "Grimoire.Botting.Commands.Combat.CmdRest, Grimoire",
             "Full": full,
         })],
+        MissionStep::Unbank { item_name } => vec![
+            json!({
+                "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdInBank, Grimoire",
+                "Tag": "Item",
+                "Text": "Is in bank",
+                "Value1": item_name,
+                "Value2": "*",
+            }),
+            json!({
+                "$type": "Grimoire.Botting.Commands.Item.CmdBankTransfer, Grimoire",
+                "TransferFromBank": true,
+                "ItemName": item_name,
+            }),
+        ],
+        MissionStep::BuyItem {
+            shop_id,
+            item_name,
+            quantity,
+        } => {
+            let mut cmds = vec![
+                json!({
+                    "$type": "Grimoire.Botting.Commands.Item.CmdLoad, Grimoire",
+                    "ShopId": shop_id,
+                }),
+                json!({
+                    "$type": "Grimoire.Botting.Commands.Misc.CmdDelay, Grimoire",
+                    "Delay": 500,
+                }),
+            ];
+            for _ in 0..(*quantity).clamp(1, 20) {
+                cmds.push(json!({
+                    "$type": "Grimoire.Botting.Commands.Item.CmdBuy, Grimoire",
+                    "ShopId": shop_id,
+                    "ItemName": item_name,
+                }));
+            }
+            cmds
+        }
+        MissionStep::StopWhenOwned {
+            item_name,
+            quantity,
+        } => vec![
+            json!({
+                "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdInInventory, Grimoire",
+                "Tag": "Item",
+                "Text": "Is in inventory",
+                "Value1": item_name,
+                "Value2": quantity,
+            }),
+            json!({
+                "$type": "Grimoire.Botting.Commands.Misc.CmdStop, Grimoire",
+            }),
+        ],
+        MissionStep::Label { name } => vec![json!({
+            "$type": "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire",
+            "Name": name,
+        })],
+        MissionStep::GotoLabel { label } => vec![json!({
+            "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire",
+            "Label": label,
+        })],
     }
 }
 
-/// Compiles a declarative [`MissionSpec`] into a complete validated `.gbot` tailored to the account.
+/// Compiles a declarative [`MissionSpec`] (v1 or multi-stage v2) into a complete validated `.gbot`
+/// tailored to the account.
 pub fn compile_mission_spec(
     spec: &MissionSpec,
     context: &BotAdaptContext<'_>,
 ) -> Result<CompiledBotResult, CoreError> {
-    if spec.schema_version != 1 {
+    if spec.schema_version != 1 && spec.schema_version != 2 {
         return Err(CoreError::InvalidMissionSpec(format!(
-            "unsupported schemaVersion {}",
+            "unsupported schemaVersion {} (expected 1 or 2)",
             spec.schema_version
         )));
     }
@@ -1966,7 +2065,7 @@ pub fn compile_mission_spec(
         ));
     }
 
-    let mut body_commands = vec![
+    let mut body_commands: Vec<Value> = vec![
         json!({
             "$type": "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire",
             "Name": PREFLIGHT_START_LABEL,
@@ -1976,6 +2075,17 @@ pub fn compile_mission_spec(
             "Name": PREFLIGHT_END_LABEL,
         }),
     ];
+    if spec.stop_when_target_owned {
+        for target_item in &spec.target_items {
+            let trimmed = target_item.trim();
+            if !trimmed.is_empty() {
+                body_commands.extend(compile_mission_step(&MissionStep::StopWhenOwned {
+                    item_name: trimmed.to_string(),
+                    quantity: "1".to_string(),
+                }));
+            }
+        }
+    }
     let mut skipped_steps = Vec::new();
     let combat_tier = detect_adaptive_combat_tier(
         context.snapshot,
@@ -2063,6 +2173,10 @@ pub fn compile_mission_spec(
             "$type": STRING_LIST_TYPE,
             "$values": spec.drops,
         },
+        "Items": {
+            "$type": STRING_LIST_TYPE,
+            "$values": spec.drops,
+        },
         "Server": {
             "$type": "Grimoire.Game.Data.Server, Grimoire",
             "sName": server_name,
@@ -2070,15 +2184,19 @@ pub fn compile_mission_spec(
         "Author": "GrimForge",
         "Description": spec.description,
         "ExitCombatBeforeRest": true,
+        "ExitCombatBeforeQuest": spec.exit_combat_before_quest,
         "EnablePickup": !spec.drops.is_empty(),
+        "DropDelay": 500,
+        "SkillDelay": 250,
         "AutoRelogin": true,
         "RelogDelay": 5000,
         "RelogRetryUponFailure": true,
-        "BotDelay": 500,
+        "BotDelay": 250,
         "SkipDelayIndexIf": true,
         "InfiniteAttackRange": true,
+        "Untarget": true,
         "SkipCutscenes": true,
-        "WalkSpeed": 20,
+        "WalkSpeed": 8,
         "NotifyUponDrop": {
             "$type": STRING_LIST_TYPE,
             "$values": [],
@@ -2098,6 +2216,52 @@ pub fn compile_mission_spec(
     };
 
     let mut result = patch_gbot(&base_gbot, &effective_ctx)?;
+
+    // Splice one-time startup unbank checks right BEFORE PREFLIGHT_END_LABEL so they run
+    // once at bot start (after gear preflight) and are never stripped or re-run in the loop.
+    let mut startup_unbank: Vec<&str> = Vec::new();
+    let mut seen_unbank: HashSet<String> = HashSet::new();
+    for item in spec.unbank_items.iter().chain(spec.drops.iter()) {
+        let trimmed = item.trim();
+        if !trimmed.is_empty() && seen_unbank.insert(trimmed.to_ascii_lowercase()) {
+            startup_unbank.push(trimmed);
+        }
+    }
+    if !startup_unbank.is_empty()
+        && let Some(cmds) = result
+            .gbot
+            .get_mut("Commands")
+            .and_then(|c| c.get_mut("$values"))
+            .and_then(Value::as_array_mut)
+    {
+        let mut unbank_cmds = Vec::with_capacity(startup_unbank.len() * 2);
+        for item_name in startup_unbank {
+            unbank_cmds.push(json!({
+                "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdInBank, Grimoire",
+                "Tag": "Item",
+                "Text": "Is in bank",
+                "Value1": item_name,
+                "Value2": "*",
+            }));
+            unbank_cmds.push(json!({
+                "$type": "Grimoire.Botting.Commands.Item.CmdBankTransfer, Grimoire",
+                "TransferFromBank": true,
+                "ItemName": item_name,
+            }));
+        }
+        let insert_idx = cmds
+            .iter()
+            .position(|c| {
+                c.get("$type")
+                    .and_then(Value::as_str)
+                    .is_some_and(|t| t.contains("CmdLabel"))
+                    && c.get("Name").and_then(Value::as_str) == Some(PREFLIGHT_END_LABEL)
+            })
+            .unwrap_or(0);
+        cmds.splice(insert_idx..insert_idx, unbank_cmds);
+        result.validation = validate_gbot(&result.gbot);
+    }
+
     result.summary.skipped_steps = skipped_steps;
     if let MissionReadiness::AlreadyDone { reason } =
         evaluate_mission_readiness(spec, context.snapshot, context.loadouts.reference_level)

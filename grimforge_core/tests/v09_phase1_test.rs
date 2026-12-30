@@ -112,7 +112,7 @@ fn normalizer_is_idempotent_and_expands_empty_kill_for_safely() {
     bot["ExitCombatBeforeQuest"] = json!(true);
 
     let first = normalize_gbot_for_engine(&mut bot);
-    assert!(first.normalized_count >= 5);
+    assert!(first.normalized_count >= 6);
     assert!(first.warnings.iter().any(|w| w.contains("AfterKills=2")));
     // ExitCombatBeforeQuest confirmed safe in read-only audit -> preserved (Q12).
     assert_eq!(bot["ExitCombatBeforeQuest"], json!(true));
@@ -137,8 +137,8 @@ fn normalizer_is_idempotent_and_expands_empty_kill_for_safely() {
             .iter()
             .any(|c| c["$type"].as_str().unwrap().contains("CmdStopBot"))
     );
-    // CmdMoveToCell("Blank") and InBlank are preserved for Grimlite Ri parity,
-    // while CompleteTry > 1 is clamped to 1 and CmdJoin("Blank") is normalized.
+    // CmdCompleteQuest.InBlank is preserved while CompleteTry > 1 is clamped to 1;
+    // CmdJoin("Blank") and CmdMoveToCell("Blank") are normalized to Enter/Spawn.
     let complete_cmd = cmds
         .iter()
         .find(|c| c["$type"].as_str().unwrap().contains("CmdCompleteQuest"))
@@ -153,7 +153,10 @@ fn normalizer_is_idempotent_and_expands_empty_kill_for_safely() {
     );
     assert!(
         cmds.iter()
-            .filter(|c| c["$type"].as_str().unwrap().contains("CmdJoin"))
+            .filter(|c| {
+                let t = c["$type"].as_str().unwrap();
+                t.contains("CmdJoin") || t.contains("CmdMoveToCell")
+            })
             .all(|c| !c
                 .get("Cell")
                 .and_then(Value::as_str)
@@ -323,4 +326,151 @@ fn self_audit_all_26_builtin_missions_compile_normalize_and_pass_v2() {
             prepared.validation.warnings
         );
     }
+}
+
+#[test]
+fn normalizer_rewrites_blank_cell_is_not_guard_and_troll_pad() {
+    let mut bot = base_gbot(json!([
+        { "$type": "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire", "Name": "UNBANK" },
+        {
+            "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdCellIsNot, Grimoire",
+            "Tag": "Map",
+            "Text": "Cell is not",
+            "Value1": "Blank",
+            "Value2": ""
+        },
+        {
+            "$type": "Grimoire.Botting.Commands.Map.CmdMoveToCell, Grimoire",
+            "Cell": "Blank",
+            "Pad": "Weeb"
+        },
+        {
+            "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdCellIsNot, Grimoire",
+            "Tag": "Map",
+            "Text": "Cell is not",
+            "Value1": "Blank",
+            "Value2": ""
+        },
+        { "$type": "Grimoire.Botting.Commands.Misc.CmdGotoLabel, Grimoire", "Label": "UNBANK" },
+        {
+            "$type": "Grimoire.Botting.Commands.Map.CmdJoin, Grimoire",
+            "Map": "battleon",
+            "Cell": "Blank",
+            "Pad": "Weeb"
+        }
+    ]));
+
+    let report = normalize_gbot_for_engine(&mut bot);
+    assert_eq!(report.normalized_count, 4);
+
+    let cmds = bot["Commands"]["$values"].as_array().unwrap();
+    assert_eq!(cmds[1].get("Value1").and_then(Value::as_str), Some("Enter"));
+    assert_eq!(cmds[2].get("Cell").and_then(Value::as_str), Some("Enter"));
+    assert_eq!(cmds[2].get("Pad").and_then(Value::as_str), Some("Spawn"));
+    assert_eq!(cmds[3].get("Value1").and_then(Value::as_str), Some("Enter"));
+    assert_eq!(cmds[5].get("Cell").and_then(Value::as_str), Some("Enter"));
+    assert_eq!(cmds[5].get("Pad").and_then(Value::as_str), Some("Spawn"));
+
+    let v = validate_gbot(&bot);
+    assert!(v.valid, "post-normalize errors: {:?}", v.errors);
+}
+
+#[test]
+fn normalizer_rewrites_cmd_cell_is_and_trimmed_case_insensitive_blank() {
+    let mut bot = base_gbot(json!([
+        {
+            "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdCellIs, Grimoire",
+            "Value1": "blank",
+            "Value2": ""
+        },
+        {
+            "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdCellIsNot, Grimoire",
+            "Value1": " BLANK ",
+            "Value2": ""
+        },
+        {
+            "$type": "Grimoire.Botting.Commands.Map.CmdMoveToCell, Grimoire",
+            "Cell": " bLaNk ",
+            "Pad": "CustomPad"
+        },
+        // Missing / non-string fields must be handled safely without panicking.
+        { "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdCellIs, Grimoire" },
+        { "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdCellIsNot, Grimoire", "Value1": 42 },
+        { "$type": "Grimoire.Botting.Commands.Map.CmdMoveToCell, Grimoire", "Cell": null, "Pad": 7 }
+    ]));
+
+    let report = normalize_gbot_for_engine(&mut bot);
+    assert_eq!(report.normalized_count, 3);
+
+    let cmds = bot["Commands"]["$values"].as_array().unwrap();
+    assert_eq!(cmds[0].get("Value1").and_then(Value::as_str), Some("Enter"));
+    assert_eq!(cmds[1].get("Value1").and_then(Value::as_str), Some("Enter"));
+    assert_eq!(cmds[2].get("Cell").and_then(Value::as_str), Some("Enter"));
+    assert_eq!(cmds[2].get("Pad").and_then(Value::as_str), Some("Spawn"));
+    assert_eq!(cmds[3].get("Value1"), None);
+    assert_eq!(cmds[4].get("Value1"), Some(&json!(42)));
+    assert_eq!(cmds[5].get("Cell"), Some(&Value::Null));
+    assert_eq!(cmds[5].get("Pad"), Some(&json!(7)));
+}
+
+#[test]
+fn normalizer_preserves_non_blank_cells_and_pads() {
+    let mut bot = base_gbot(json!([
+        {
+            "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdCellIsNot, Grimoire",
+            "Value1": "r2",
+            "Value2": ""
+        },
+        {
+            "$type": "Grimoire.Botting.Commands.Map.CmdMoveToCell, Grimoire",
+            "Cell": "r2",
+            "Pad": "Left"
+        },
+        {
+            "$type": "Grimoire.Botting.Commands.Map.CmdJoin, Grimoire",
+            "Map": "necropolis",
+            "Cell": "r2",
+            "Pad": "Left"
+        }
+    ]));
+    let original = bot.clone();
+
+    let report = normalize_gbot_for_engine(&mut bot);
+    assert_eq!(report.normalized_count, 0);
+    assert_eq!(bot, original);
+}
+
+#[test]
+fn normalizer_blank_cell_guards_are_idempotent() {
+    let mut bot = base_gbot(json!([
+        {
+            "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdCellIsNot, Grimoire",
+            "Value1": "Blank",
+            "Value2": ""
+        },
+        {
+            "$type": "Grimoire.Botting.Commands.Map.CmdMoveToCell, Grimoire",
+            "Cell": "Blank",
+            "Pad": "Weeb"
+        },
+        {
+            "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdCellIs, Grimoire",
+            "Value1": " blank ",
+            "Value2": ""
+        },
+        {
+            "$type": "Grimoire.Botting.Commands.Map.CmdJoin, Grimoire",
+            "Map": "battleon",
+            "Cell": "BLANK",
+            "Pad": "Weeb"
+        }
+    ]));
+
+    let first = normalize_gbot_for_engine(&mut bot);
+    assert_eq!(first.normalized_count, 4);
+    let after_first = bot.clone();
+
+    let second = normalize_gbot_for_engine(&mut bot);
+    assert_eq!(second.normalized_count, 0);
+    assert_eq!(bot, after_first);
 }

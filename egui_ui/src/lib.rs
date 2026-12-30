@@ -997,14 +997,18 @@ pub fn show_detached_window_sized_ex(
                 ),
             inner_size,
         );
-        let effective_min_w = if id == "grimlite_bot_manager" {
-            min_size.map(|[mw, _]| mw.min(540.0)).or(Some(520.0))
+        let effective_min_w = if matches!(
+            id,
+            "grimlite_bot_manager" | "grimlite_smart_combat" | "grimlite_game_options"
+        ) {
+            // Responsive docked tools adapt to Compact (480px) width without horizontal overflow.
+            None
         } else {
             min_size.map(|[mw, _]| mw)
         };
         let needs_h_scroll = effective_min_w.is_some_and(|mw| mw > inner_size.x + 12.0);
-        let needs_v_scroll = inner_size.y < 440.0;
-        let virtual_h = inner_size.y.max(440.0);
+        let needs_v_scroll = inner_size.y < 360.0 && id != "grimlite_game_options";
+        let virtual_h = inner_size.y.max(420.0);
         let resp = egui::Area::new(egui::Id::new(id).with("docked"))
             .order(egui::Order::Middle)
             .fixed_pos(host.rect.min)
@@ -1012,71 +1016,80 @@ pub fn show_detached_window_sized_ex(
             .interactable(true)
             .show(ctx, |ui| {
                 ui.set_clip_rect(host.rect.intersect(ui.clip_rect()));
-                frame.show(ui, |ui| {
-                    ui.set_min_size(inner_size);
-                    ui.set_max_size(inner_size);
-                    ui.set_clip_rect(inner_rect.intersect(ui.clip_rect()));
-                    if id == "grimlite_bot_manager" {
-                        ui.horizontal(|ui| {
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    header_extra(ui);
-                                },
-                            );
-                        });
-                    }
-                    let content_h = (inner_rect.bottom() - ui.cursor().top()).max(60.0);
-                    if needs_h_scroll && needs_v_scroll {
-                        let min_w = effective_min_w.unwrap_or(inner_size.x);
-                        ScrollArea::both()
-                            .id_salt((id, "docked_both_scroll"))
-                            .max_width(inner_size.x)
-                            .max_height(content_h)
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                ui.allocate_ui_with_layout(
-                                    egui::vec2(min_w, virtual_h),
-                                    egui::Layout::top_down(egui::Align::LEFT),
+                ui.scope_builder(egui::UiBuilder::new().max_rect(host.rect), |ui| {
+                    frame.show(ui, |ui| {
+                        ui.set_min_size(inner_size);
+                        ui.set_max_size(inner_size);
+                        ui.set_clip_rect(inner_rect.intersect(ui.clip_rect()));
+                        if id == "grimlite_bot_manager" {
+                            ui.horizontal(|ui| {
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        ui.set_min_size(egui::vec2(min_w, virtual_h));
-                                        ui.set_max_size(egui::vec2(min_w, virtual_h));
-                                        add_contents(ui);
+                                        header_extra(ui);
                                     },
                                 );
                             });
-                    } else if needs_h_scroll {
-                        let min_w = effective_min_w.unwrap_or(inner_size.x);
-                        ScrollArea::horizontal()
-                            .id_salt((id, "docked_h_scroll"))
-                            .max_width(inner_size.x)
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                ui.set_min_width(min_w);
-                                ui.set_max_width(min_w);
+                        }
+                        let content_rect = egui::Rect::from_min_max(
+                            egui::pos2(inner_rect.left(), ui.cursor().top()),
+                            inner_rect.max,
+                        );
+                        let content_h = content_rect.height().max(60.0);
+                        ui.scope_builder(egui::UiBuilder::new().max_rect(content_rect), |ui| {
+                            ui.set_clip_rect(content_rect.intersect(ui.clip_rect()));
+                            if needs_h_scroll && needs_v_scroll {
+                                let min_w = effective_min_w.unwrap_or(inner_size.x);
+                                ScrollArea::both()
+                                    .id_salt((id, "docked_both_scroll"))
+                                    .max_width(inner_size.x)
+                                    .max_height(content_h)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| {
+                                        ui.allocate_ui_with_layout(
+                                            egui::vec2(min_w, virtual_h),
+                                            egui::Layout::top_down(egui::Align::LEFT),
+                                            |ui| {
+                                                ui.set_min_size(egui::vec2(min_w, virtual_h));
+                                                ui.set_max_size(egui::vec2(min_w, virtual_h));
+                                                add_contents(ui);
+                                            },
+                                        );
+                                    });
+                            } else if needs_h_scroll {
+                                let min_w = effective_min_w.unwrap_or(inner_size.x);
+                                ScrollArea::horizontal()
+                                    .id_salt((id, "docked_h_scroll"))
+                                    .max_width(inner_size.x)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| {
+                                        ui.set_min_width(min_w);
+                                        ui.set_max_width(min_w);
+                                        add_contents(ui);
+                                    });
+                            } else if needs_v_scroll {
+                                let content_w = inner_size.x;
+                                ScrollArea::vertical()
+                                    .id_salt((id, "docked_v_scroll"))
+                                    .max_width(inner_size.x)
+                                    .max_height(content_h)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| {
+                                        ui.allocate_ui_with_layout(
+                                            egui::vec2(content_w, virtual_h),
+                                            egui::Layout::top_down(egui::Align::LEFT),
+                                            |ui| {
+                                                ui.set_min_size(egui::vec2(content_w, virtual_h));
+                                                ui.set_max_size(egui::vec2(content_w, virtual_h));
+                                                add_contents(ui);
+                                            },
+                                        );
+                                    });
+                            } else {
                                 add_contents(ui);
-                            });
-                    } else if needs_v_scroll {
-                        let content_w = inner_size.x;
-                        ScrollArea::vertical()
-                            .id_salt((id, "docked_v_scroll"))
-                            .max_width(inner_size.x)
-                            .max_height(content_h)
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                ui.allocate_ui_with_layout(
-                                    egui::vec2(content_w, virtual_h),
-                                    egui::Layout::top_down(egui::Align::LEFT),
-                                    |ui| {
-                                        ui.set_min_size(egui::vec2(content_w, virtual_h));
-                                        ui.set_max_size(egui::vec2(content_w, virtual_h));
-                                        add_contents(ui);
-                                    },
-                                );
-                            });
-                    } else {
-                        add_contents(ui);
-                    }
+                            }
+                        });
+                    });
                 });
             });
         ctx.move_to_top(resp.response.layer_id);
@@ -1143,9 +1156,14 @@ pub fn show_detached_window_sized_ex(
     let has_dock_host = ctx
         .data(|d| d.get_temp::<DockHost>(egui::Id::new(DOCK_HOST_KEY)))
         .is_some();
+    if has_dock_host {
+        // Place floating child dialogs (e.g. Command Editor opened from docked Bot Manager)
+        // on Order::Foreground so clicking inside Bot Manager (Order::Middle) can never bury them.
+        win = win.order(egui::Order::Foreground);
+    }
     let current_size = ctx.memory(|m| m.area_rect(win_id)).map(|r| r.size());
     win = win.constrain_to(detached_window_constrain_rect(base_bounds, current_size));
-    let win_resp = win.show(ctx, |ui| {
+    let _win_resp = win.show(ctx, |ui| {
         let prev_item_spacing = ui.spacing().item_spacing;
         ui.spacing_mut().item_spacing.y = 0.0;
         if !collapsed
@@ -1205,16 +1223,12 @@ pub fn show_detached_window_sized_ex(
     });
 
     if has_dock_host {
-        // Keep floating child dialogs (e.g. Command Editor opened from docked Bot Manager)
-        // strictly above the docked inline tool while still below Order::Foreground popups,
-        // and publish the active pass number so GrimForge's unpinned dock never auto-closes.
+        // Publish the active pass number so GrimForge's unpinned dock never auto-closes
+        // while interacting with floating child dialogs on Order::Foreground.
         let pass_nr = ctx.cumulative_pass_nr();
         ctx.data_mut(|d| {
             d.insert_temp(egui::Id::new(FLOATING_CHILD_PASS_KEY), pass_nr);
         });
-        if let Some(inner) = win_resp {
-            ctx.move_to_top(inner.response.layer_id);
-        }
     }
 
     if collapsed != was_collapsed {
@@ -1485,6 +1499,16 @@ impl GrimliteUi {
 
     pub fn with_desktop_interp(mut self, bridge: Arc<DesktopInterpolationBridge>) -> Self {
         self.game_options.set_desktop_interp(bridge);
+        self
+    }
+
+    pub fn with_options_changed_hook(mut self, hook: Arc<dyn Fn() + Send + Sync>) -> Self {
+        self.game_options.set_options_changed_hook(Some(hook));
+        self
+    }
+
+    pub fn with_render_only_game_options(mut self, render_only: bool) -> Self {
+        self.game_options.set_render_only_mode(render_only);
         self
     }
 
@@ -2430,7 +2454,7 @@ mod tests {
         let editor_rect = ctx
             .memory(|m| m.area_rect(editor_id))
             .expect("floating command_editor rect rendered");
-        let editor_layer = egui::LayerId::new(egui::Order::Middle, editor_id);
+        let editor_layer = egui::LayerId::new(egui::Order::Foreground, editor_id);
         assert_eq!(
             ctx.layer_id_at(editor_rect.center()),
             Some(editor_layer),

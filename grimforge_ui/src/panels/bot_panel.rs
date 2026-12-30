@@ -2,20 +2,20 @@
 //! Monitor (`OSS-12`), collapsible Quick-Load `.gbot` browser (`OSS-15`), and full native Bot
 //! Manager hosted inline inside the dock.
 
-use crate::ShellOutput;
-use crate::bridge::{FlashBridge, ToastLevel};
+use crate::bridge::{AccountAnalysis, FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{BotSubTab, PanelState, host_inline_tool};
 use crate::storage::BotRecoveryMetadata;
 use crate::theme::{
     AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_toggle, aqw_dropdown,
     aqw_inset_box, aqw_pill, aqw_primary_btn, aqw_secondary_btn, aqw_status_badge, aqw_steel_btn,
-    aqw_tab_bar, aqw_text_input,
+    aqw_tab_bar, aqw_text_input, section_header,
 };
-use egui::{Color32, CornerRadius, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
+use crate::{GbotDialogRequest, ShellOutput};
+use egui::{Color32, CornerRadius, Label, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
 use grimforge_core::{
-    BotPackEntry, BotPackSearchFilter, BotPackStatusFilter, DropRateEntry, GameCatalog,
-    collect_bot_pack_categories, format_active_duration, format_rate_per_hour,
+    BotPackEntry, BotPackSearchFilter, BotPackStatusFilter, DropRateEntry, GameCatalog, PresetKey,
+    RoleKey, collect_bot_pack_categories, format_active_duration, format_rate_per_hour,
 };
 use grimlite_bot::Bot;
 use std::path::Path;
@@ -55,18 +55,21 @@ fn start_bot_pack_scan(bridge: &FlashBridge, state: &mut PanelState) {
     state.quick_load_scanned = true;
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut Ui,
     bot: &Arc<Bot>,
     catalog: Option<&Arc<GameCatalog>>,
     bridge: &FlashBridge,
+    analysis: Option<&AccountAnalysis>,
     state: &mut PanelState,
     s: &Strings,
     output: &mut ShellOutput,
 ) {
+    // Bot Manager first (default), Smart Bot second.
     let bot_tabs = [
-        (BotSubTab::SmartBot, s.tab_bot_smart),
         (BotSubTab::BotManager, s.tab_bot_manager),
+        (BotSubTab::SmartBot, s.tab_bot_smart),
     ];
     aqw_tab_bar(ui, &bot_tabs, &mut state.bot_sub_tab, 25.0);
 
@@ -155,6 +158,107 @@ pub fn show(
         &loaded_name,
         s,
     );
+    show_gbot_patcher_card(
+        ui,
+        bot,
+        catalog.map(Arc::as_ref),
+        bridge,
+        analysis,
+        state,
+        s,
+        output,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_gbot_patcher_card(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&GameCatalog>,
+    bridge: &FlashBridge,
+    analysis: Option<&AccountAnalysis>,
+    state: &mut PanelState,
+    s: &Strings,
+    output: &mut ShellOutput,
+) {
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        aqw_collapsible_toggle(ui, s.sec_gbot_patcher, &mut state.patcher_expanded);
+        if !state.patcher_expanded {
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+            for (role, label) in [
+                (RoleKey::Farm, s.role_farm),
+                (RoleKey::Solo, s.role_solo),
+                (RoleKey::Support, s.role_support),
+            ] {
+                if aqw_secondary_btn(ui, label, state.patch_role == role, 22.0).clicked() {
+                    state.patch_role = role;
+                }
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+            for (preset, label) in [
+                (PresetKey::All, s.goal_all_damage),
+                (PresetKey::Undead, "Undead"),
+                (PresetKey::Dragonkin, "Dragonkin"),
+                (PresetKey::Chaos, "Chaos"),
+                (PresetKey::Elemental, "Elemental"),
+                (PresetKey::Human, "Human"),
+                (PresetKey::ExpCp, s.goal_xp_cp),
+                (PresetKey::Rep, s.goal_reputation),
+                (PresetKey::Gold, s.goal_gold),
+            ] {
+                if aqw_secondary_btn(ui, label, state.patch_preset == preset, 22.0).clicked() {
+                    state.patch_preset = preset;
+                }
+            }
+        });
+        aqw_checkbox(
+            ui,
+            &mut state.patch_auto_attach_boosts,
+            s.opt_auto_attach_boosts,
+        );
+        if let (Some(cat), Some(data)) = (catalog, analysis) {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+                if aqw_primary_btn(ui, s.btn_patch_active_bot, 24.0).clicked() {
+                    let cfg = bot.runner.config();
+                    match cfg
+                        .to_gbot_json()
+                        .map_err(|e| e.to_string())
+                        .and_then(|raw| serde_json::from_str(&raw).map_err(|e| e.to_string()))
+                    {
+                        Ok(raw_val) => crate::panels::party::apply_patch(
+                            bot,
+                            cat,
+                            data,
+                            state,
+                            bridge,
+                            &raw_val,
+                            "patched_active.gbot",
+                        ),
+                        Err(err) => bridge.set_error_message(err),
+                    }
+                }
+                if aqw_secondary_btn(ui, s.btn_patch_file, false, 24.0).clicked() {
+                    output.gbot_dialog_request = Some(GbotDialogRequest::PickForPatch);
+                }
+            });
+        } else {
+            ui.add(
+                Label::new(
+                    RichText::new(s.empty_sync_audit)
+                        .size(11.5)
+                        .color(AqwPalette::TEXT_SECONDARY),
+                )
+                .wrap(),
+            );
+        }
+    });
 }
 
 fn show_crash_recovery_banner(
@@ -342,7 +446,8 @@ fn show_smart_bot_library_card(
             .iter()
             .map(|i| i.entry.clone())
             .collect();
-        let categories = collect_bot_pack_categories(&all_entries);
+        let mut categories = collect_bot_pack_categories(&all_entries);
+        categories.sort_by_key(|a| a.to_ascii_lowercase());
 
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
@@ -397,12 +502,24 @@ fn show_smart_bot_library_card(
             category: state.bot_pack_category_filter.clone(),
             status: state.bot_pack_status_filter,
         };
-        let matches: Vec<_> = state
+        let mut matches: Vec<_> = state
             .bot_pack_entries
             .iter()
             .filter(|item| item.entry.matches_filter(&filter))
             .cloned()
             .collect();
+        matches.sort_by(|a, b| {
+            a.entry
+                .category
+                .to_ascii_lowercase()
+                .cmp(&b.entry.category.to_ascii_lowercase())
+                .then_with(|| {
+                    a.entry
+                        .name
+                        .to_ascii_lowercase()
+                        .cmp(&b.entry.name.to_ascii_lowercase())
+                })
+        });
 
         if matches.is_empty() {
             let msg = if is_scanning {
@@ -419,8 +536,20 @@ fn show_smart_bot_library_card(
             .max_height(160.0)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
+                let mut last_cat: Option<String> = None;
                 for indexed in matches {
                     let e = &indexed.entry;
+                    if state.bot_pack_category_filter.is_none()
+                        && last_cat
+                            .as_deref()
+                            .is_none_or(|c| !c.eq_ignore_ascii_case(&e.category))
+                    {
+                        if last_cat.is_some() {
+                            ui.add_space(3.0);
+                        }
+                        section_header(ui, &e.category);
+                        last_cat = Some(e.category.clone());
+                    }
                     aqw_inset_box(ui, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing = vec2(6.0, 2.0);

@@ -1,0 +1,84 @@
+name: Bug Report / Lapor Bug
+description: Report a bug or crash in GrimForge (Windows or Android) / Laporkan bug atau crash di GrimForge
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please fill in the details below so we can reproduce and fix it quickly.
+        *(Terima kasih sudah melapor! Mohon isi detail di bawah agar bug bisa cepat direproduksi dan diperbaiki. Jangan sertakan password atau token akun AQW kamu.)*
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Which platform are you using? / Platform apa yang kamu pakai?
+      options:
+        - Windows (x64 Desktop)
+        - Android (arm64-v8a APK)
+        - macOS (Experimental)
+        - Linux (Experimental)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: GrimForge Version / Versi GrimForge
+      description: Check the About modal or Release tag (e.g. v1.0.0)
+      placeholder: "v1.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: os_device
+    attributes:
+      label: OS / Device Details (Optional)
+      description: e.g. Windows 11 24H2, or Xiaomi Poco F5 (Android 15)
+      placeholder: "Windows 11 / Android 15"
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened? / Apa yang terjadi?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce / Langkah Reproduksi
+      description: How can we trigger this bug?
+      value: |
+        1. Open GrimForge and log in
+        2. Go to panel '...'
+        3. Click '...'
+        4. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior / Perilaku yang Diharapkan
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or Logs (Optional)
+      description: Paste any error messages, screenshots, or console output here. Remember to redact your AQW username/credentials if needed.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission Checklist
+      options:
+        - label: I confirmed no AQW password or sensitive account credentials are included in this report.
+          required: true
+        - label: I checked that this bug is not already reported in open Issues.
+          required: true

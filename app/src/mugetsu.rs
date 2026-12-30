@@ -19,9 +19,9 @@ static TITLE_NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 pub fn window_title() -> String {
     let notes = TITLE_NOTES.lock().unwrap_or_else(|e| e.into_inner());
     if notes.is_empty() {
-        "Grimlite Ri".to_string()
+        "GrimForge".to_string()
     } else {
-        format!("Grimlite Ri – {}", notes.join(" · "))
+        format!("GrimForge – {}", notes.join(" · "))
     }
 }
 

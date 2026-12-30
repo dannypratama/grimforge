@@ -1,6 +1,6 @@
 # GrimForge — Landing Page Context Brief
 
-> **Tujuan dokumen ini:** Sumber konteks tunggal (*Single Source of Truth*) yang siap diberikan langsung ke agent/developer di project **GrimForge Landing Page Website** agar desain, copy, fitur, branding, warna, dan link download 100% akurat dan konsisten dengan aplikasi **GrimForge v0.11.0 (Windows & Android)**.
+> **Tujuan dokumen ini:** Sumber konteks tunggal (*Single Source of Truth*) yang siap diberikan langsung ke agent/developer di project **GrimForge Landing Page Website** agar desain, copy, fitur, branding, warna, dan link download 100% akurat dan konsisten dengan aplikasi **GrimForge v0.12.0 (Windows & Android)**.
 
 ---
 
@@ -9,11 +9,11 @@
 | Atribut | Nilai Resmi |
 | :--- | :--- |
 | **Nama Produk** | **GrimForge** |
-| **Versi Rilis Saat Ini** | `v0.11.0` (berbasis engine `Grimlite Ri v0.7.2` + `Ruffle AQW`) |
-| **Tagline (EN)** | *Native AQW Desktop Client & Deterministic Progression Companion* |
-| **Tagline (ID)** | *Klien Desktop AQW Native & Companion Progresi Deterministik* |
-| **One-liner Value Prop** | Main *AdventureQuest Worlds* tanpa Adobe Flash Player dengan Audit Akun 1-klik, Kalkulator Bahan Endgame, Solver Boost Stack, Smart Bot Library, dan Ultra War Room — 100% offline, native Rust, nol API key AI, open-source GPL-3.0. |
-| **Creator / Maintainer** | **Danny Pratama** (`@dannypratama` / `dansverine`) |
+| **Versi Rilis Saat Ini** | `v0.12.0` (berbasis engine `Grimlite Ri v0.7.2` + `Ruffle AQW`) |
+| **Tagline (EN)** | *Next-Generation AQW Client for Smarter Farming & Effortless Progression* |
+| **Tagline (ID)** | *Klien AQW Generasi Baru untuk Farming Lebih Cerdas & Progres Tanpa Ribet* |
+| **One-liner Value Prop** | Main *AdventureQuest Worlds* di Windows & Android tanpa Adobe Flash Player — dilengkapi Audit Akun 1-klik, Optimasi Loadout 5 Slot, 1-Klik Enhance All, Multi-Stage Bot Builder, Server Sniper, dan Ultra Boss War Room. 100% berjalan lokal, open-source GPL-3.0, kredensial langsung ke server resmi AQW. |
+| **Creator / Maintainer** | **Danny Pratama** (`@dannypratamaf`) |
 | **GitHub Repository** | `https://github.com/dannypratama/grimforge` |
 | **GitHub Releases (Download CTA)** | `https://github.com/dannypratama/grimforge/releases/latest` |
 | **Lisensi** | `GNU GPL-3.0-or-later` |
@@ -67,7 +67,7 @@ Salin file berikut ke folder `public/assets/` pada project Landing Page:
 
 ---
 
-## 3. Daftar Lengkap Fitur Unggulan (Up-to-Date v0.10.0)
+## 3. Daftar Lengkap Fitur Unggulan (Up-to-Date v0.12.0)
 
 Kelompokkan di Landing Page menjadi **6 Pilar Utama** agar mudah dipindai pengunjung:
 
@@ -82,27 +82,25 @@ Kelompokkan di Landing Page menjadi **6 Pilar Utama** agar mudah dipindai pengun
 - **Hard-Farm Material Calculator (14 Target Ikonik):** Hitung sisa bahan kurang (*NSoD, BLoD, VHL, LR, ArchMage, VDK, RGoW, Exalted Apotheosis, Dragon of Time, Chaos Avenger, SDKA, Valiance, Dauntless, Elysium*) lintas `Inventory + Bank` memakai normalisasi nama Wiki (`(0 AC)`, `(Merge)`, `(Legend)`).
 - **Collection Filters (`Non-Legend`, `AC Only`, `Non-Rare`, `Non-Seasonal`):** Otomatis menyelaraskan filter `Non-Legend` dengan status Membership akun live.
 
-### Pilar 3 — Smart Loadout Solver & Verified Auto-Enhancer
-- **Multiplicative Boost Stack Solver:** Menghitung kombinasi terbaik `max(dmgAll) × max(racial)` dan boost resource lintas Inventory + Bank (mis. `+51% dmgAll × +30% Polly Roger = +96.3%`).
-- **1-Click Prepare & Equip + Safe AC-Only Auto-Bank:** Otomatis ambil gear dari Bank, enhance slot terverifikasi, dan bersihkan slot tas hanya untuk item AC tidak terlindungi (class/pet/reagent favorit selalu aman).
-- **19 Forge Enhancements + Forge Protection Guard:** Rekomendasi resep *Standard → Awe → 19 Forge* per Class & Combat Mode (*Farm / Solo / Ultra*) — **tidak pernah** menimpa proc Forge kembali ke Standard/Awe.
+### Pilar 3 — Full 5-Slot Loadout Solver, 2025/2026 Forge BiS & 1-Click Enhance All *(v0.12)*
+- **Full 5-Slot Multi-Objective Stack Solver:** Mengoptimalkan **semua 5 slot sekaligus** (*Weapon, Armor, Helm, Cape, Pet*) agar target utama (mis. `+51% dmgAll × +30% racial`) tetap memaksimalkan bonus XP/CP/Rep/Gold di slot tersisa tanpa kompromi.
+- **1-Click Enhance All & Auto-Detected Forge:** Upgrade massal banyak Class atau Boost Gear tertinggal sekaligus dalam 1 klik; Enhancement Forge yang sudah terpasang di gear otomatis terdeteksi saat Sinkron.
+- **2025/2026 Forge BiS Meta + Forge Protection Guard:** Rekomendasi resep *Standard → Awe → 19 Forge* hasil riset meta terbaru per Class & Combat Mode (*Farm / Solo / Ultra*) — **tidak pernah** menimpa proc Forge kembali ke Standard/Awe.
 
-### Pilar 4 — Account-Aware Smart Bot Library & Engine Reliability *(v0.9)*
-- **Unified Smart Bot Library:** Indeks folder `.gbot` komunitas eksternal (tanpa mengubah file asli di disk), searchable lewat nama, map, drop, tag, dan Quest ID.
-- **Auto-Adapt to My Account:** Sisipkan class terbaik milik akun, rotasi skill optimal, dan Pre-Flight boost gear di memori saat load.
-- **Strict Validator 2.0, Normalizer & Smart Story Resume:** Hilangkan *silent-skip*, bersihkan sel palsu `"Blank"`, dan pangkas segmen story yang sudah selesai live sehingga bot story lanjut tepat di quest berikutnya.
-- **Bot Options Guard & Tiered Auto-Relogin:** Kunci preferensi user (*Provoke, LagKiller, HidePlayers, Animations, WalkSpeed, Server*) agar tidak ditimpa file bot; Auto-Relogin bertingkat (`Artix → Alteon → Yorumi → Any Available Server`) hanya aktif saat disconnect asli.
+### Pilar 4 — Account-Aware Smart Bot Library, Multi-Stage Builder v2 & Server Sniper *(v0.9–v0.12)*
+- **Bot Manager Default + Smart Bot Library:** Buka langsung ke Bot Manager (rapi di mode Compact maupun Wide); pindah ke Smart Bot untuk pustaka `.gbot` komunitas, Crash Recovery, Farm Monitor, dan Universal `.gbot` Patcher.
+- **Multi-Stage Mission Builder & AI Strategy v2:** Menyusun skrip `.gbot` utuh end-to-end (*Unbank awal → Quest Loop → BuyItem/Merge → StopWhenOwned*) yang otomatis menyesuaikan class, rotasi, dan boost akunmu.
+- **Strict Validator 2.0, Instant Options Guard & Server Sniper:** Hilangkan *silent-skip* & jebakan sel `"Blank"`, terapkan Lag Killer & Hide Players secara instan tanpa tertimpa bot, plus **Server Sniper** untuk auto-retry masuk server penuh (*Artix, Yorumi, dll.*) tiap 2,5 detik.
 - **Live Farm Monitor:** Pantau real-time Gold/jam, XP/jam, Kill/menit, drop rate empiris, estimasi kill 90% CDF, serta peringatan Near-Cap (Gold 90M+ / stack 95%+).
 
-### Pilar 5 — Ultra War Room & Multi-Tab Party Synergy
-- **Standalone Ultra War Room:** Komposisi meta 4 pemain, **Taunt Rotation Charts** multi-kolom (*Ultra Speaker, Gramiel, Ultra Dage, Champion Drakath*, dll.), cek stok *Scroll of Enrage / Tonic / Elixir*, dan tombol **1-Klik Copy LFG Callout**.
-- **Multi-Tab Maid Remake Push:** Jalankan beberapa tab akun sekaligus, bagi peran *Ultra Quartet* (`LOO / AP / SC / LR`), dan kirim konfigurasi **Maid Remake** langsung ke tab follower.
+### Pilar 5 — Ultra Boss Guide & Multi-Account Maid Synergy
+- **Ultra Boss Guide (Solo & Grup):** Komposisi meta 4 pemain multi-strategi, **Taunt Rotation Charts** multi-kolom (*Ultra Speaker, Gramiel, Ultra Dage, Champion Drakath*, dll.), cek stok *Scroll of Enrage / Tonic / Elixir*, dan tombol **1-Klik Copy LFG Callout**.
+- **Multi-Acc Maid Sync:** Jalankan beberapa tab akun sekaligus, bagi peran *Ultra Quartet* (`LOO / AP / SC / LR`), dan kirim konfigurasi **Maid Remake** langsung ke tab follower.
 
-### Pilar 6 — Power Tools, Bilingual Native UX & Update Safety *(v0.10)*
-- **Precision Fast Travel + Private Room Randomizer:** Jump langsung ke cell boss/NPC (`tercessuinotlim` Nulgath/Twins/Taro/Swindle, `timeinn r3`, dll.).
-- **Quest & Shop ID Lookup (`Live-Verified` vs `Advisory`) + Live Protocol Recorder:** Cari ID shop/quest dengan 1-klik *Load Shop / Accept Quest / Copy ID*; rekam shop/quest live untuk bukti terverifikasi.
-- **User-Friendly Packet Presets:** Kirim paket QoL & crafting aman (*Load Shop, Silent Bank Sync, Spellcraft Enrage/Decay, Alchemy*) dengan Room ID otomatis.
-- **Native AQW Left Rail Shell:** Mode **Compact (`480px`) / Wide (`760px`)** per panel, **Zen Mode (`Ctrl+F12`)**, **GrimForge Codex** (10 bab panduan interaktif di dalam app), bilingual live **`en-US` & `id-ID`**, serta **GitHub Release Update Notifier + SHA-256** (notify-only, bebas false-positive antivirus).
+### Pilar 6 — Categorized Tool Launcher, Android Parity & Keamanan Akun *(v0.12)*
+- **Categorized Tool Launcher + Loader Stepper:** Semua alat tersusun dalam kartu berkategori dengan deskripsi jelas (*Loaders dengan stepper ID `-/+`, Fast Travel, Smart Combat responsif, Lua Plugins, Hotkeys, Floating Keys, Accounts, Cosmetics, Logs*) plus Quick Jumps, Pencarian ID peka singkatan, dan Alat Pengembang terpisah.
+- **Unified Gameplay & Render + Android Light Mode:** Gabungan kontrol gameplay, grafis/FPS, dan wallpaper Lag Killer di satu tab; Android hadir dengan jeda pasca-login ringan, opsi *Light Mobile Sync*, dan dukungan penuh buka CharPage ke browser HP.
+- **Native AQW Shell & Bilingual Codex:** Mode **Compact (`480px`) / Wide (`760px`)**, **Zen Mode (`Ctrl+F12`)**, **14 Bab GrimForge Codex + 137 Kamus Singkatan**, bilingual live **`en-US` & `id-ID`**, serta **GitHub Release Notifier + SHA-256**.
 
 ---
 
@@ -117,18 +115,18 @@ Kelompokkan di Landing Page menjadi **6 Pilar Utama** agar mudah dipindai pengun
 
 ## 5. Blueprint Struktur Section Landing Page
 
-1. **Top Navbar (Sticky, Obsidian Glass):** Emblem + Wordmark Gold, Nav Links (*Features, Showcase, Roadmap, FAQ*), Language Toggle (`EN / ID` — opsional tapi sangat cocok dengan identitas bilingual GrimForge!), GitHub Star button, Primary Crimson CTA (**Download v0.10.0**).
+1. **Top Navbar (Sticky, Obsidian Glass):** Emblem + Wordmark Gold, Nav Links (*Features, Showcase, Roadmap, FAQ*), Language Toggle (`EN / ID`), GitHub Star button, Primary Crimson CTA (**Download v0.12.0**).
 2. **Hero Section:**
-   - Badge: `v0.10.0 · Windows x64 · Open-Source GPL-3.0`
+   - Badge: `v0.12.0 · Windows x64 & Android · Open-Source GPL-3.0`
    - Headline: *"Forge Your AQW Endgame — Faster, Smarter, Zero Flash."*
    - Subheadline ringkas + 2 CTA: **Download for Windows (`.zip`)** (Crimson) & **View on GitHub** (Gold-bordered Obsidian).
-   - Visual utama: Frame window `GrimForge.exe` berbingkai emas tipis (siapkan slot untuk screenshot asli: *Account Audit*, *Bot Manager*, *Ultra War Room*, *Hard-Farm Calculator*).
-3. **Trust Strip:** `Native Rust + Ruffle` · `Zero Flash Player` · `100% Offline & Free` · `Zero AI API Keys` · `EN / ID Bilingual` · `SHA-256 Verified`.
+   - Visual utama: Frame window `GrimForge.exe` berbingkai emas tipis (siapkan slot untuk screenshot asli: *Account Audit*, *Loadout 5-Slot*, *Bot Manager*, *Ultra Boss Guide*, *Tool Launcher*).
+3. **Trust Strip:** `Native Rust + Ruffle` · `Zero Flash Player` · `100% Local & Open-Source` · `Windows & Android` · `EN / ID Bilingual` · `SHA-256 Verified`.
 4. **Interactive Feature Showcase (Tab / Bento Grid):** 6 tab interaktif sesuai 6 Pilar di §3, masing-masing menampilkan preview/highlight konkret + daftar kapabilitas inti.
-5. **Deep-Dive Spotlight ("Built for Real AQW Grinders"):** 3 kartu perbandingan masalah vs solusi GrimForge (*"Stuck checking 500 Bank items?" → 1-Click Boost & Material Solver*, *"Public bots overwriting your settings?" → Validator 2.0 + Options Guard*, *"Messy Ultra Boss rooms?" → Ultra War Room + Taunt Charts*).
+5. **Deep-Dive Spotlight ("Built for Real AQW Grinders"):** 3 kartu perbandingan masalah vs solusi GrimForge (*"Stuck checking 500 Bank items?" → 5-Slot Boost Solver & 1-Click Enhance All*, *"Public bots overwriting your settings?" → Validator 2.0 + Instant Options Guard*, *"Messy Ultra Boss rooms?" → Ultra Boss Guide + Taunt Charts*).
 6. **Platform & Roadmap Strip:**
-   - **Windows x64 Desktop (`v0.10.0`)** — *Available Now* (Download + Quickstart 3 langkah: Extract → Run `GrimForge.exe` → Click Sync).
-   - **GrimForge Android (`v0.10.0` arm64-v8a APK)** — *Full Native Suite* (All 8 panels, Collapsible Touch Rail, SAF `.gbot` Pack Support, Foreground Keep-Alive, Side-by-side install `com.grimforge.client`).
+   - **Windows x64 Desktop (`v0.12.0`)** — *Available Now* (Download + Quickstart 3 langkah: Extract → Run `GrimForge.exe` → Click Sync).
+   - **GrimForge Android (`v0.12.0` arm64-v8a APK)** — *Full Native Suite* (All 8 panels, Collapsible Touch Rail, Light Mobile Sync, External CharPage Browser, SAF `.gbot` Pack Support, Side-by-side install `com.grimforge.client`).
    - **macOS / Linux** — *Build from Source* (link ke GitHub build instructions).
 7. **FAQ Section (Accordion Clean):**
    - Apakah butuh Adobe Flash Player? (Tidak, sudah tertanam Ruffle AQW).
@@ -143,7 +141,7 @@ Kelompokkan di Landing Page menjadi **6 Pilar Utama** agar mudah dipindai pengun
 
 Kamu bisa langsung paste prompt berikut saat membuka project website baru:
 
-> *"Build the official landing page for **GrimForge v0.10.0** (an open-source native Rust/Ruffle AdventureQuest Worlds desktop client & progression companion) using the full brand, color tokens, typography, features, and section architecture defined in `LANDING_PAGE_BRIEF.md`.*
+> *"Build the official landing page for **GrimForge v0.12.0** (an open-source native Rust/Ruffle AdventureQuest Worlds desktop & Android client + progression companion) using the full brand, color tokens, typography, features, and section architecture defined in `LANDING_PAGE_BRIEF.md`.*
 >
 > *Design direction: Authentic AQW Dark Obsidian & Forged Metallic Gold (`#0A0A0A` / `#1C1C1C` surfaces, `#C8962E` / `#F2D86B` metallic gold frames, `#B81A14 -> #8A0000` glossy crimson primary CTAs, `#33B5FF` cyan teleport accents, `#2EB84B` verified emerald). Strictly NO generic purple/blue AI SaaS gradients, NO cliché AI marketing buzzwords, and NO ASCII bracket icons (`[OK]`/`[ERR]`) — use crisp SVG icons.*
 >

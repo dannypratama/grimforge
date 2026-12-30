@@ -108,18 +108,18 @@ const CHAPTERS: &[CodexChapter] = &[
         category: CodexCategory::GettingStarted,
         title_en: "2. Desktop & Android Touch Controls",
         title_id: "2. Kontrol Desktop & Layar Sentuh Android",
-        keywords: "android mobile touch phone tablet rail collapse eco tab notch landscape portrait pin wider",
+        keywords: "android mobile touch phone tablet rail collapse eco tab notch landscape portrait pin wider browser charpage sniper light sync",
         bullets_en: &[
             "On Android, tap `<` at the top of the 74dp rail to collapse GrimForge into a compact edge handle for full-screen AQW play (a green dot glows whenever Bot, Maid, or Auto Attack is active).",
-            "Tap `T1`/`T2` on the mobile rail to switch accounts, add `+ Tab`, toggle `Eco` low-resource mode, or close background tabs without losing game focus.",
-            "Narrow screens automatically wrap tab bars and clamp dropdowns/toasts cleanly so nothing clips off-screen; landscape screens with extra width can still tap Wider for 2-column views.",
-            "Pin keeps the dock open while you click or tap inside the AQW game world. Unpin to let tapping the game auto-dismiss the panel.",
+            "Android includes a 4-second post-login grace window, skips heavy auto-CharPage fetches on login, supports opening CharPages and external AQW links in your phone browser, and offers Light Mobile Sync (manual sync only) in Options -> GrimForge.",
+            "Stuck on a full AQW server like Artix or Yorumi? Use Options -> Gameplay & Render -> Server Sniper on the login screen to retry joining automatically every 2.5s until a slot opens.",
+            "Pin keeps the dock open while you click or tap inside the AQW game world. Both Compact (480px) and Wide (760px) layouts adapt cleanly across Bot Manager, Smart Combat, and Builder.",
         ],
         bullets_id: &[
             "Di Android, ketuk `<` di bagian atas rail 74dp untuk melipat GrimForge menjadi handle tepi kecil agar layar AQW penuh (titik hijau menyala saat Bot, Maid, atau Auto Attack aktif).",
-            "Ketuk `T1`/`T2` di rail mobile untuk pindah akun, tambah `+ Tab`, aktifkan mode hemat `Eco`, atau tutup tab latar belakang tanpa mengganggu permainan.",
-            "Layar sempit otomatis membungkus tab bar dan membatasi lebar dropdown/toast agar tidak terpotong; layar landscape lebar tetap bisa memakai tombol Lebar untuk tampilan 2 kolom.",
-            "Pin menahan panel tetap terbuka saat kamu mengetuk area game AQW. Lepas Pin agar ketukan di layar game otomatis menutup panel.",
+            "Android kini memiliki jeda 4 detik pasca-login, melewati fetch CharPage berat saat awal masuk, mendukung buka CharPage/tautan AQW ke browser HP, dan menyediakan Mode Hemat Mobile (sinkron manual saja) di Opsi -> GrimForge.",
+            "Susah masuk server AQW penuh seperti Artix atau Yorumi? Gunakan Opsi -> Gameplay & Render -> Server Sniper di layar login untuk mencoba masuk otomatis tiap 2,5 detik sampai slot terbuka.",
+            "Pin menahan panel tetap terbuka saat kamu mengklik area game AQW. Tampilan Ringkas (480px) maupun Lebar (760px) kini rapi di Bot Manager, Smart Combat, dan Builder.",
         ],
         actions: &[CodexAction::SwitchPanel(
             RailPanel::Options,
@@ -133,18 +133,18 @@ const CHAPTERS: &[CodexChapter] = &[
         category: CodexCategory::ProgressionGear,
         title_en: "3. Enhancements & 19 Forge Roadmap (Incl. Ravenous & Hearty)",
         title_id: "3. Panduan Enhancement & 19 Forge (Termasuk Ravenous & Hearty)",
-        keywords: "enhancement forge awe lucky wizard valiance vim pneuma penitence acheron dauntless elysium ravenous hearty blacksmithing museum",
+        keywords: "enhancement forge awe lucky wizard valiance vim pneuma anima penitence acheron dauntless elysium ravenous hearty blacksmithing museum enhance all 5 slot loadout",
         bullets_en: &[
-            "Only 4 slots carry enhancements: Class, Weapon, Helm, and Cape. Armor and Pet hold boost tags without stats and swap freely.",
-            "Below Lv 50, stick to Standard enhancements (Lucky / Wizard). At Lv 50+, unlock Awe Enhancements at /join museum (Blade of Awe).",
-            "Unlock all 19 Forge Enhancements at /join forge: Blacksmithing Rank 4 opens Helm/Cape Forge (Vim, Pneuma, Anima, Examen, Vainglory, Penitence, Lament, Avarice, Absolution); Rank 10 opens Hearty, Valiance, Elysium, Dauntless, Acheron, Arcana's Concerto, and reworked Ravenous (Skill 3 execute with Consumed stacks).",
-            "Forge Protection Guard ensures Auto-Enhance never overwrites a Forge proc back to Standard or Awe. Mark unlocked procs in Options -> GrimForge.",
+            "Only 4 slots carry enhancements: Class, Weapon, Helm, and Cape. Loadout now optimizes all 5 boost slots together (Weapon, Armor, Helm, Cape, Pet) so your primary goal stacks with complementary XP/CP/Rep/Gold boosts automatically.",
+            "Below Lv 50, stick to Standard enhancements (Lucky / Wizard). At Lv 50+, unlock Awe Enhancements at /join museum (Blade of Awe). Use Enhance All in Loadout to batch-upgrade outdated classes or boost gear in 1 click.",
+            "Unlock all 19 Forge Enhancements at /join forge (updated for 2025/2026 BiS meta: Anima/Vim for physical DPS, Pneuma/Examen for casters, Valiance/Elysium/Dauntless/Ravenous for endgame weapons).",
+            "Forge Protection Guard prevents Auto-Enhance from overwriting any Forge proc. Forge already equipped on your gear is auto-detected on Sync, and you can toggle extra unlocks in Options -> GrimForge.",
         ],
         bullets_id: &[
-            "Hanya 4 slot yang memakai enhancement: Class, Weapon, Helm, dan Cape. Armor dan Pet murni boost/kosmetik sehingga bebas ditukar.",
-            "Di bawah Lv 50, pakai Standard (Lucky / Wizard). Mulai Lv 50+, buka Awe Enhancements di /join museum (Blade of Awe).",
-            "Buka seluruh 19 Forge Enhancements di /join forge: Blacksmithing Rank 4 membuka Helm/Cape Forge (Vim, Pneuma, Anima, Examen, Vainglory, Penitence, Lament, Avarice, Absolution); Rank 10 membuka Hearty, Valiance, Elysium, Dauntless, Acheron, Arcana's Concerto, dan Ravenous rework (proc Skill 3 execute + stack Consumed).",
-            "Forge Protection Guard memastikan Auto-Enhance tidak pernah menimpa proc Forge kembali ke Standard atau Awe. Tandai Forge yang terbuka di Opsi -> GrimForge.",
+            "Hanya 4 slot yang memakai enhancement: Class, Weapon, Helm, dan Cape. Loadout kini mengoptimalkan 5 slot boost sekaligus (Weapon, Armor, Helm, Cape, Pet) agar target utama tetap berpadu dengan boost XP/CP/Rep/Gold.",
+            "Di bawah Lv 50, pakai Standard (Lucky / Wizard). Mulai Lv 50+, buka Awe Enhancements di /join museum (Blade of Awe). Gunakan Enhance Semua di Loadout untuk memperbarui banyak class atau boost gear sekaligus dalam 1 klik.",
+            "Buka seluruh 19 Forge Enhancements di /join forge (diperbarui sesuai meta BiS 2025/2026: Anima/Vim untuk DPS fisik, Pneuma/Examen untuk caster, Valiance/Elysium/Dauntless/Ravenous untuk senjata endgame).",
+            "Forge Protection Guard mencegah Auto-Enhance menimpa proc Forge. Forge yang sudah terpasang di gear otomatis terdeteksi saat Sinkron, dan unlock tambahan bisa diatur di Opsi -> GrimForge.",
         ],
         actions: &[
             CodexAction::JoinMap("forge"),
@@ -393,16 +393,18 @@ const CHAPTERS: &[CodexChapter] = &[
         category: CodexCategory::AutomationTools,
         title_en: "13. Smart Bot Library, Story Resume & Engine Safety",
         title_id: "13. Pustaka Bot Pintar, Story Resume & Keamanan Engine",
-        keywords: "bot library gbot validator normalizer guard options relogin artix alteon yorumi story resume re-audit crash recovery",
+        keywords: "bot library gbot validator normalizer guard options relogin artix alteon yorumi story resume re-audit crash recovery patcher builder multi stage",
         bullets_en: &[
-            "Drop community .gbot packs into bots/community-pack/ (or choose a custom folder via Options -> GrimForge / Android SAF picker) to index, search, and load bots in 1 click without modifying originals on disk.",
-            "Auto-Adapt to My Account injects your best owned class, skill rotation, and Pre-Flight boost gear in memory before loading.",
-            "Smart Story Resume trims already-completed story segments via live server checks, Bot Options Guard locks your Provoke/LagKiller/HidePlayers/WalkSpeed/Server prefs, and Tiered Auto-Relogin triggers strictly on real disconnects.",
+            "Bot opens straight into Bot Manager by default. Switch to Smart Bot for Crash Recovery, Live Farm Monitor, Smart Bot Library, and the Universal .gbot Patcher.",
+            "Audit -> Builder and the AI Strategy Assistant now support multi-stage v2 .gbot compilation (startup Unbank, quest loops, BuyItem merge/shop steps, StopWhenOwned completion guards, and clean drops).",
+            "Auto-Adapt to My Account injects your best owned class, skill rotation, and Pre-Flight boost gear in memory before loading without modifying original .gbot files on disk.",
+            "Smart Story Resume trims completed story segments via live server checks, Bot Options Guard syncs live Gameplay toggles (including instant Lag Killer), and Tiered Auto-Relogin triggers strictly on real disconnects.",
         ],
         bullets_id: &[
-            "Taruh paket .gbot komunitas di bots/community-pack/ (atau pilih folder kustom di Opsi -> GrimForge / pemilih SAF Android) untuk mengindeks, mencari, dan memuat bot dalam 1 klik tanpa mengubah file asli.",
-            "Auto-Adaptasi ke Akun menyisipkan class terbaik milikmu, rotasi skill optimal, dan Pre-Flight boost gear di memori sebelum bot dimuat.",
-            "Smart Story Resume memangkas segmen story yang sudah tamat lewat cek server live, Bot Options Guard mengunci preferensi Provoke/LagKiller/HidePlayers/WalkSpeed/Server, dan Auto-Relogin Bertingkat hanya aktif saat disconnect asli.",
+            "Tab Bot kini langsung membuka Bot Manager sebagai tampilan utama. Pindah ke Smart Bot untuk Crash Recovery, Monitor Farm, Pustaka Bot Pintar, dan Patcher .gbot Universal.",
+            "Audit -> Builder dan Asisten Strategi AI kini mendukung kompilasi .gbot multi-tahap v2 (Unbank awal, loop quest, langkah beli/merge BuyItem, penjaga StopWhenOwned, serta drop rapi).",
+            "Auto-Adaptasi ke Akun menyisipkan class terbaik milikmu, rotasi skill optimal, dan Pre-Flight boost gear di memori sebelum bot dimuat tanpa mengubah file .gbot asli di disk.",
+            "Smart Story Resume memangkas segmen story yang sudah tamat lewat cek server live, Bot Options Guard menyinkronkan opsi Gameplay instan (termasuk Lag Killer), dan Auto-Relogin hanya aktif saat disconnect asli.",
         ],
         actions: &[
             CodexAction::SwitchPanel(RailPanel::Bot, "Open Bot Manager", "Buka Manajer Bot"),
@@ -418,17 +420,17 @@ const CHAPTERS: &[CodexChapter] = &[
         category: CodexCategory::AutomationTools,
         title_en: "14. Power Tools, Packet Presets, Recorder & AI Bridge",
         title_id: "14. Alat Lanjutan, Preset Packet, Recorder & Asisten AI",
-        keywords: "tools fast travel private room lookup shop quest id live verified advisory packet presets spellcraft alchemy protocol recorder ai bridge valencia codes update sha256",
+        keywords: "tools fast travel private room lookup shop quest id live verified advisory packet presets spellcraft alchemy protocol recorder ai bridge valencia codes update sha256 launcher loaders stepper ultra party",
         bullets_en: &[
-            "Tools -> Quick Jumps offers Precision Fast Travel to exact cells (Nulgath m12, Twins, Taro, Swindle, TimeInn r3) with optional Private Room + randomizer.",
-            "Tools -> ID Lookup now expands AQW acronyms (type LR, NSoD, SoE, 763) and marks entries Live-Verified vs Advisory. Enable Protocol Recorder to capture real ShopID, QuestID, and ProcID dumps.",
-            "Packets -> Presets sends safe QoL/crafting packets with your active Room ID pre-filled, and Audit -> Builder includes the zero-API-key AI Strategy Assistant (copy context to ChatGPT/Gemini/Claude, paste JSON back to compile safely).",
+            "Tools now opens as a categorized Tool Launcher with 1-line descriptions for every utility, plus collapsed Quick Jumps, acronym-aware ID Lookup, and Developer Tools (Live Protocol Recorder).",
+            "Tools -> Loaders includes -/+ sequential ID stepper buttons (great for stepping quest chains without retyping) and a Clear button that resets both filter text and grabbed results.",
+            "Options -> Gameplay & Render unifies gameplay toggles, 1-click presets, Server Sniper, and graphics/FPS/wallpaper settings in one place; Ultra & Party cleanly separates Ultra Boss Guide (for solo/group players) from Multi-Acc Maid.",
             "Visit Valencia in /join museum for free public codes (W1shb0n3, Oicu812, kickaxe, sirbuh, aprilfools). Check Options -> GrimForge for GitHub Release updates and official SHA-256 verification hashes.",
         ],
         bullets_id: &[
-            "Alat -> Fast Travel Cepat menyediakan teleport presisi ke cell tertentu (Nulgath m12, Twins, Taro, Swindle, TimeInn r3) lengkap dengan opsi Room Privat + acak.",
-            "Alat -> Pencarian ID kini mengenali singkatan AQW (ketik LR, NSoD, SoE, 763) dan menandai Live-Verified vs Advisory. Aktifkan Perekam Protokol untuk menangkap bukti ShopID, QuestID, dan ProcID.",
-            "Packet -> Preset mengirim paket utilitas/crafting aman dengan Room ID aktif otomatis, dan Audit -> Builder menyediakan Asisten Strategi AI tanpa API Key (salin konteks ke ChatGPT/Gemini/Claude, tempel JSON untuk disusun aman).",
+            "Alat kini terbuka sebagai Launcher Alat berkategori dengan deskripsi 1 baris untuk tiap fitur, dilengkapi Akses Cepat Map, Pencarian ID peka singkatan, dan Alat Pengembang (Perekam Protokol Live).",
+            "Alat -> Loader dilengkapi tombol stepper ID -/+ berurutan (praktis untuk rangkaian quest tanpa mengetik ulang) dan tombol Hapus yang mereset filter serta daftar hasil grab.",
+            "Opsi -> Gameplay & Render menyatukan toggle gameplay, preset 1-klik, Server Sniper, serta grafis/FPS/wallpaper di satu tempat; Ultra & Party memisahkan Panduan Ultra Boss dari Multi-Akun Maid secara jelas.",
             "Kunjungi Valencia di /join museum untuk kode gratis publik (W1shb0n3, Oicu812, kickaxe, sirbuh, aprilfools). Cek Opsi -> GrimForge untuk notifikasi rilis GitHub dan hash SHA-256 resmi.",
         ],
         actions: &[
@@ -631,7 +633,23 @@ pub fn show(
     }
 
     if show_glossary {
-        let entries = search_acronyms(&q, state.codex_acronym_category);
+        let mut entries = search_acronyms(&q, state.codex_acronym_category);
+        entries.sort_by(|a, b| {
+            a.category
+                .label()
+                .to_ascii_lowercase()
+                .cmp(&b.category.label().to_ascii_lowercase())
+                .then_with(|| {
+                    a.code
+                        .to_ascii_lowercase()
+                        .cmp(&b.code.to_ascii_lowercase())
+                })
+                .then_with(|| {
+                    a.expansion
+                        .to_ascii_lowercase()
+                        .cmp(&b.expansion.to_ascii_lowercase())
+                })
+        });
         if !entries.is_empty() || state.codex_category == Some(CodexCategory::ReferenceGlossary) {
             matched_any = true;
             section_header(ui, s.lbl_acronyms_dir);
@@ -682,7 +700,17 @@ pub fn show(
                             .max_height(max_h)
                             .show(ui, |ui| {
                                 ui.spacing_mut().item_spacing.y = 3.5;
-                                for entry in entries.iter().take(160) {
+                                let mut last_cat: Option<AcronymCategory> = None;
+                                for entry in entries.iter().take(300) {
+                                    if state.codex_acronym_category.is_none()
+                                        && last_cat != Some(entry.category)
+                                    {
+                                        if last_cat.is_some() {
+                                            ui.add_space(4.0);
+                                        }
+                                        section_header(ui, entry.category.label());
+                                        last_cat = Some(entry.category);
+                                    }
                                     ui.horizontal_wrapped(|ui| {
                                         ui.spacing_mut().item_spacing = vec2(5.0, 1.5);
                                         aqw_pill(ui, &entry.code, AqwPalette::GOLD_SOFT);

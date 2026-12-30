@@ -83,6 +83,22 @@ pub fn sync_user_prefs(bot: &Arc<Bot>, prefs: UserBotOptionPrefs) {
     state.user_prefs = prefs;
 }
 
+/// Synchronizes `GuardedFlashHost` immediately from `bot.options` whenever the user toggles
+/// live gameplay/render controls in either GrimForge Options or inline `GameOptionsWindow`,
+/// preventing the guard from silently reverting explicit user toggles (e.g. Lag Killer).
+pub fn sync_from_live_bot_options(bot: &Arc<Bot>) {
+    let live = bot.options.get();
+    let state_arc = shared_guard_state(bot);
+    let mut state = state_arc.lock();
+    state.user_prefs.provoke_monsters = live.provoke_monsters;
+    state.user_prefs.lag_killer = live.lag_killer;
+    state.user_prefs.hide_players = live.hide_players;
+    state.user_prefs.disable_animations = live.disable_animations;
+    state.user_prefs.walk_speed_enabled = live.walk_speed_enabled;
+    state.user_prefs.walk_speed = live.walk_speed.clamp(1, 99);
+    state.effective_skip_cutscenes = Some(live.skip_cutscenes);
+}
+
 /// Updates the runtime guard after a `.gbot` passes through `prepare_gbot_for_engine`.
 pub fn record_bot_loaded(bot: &Arc<Bot>, guard: &AppliedOptionsGuard) {
     let state_arc = shared_guard_state(bot);
@@ -325,10 +341,15 @@ impl GuardedFlashHost {
                 }
             }
             "setLagKiller" => {
+                // Always allow Low Resource Mode / Eco mode to engage Lag Killer.
+                let low_res = self
+                    .bot
+                    .upgrade()
+                    .is_some_and(|b| b.options.is_low_resource_mode());
                 let val = {
                     let st = self.state.lock();
                     if st.guard_enabled {
-                        st.user_prefs.lag_killer
+                        st.user_prefs.lag_killer || low_res
                     } else {
                         return self.inner.call(name, args);
                     }

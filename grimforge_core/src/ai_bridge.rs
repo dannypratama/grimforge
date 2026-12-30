@@ -126,17 +126,42 @@ pub fn export_ai_context_prompt_with_goal(
 {mission_ids}
 
 ### Task
-Recommend the single highest-ROI next farming or progression mission for this account right now (honoring Player Goal above if provided).
-Respond ONLY with a single JSON code block matching this exact schema (choose EITHER `missionId` from the list above OR a `customMission` with safe `ensureMap`, `ensureCell`, `kill`, `killFor`, `acceptQuest`, `completeQuest`, `mapItem`, `rest` steps):
+Design a **COMPLETE, END-TO-END multi-stage farming plan** to achieve the Player Goal above (or the highest-ROI progression goal if no goal was typed).
+- Do **NOT** output a lazy 1-step snippet! If the goal requires multiple maps, reagents, quests, map items, or shop purchases, include **ALL** stages in `customMission.steps` (using `unbank`, `ensureMap`, `ensureCell`, `acceptQuest`, `killFor`, `kill`, `mapItem`, `completeQuest`, `buyItem`, `stopWhenOwned`, `rest`), put repeatable quest IDs in `quests` (auto-accepted & auto-turned-in in-combat), put all needed drops in `drops` & `unbankItems`, and set `stopWhenTargetOwned: true` when farming a specific target item.
+- Only use `missionId` (without `customMission`) if one of the built-in mission IDs above already covers the ENTIRE Player Goal.
+- Respond ONLY with a single JSON code block matching this exact schema:
 
 ```json
 {{
-  "schemaVersion": 1,
-  "summary": "1-2 sentences explaining why this is the best next step for this account",
+  "schemaVersion": 2,
+  "summary": "1-2 sentences explaining the full end-to-end farming plan",
   "recommendedClass": "Exact name of a class this account OWNS (or omit for auto)",
   "recommendedPreset": "all | undead | dragonkin | chaos | elemental | human | exp_cp | rep | gold",
   "recommendedRole": "farm | solo | support",
-  "missionId": "optional built-in missionId from the list above",
+  "missionId": "optional built-in missionId ONLY if it covers the entire goal",
+  "customMission": {{
+    "schemaVersion": 2,
+    "id": "custom-goal-slug",
+    "name": "Full Goal Name",
+    "description": "End-to-end multi-stage farming bot",
+    "role": "farm",
+    "recommendedPreset": "all",
+    "targetItems": ["Final Target Item"],
+    "map": "firstmap",
+    "cell": "Enter",
+    "pad": "Spawn",
+    "quests": [1234],
+    "drops": ["Reagent A", "Reagent B", "Final Target Item"],
+    "unbankItems": ["Reagent A", "Reagent B"],
+    "stopWhenTargetOwned": true,
+    "steps": [
+      {{ "type": "ensureMap", "map": "firstmap", "cell": "r2", "pad": "Left" }},
+      {{ "type": "killFor", "monster": "*", "itemName": "Reagent A", "quantity": "20", "isTemp": false }},
+      {{ "type": "ensureMap", "map": "secondmap", "cell": "Boss", "pad": "Left" }},
+      {{ "type": "killFor", "monster": "Boss Name", "itemName": "Reagent B", "quantity": "5", "isTemp": false }},
+      {{ "type": "completeQuest", "questId": 1234 }}
+    ]
+  }},
   "notes": ["short practical tip 1", "short practical tip 2"]
 }}
 ```"#,
@@ -227,9 +252,9 @@ pub fn parse_and_compile_ai_plan(
         CoreError::InvalidMissionSpec(format!("Invalid AI Strategy Plan JSON: {err}"))
     })?;
 
-    if plan.schema_version != 1 {
+    if plan.schema_version != 1 && plan.schema_version != 2 {
         return Err(CoreError::InvalidMissionSpec(format!(
-            "Unsupported AI plan schemaVersion {} (expected 1).",
+            "Unsupported AI plan schemaVersion {} (expected 1 or 2).",
             plan.schema_version
         )));
     }

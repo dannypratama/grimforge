@@ -454,18 +454,21 @@ fn is_safe_to_auto_equip(item: &NormalizedItem, reference_level: u16, max_delta:
 }
 
 fn relevant_dimensions(spec: PresetSpec) -> Vec<BoostCategory> {
+    // Full-5-Slot Multi-Objective Stacking: always consider all complementary boost dimensions
+    // so Armor, Helm, Cape, and Pet fill in max XP/CP/Rep/Gold/Damage stacks alongside the primary goal.
     let mut dims = vec![BoostCategory::DmgAll];
     if let Some(race) = spec.race {
         dims.push(race);
     }
-    match spec.resource {
-        Some(ResourceTarget::ExpCp) => {
-            dims.push(BoostCategory::Exp);
-            dims.push(BoostCategory::Cp);
+    for extra in [
+        BoostCategory::Exp,
+        BoostCategory::Cp,
+        BoostCategory::Rep,
+        BoostCategory::Gold,
+    ] {
+        if !dims.contains(&extra) {
+            dims.push(extra);
         }
-        Some(ResourceTarget::Rep) => dims.push(BoostCategory::Rep),
-        Some(ResourceTarget::Gold) => dims.push(BoostCategory::Gold),
-        None => {}
     }
     dims
 }
@@ -560,8 +563,8 @@ fn prune_slot_candidates<'a>(
     });
 
     // Guarantee the strongest candidate for every active boost dimension survives pruning
-    // (e.g., a +51% dmgAll weapon stored in Bank cannot be evicted by 8 Inventory items).
-    let mut kept: Vec<&'a NormalizedItem> = Vec::with_capacity(pareto.len().min(8));
+    // while keeping per-slot breadth bounded (<= 6) so 5-slot combinations stay instant on mobile.
+    let mut kept: Vec<&'a NormalizedItem> = Vec::with_capacity(pareto.len().min(6));
     for dim in dims {
         if let Some(&best_for_dim) = pareto
             .iter()
@@ -579,7 +582,7 @@ fn prune_slot_candidates<'a>(
         }
     }
     for item in pareto {
-        if kept.len() >= 8 {
+        if kept.len() >= 6 {
             break;
         }
         if !kept.iter().any(|&k| std::ptr::eq(k, item)) {
@@ -652,11 +655,12 @@ fn evaluate_combo(
     }
 
     let damage = ((dmg_all * racial) * 1_000_000.0).round() / 1_000_000.0;
+    let resource_stack = ((exp - 1.0) + (cp - 1.0) + (rep - 1.0) + (gold - 1.0)).max(0.0);
     let (primary, secondary) = match spec.resource {
-        Some(ResourceTarget::ExpCp) => ((exp + cp) / 2.0, damage),
-        Some(ResourceTarget::Rep) => (rep, damage),
-        Some(ResourceTarget::Gold) => (gold, damage),
-        None => (damage, 0.0),
+        Some(ResourceTarget::ExpCp) => ((exp + cp) / 2.0, damage + resource_stack * 0.1),
+        Some(ResourceTarget::Rep) => (rep, damage + resource_stack * 0.1),
+        Some(ResourceTarget::Gold) => (gold, damage + resource_stack * 0.1),
+        None => (damage, resource_stack),
     };
 
     ComboEval {

@@ -639,6 +639,41 @@ pub enum MissionStep {
         #[serde(default = "default_true")]
         full: bool,
     },
+    Unbank {
+        #[serde(rename = "itemName")]
+        item_name: String,
+    },
+    #[serde(rename = "buyItem")]
+    BuyItem {
+        #[serde(rename = "shopId")]
+        shop_id: u32,
+        #[serde(rename = "itemName")]
+        item_name: String,
+        #[serde(default = "default_buy_qty")]
+        quantity: u32,
+    },
+    #[serde(rename = "stopWhenOwned")]
+    StopWhenOwned {
+        #[serde(rename = "itemName")]
+        item_name: String,
+        #[serde(default = "default_qty_one_str")]
+        quantity: String,
+    },
+    Label {
+        name: String,
+    },
+    #[serde(rename = "gotoLabel")]
+    GotoLabel {
+        label: String,
+    },
+}
+
+const fn default_buy_qty() -> u32 {
+    1
+}
+
+fn default_qty_one_str() -> String {
+    "1".to_string()
 }
 
 #[derive(
@@ -684,14 +719,21 @@ impl MissionCategory {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MissionSpec {
+    #[serde(default = "default_mission_schema_version")]
     pub schema_version: u32,
+    #[serde(default = "default_mission_id")]
     pub id: String,
+    #[serde(default = "default_mission_name")]
     pub name: String,
     #[serde(default)]
     pub category: MissionCategory,
+    #[serde(default)]
     pub description: String,
+    #[serde(default = "default_mission_provenance")]
     pub provenance: Provenance,
+    #[serde(default = "default_mission_role")]
     pub role: RoleKey,
+    #[serde(default = "default_mission_preset")]
     pub recommended_preset: PresetKey,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_level: Option<u16>,
@@ -708,7 +750,42 @@ pub struct MissionSpec {
     pub quests: Vec<u32>,
     #[serde(default)]
     pub drops: Vec<String>,
+    #[serde(default)]
+    pub unbank_items: Vec<String>,
+    #[serde(default)]
+    pub stop_when_target_owned: bool,
+    #[serde(default)]
+    pub exit_combat_before_quest: bool,
     pub steps: Vec<MissionStep>,
+}
+
+const fn default_mission_schema_version() -> u32 {
+    2
+}
+
+fn default_mission_id() -> String {
+    "custom-ai-mission".to_string()
+}
+
+fn default_mission_name() -> String {
+    "Custom Multi-Stage Mission".to_string()
+}
+
+fn default_mission_provenance() -> Provenance {
+    Provenance {
+        verified: false,
+        source: ProvenanceSource::Wiki,
+        verified_at: "2026-12-31".to_string(),
+        notes: Some("Generated via GrimForge Mission Builder v2".to_string()),
+    }
+}
+
+const fn default_mission_role() -> RoleKey {
+    RoleKey::Farm
+}
+
+const fn default_mission_preset() -> PresetKey {
+    PresetKey::All
 }
 
 /// Single verified drop-rate entry from `data/drop-rates.json` (`OSS-02`).

@@ -131,13 +131,14 @@ pub fn show(
             } else {
                 state.preferences.preferred_server.as_str()
             };
+            let unlocked_forge_count = data.enhancements.unlocked_forge.len();
             ui.label(
                 RichText::new(format!(
                     "{} {}  ·  {}: {}/19  ·  {}: {}",
                     s.lbl_preferred_server,
                     server,
                     s.lbl_forge_short,
-                    state.preferences.unlocked_forge.len(),
+                    unlocked_forge_count,
                     s.lbl_pinned_short,
                     state.preferences.pinned_items.len(),
                 ))
@@ -280,13 +281,19 @@ pub fn show(
             aqw_card(ui, |ui| {
                 if let Some(preset) = active_preset {
                     let m = preset.effective_multipliers;
+                    ui.label(
+                        RichText::new(s.lbl_five_slot_stack)
+                            .size(10.5)
+                            .color(AqwPalette::TEXT_MUTED),
+                    );
                     kv_row(
                         ui,
                         s.lbl_effective_stack,
                         &format!(
-                            "DMG {} | XP {} | Rep {} | Gold {}",
+                            "DMG {} | XP {} | CP {} | Rep {} | Gold {}",
                             fmt_pct(m.damage),
                             fmt_pct(m.exp),
+                            fmt_pct(m.cp),
                             fmt_pct(m.rep),
                             fmt_pct(m.gold)
                         ),
@@ -450,11 +457,43 @@ pub fn show(
                 }
             });
 
-            // Boost gear needing enhancement (1-click Unbank -> Auto-Enhance or Open Shop)
+            // Boost gear needing enhancement (1-click Enhance All or per-item Enhance / Open Shop)
             if !data.loadouts.needs_enhancement_first.is_empty() {
                 section_header(ui, s.sec_blocked_gear);
                 aqw_card(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 5.0;
+                    let batch_boost_steps: Vec<_> = data
+                        .loadouts
+                        .needs_enhancement_first
+                        .iter()
+                        .filter(|item| item.verified && item.shop_id.is_some())
+                        .map(|item| item.to_enhancement_step())
+                        .collect();
+                    if batch_boost_steps.len() >= 2 && catalog.is_some() {
+                        let est_gold: i64 = batch_boost_steps
+                            .iter()
+                            .filter_map(|st| st.estimated_gold)
+                            .sum();
+                        let btn_lbl = format!(
+                            "{} ({}, ~{}g)",
+                            s.btn_enhance_all,
+                            batch_boost_steps.len(),
+                            est_gold
+                        );
+                        ui.add_enabled_ui(!busy, |ui| {
+                            if aqw_primary_btn(ui, &btn_lbl, 23.0).clicked() {
+                                actions::enhance_batch_items(
+                                    ctx,
+                                    bot,
+                                    catalog,
+                                    bridge,
+                                    state,
+                                    data,
+                                    batch_boost_steps,
+                                );
+                            }
+                        });
+                    }
                     for item in data.loadouts.needs_enhancement_first.iter().take(6) {
                         let loc = loc_name(item.location, s);
                         aqw_inset_box(ui, |ui| {
@@ -606,7 +645,28 @@ pub fn show(
                     );
                 } else {
                     ui.spacing_mut().item_spacing.y = 5.0;
-                    for upg in &data.enhancements.locked_forge_upgrades {
+                    let mut sorted_upgrades: Vec<_> =
+                        data.enhancements.locked_forge_upgrades.iter().collect();
+                    sorted_upgrades.sort_by(|a, b| {
+                        enh_slot_name(a.slot)
+                            .to_ascii_lowercase()
+                            .cmp(&enh_slot_name(b.slot).to_ascii_lowercase())
+                            .then_with(|| {
+                                a.enhancement
+                                    .to_ascii_lowercase()
+                                    .cmp(&b.enhancement.to_ascii_lowercase())
+                            })
+                    });
+                    let mut last_slot: Option<&str> = None;
+                    for upg in sorted_upgrades {
+                        let slot_lbl = enh_slot_name(upg.slot);
+                        if last_slot != Some(slot_lbl) {
+                            if last_slot.is_some() {
+                                ui.add_space(3.0);
+                            }
+                            section_header(ui, slot_lbl);
+                            last_slot = Some(slot_lbl);
+                        }
                         aqw_inset_box(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
                             kv_row(
@@ -628,12 +688,51 @@ pub fn show(
                 }
             });
 
-            // Owned Classes Behind on Enhancement (1-click Unbank -> Enhance)
+            // Owned Classes Behind on Enhancement (1-click Enhance All or per-class Enhance)
             if !data.enhancements.outdated_owned_classes.is_empty() {
                 section_header(ui, s.sec_outdated_classes);
                 aqw_card(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 5.0;
-                    for cls in &data.enhancements.outdated_owned_classes {
+                    let batch_class_steps: Vec<_> = data
+                        .enhancements
+                        .outdated_owned_classes
+                        .iter()
+                        .filter(|cls| cls.verified && cls.shop_id.is_some())
+                        .map(|cls| cls.to_enhancement_step())
+                        .collect();
+                    if batch_class_steps.len() >= 2 && catalog.is_some() {
+                        let est_gold: i64 = batch_class_steps
+                            .iter()
+                            .filter_map(|st| st.estimated_gold)
+                            .sum();
+                        let btn_lbl = format!(
+                            "{} ({}, ~{}g)",
+                            s.btn_enhance_all,
+                            batch_class_steps.len(),
+                            est_gold
+                        );
+                        ui.add_enabled_ui(!busy, |ui| {
+                            if aqw_primary_btn(ui, &btn_lbl, 23.0).clicked() {
+                                actions::enhance_batch_items(
+                                    ctx,
+                                    bot,
+                                    catalog,
+                                    bridge,
+                                    state,
+                                    data,
+                                    batch_class_steps,
+                                );
+                            }
+                        });
+                    }
+                    let mut sorted_outdated: Vec<_> =
+                        data.enhancements.outdated_owned_classes.iter().collect();
+                    sorted_outdated.sort_by(|a, b| {
+                        a.name
+                            .to_ascii_lowercase()
+                            .cmp(&b.name.to_ascii_lowercase())
+                    });
+                    for cls in sorted_outdated {
                         let loc = loc_name(cls.location, s);
                         aqw_inset_box(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 3.0;

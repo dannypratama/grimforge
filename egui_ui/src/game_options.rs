@@ -19,6 +19,8 @@ pub struct GameOptionsWindow {
     mobile_perf: Option<Arc<MobilePerfState>>,
     desktop_interp: Option<Arc<DesktopInterpolationBridge>>,
     pending_restart_api: Option<MobileGraphicsApi>,
+    on_options_changed: Option<Arc<dyn Fn() + Send + Sync>>,
+    render_only_mode: bool,
 }
 
 impl GameOptionsWindow {
@@ -30,7 +32,17 @@ impl GameOptionsWindow {
             mobile_perf: None,
             desktop_interp: None,
             pending_restart_api: None,
+            on_options_changed: None,
+            render_only_mode: false,
         }
+    }
+
+    pub fn set_options_changed_hook(&mut self, hook: Option<Arc<dyn Fn() + Send + Sync>>) {
+        self.on_options_changed = hook;
+    }
+
+    pub fn set_render_only_mode(&mut self, render_only: bool) {
+        self.render_only_mode = render_only;
     }
 
     pub fn has_modal_open(&self) -> bool {
@@ -90,6 +102,7 @@ impl GameOptionsWindow {
                         ui.spacing_mut().button_padding = egui::vec2(5.0, 2.0);
                         ui.spacing_mut().interact_size.y = 20.0;
 
+                        if !self.render_only_mode {
                         theme::card(ui, "Gameplay", |ui| {
                             ui.columns(2, |cols| {
                                 cols[0].spacing_mut().item_spacing.y = 4.0;
@@ -214,6 +227,7 @@ impl GameOptionsWindow {
                         });
 
                         ui.add_space(5.0);
+                        }
 
                         theme::card(ui, "Low Resource Mode", |ui| {
                             let low_res = self.bot.options.is_low_resource_mode();
@@ -631,6 +645,9 @@ impl GameOptionsWindow {
 
         if changed {
             self.bot.apply_live_options(opts);
+            if let Some(ref hook) = self.on_options_changed {
+                hook();
+            }
         }
         self.open = open;
     }
@@ -680,7 +697,7 @@ impl GameOptionsWindow {
                         ui.add_space(4.0);
                         ui.label(
                             RichText::new(
-                                "Grimlite Ri needs to restart to initialize the new graphics backend.",
+                                "GrimForge needs to restart to initialize the new graphics backend.",
                             )
                             .color(theme::Palette::TEXT_PRIMARY),
                         );

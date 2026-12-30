@@ -4,6 +4,7 @@
 //! `Ultra War Room` works standalone for a single account (never gated on `>= 2` tabs) and adapts
 //! cleanly between Compact (`480px`) and Wide (`760px`) 2-column layouts.
 
+use crate::ShellOutput;
 use crate::actions;
 use crate::bridge::{AccountAnalysis, FlashBridge, ToastLevel};
 use crate::i18n::{Locale, Strings};
@@ -14,16 +15,14 @@ use crate::theme::{
     aqw_primary_btn, aqw_secondary_btn, aqw_tab_bar, help_tooltip, kv_row, responsive_two_columns,
     section_header,
 };
-use crate::{GbotDialogRequest, ShellOutput};
 use egui::{
     Color32, Context, CornerRadius, Grid, Label, Margin, RichText, ScrollArea, Stroke, Ui, vec2,
 };
 use grimforge_core::{
     BotAdaptContext, ConsumableStockStatus, GameCatalog, LfgCalloutInput, NormalizedSnapshot,
-    PresetKey, RoleKey, TaskCadence, TauntCueKind, UltraBossEntry,
-    detect_default_filled_slots_for_slots, evaluate_ultra_consumables_for_comp,
-    format_lfg_callout_for_comp, patch_gbot, plan_synergy, plan_synergy_for_ultra_slots,
-    resolve_ultra_variant,
+    TaskCadence, TauntCueKind, UltraBossEntry, detect_default_filled_slots_for_slots,
+    evaluate_ultra_consumables_for_comp, format_lfg_callout_for_comp, patch_gbot, plan_synergy,
+    plan_synergy_for_ultra_slots, resolve_ultra_variant,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -77,13 +76,24 @@ pub fn show(
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    // Responsive 2-Tab switcher: Ultra War Room (works for 1 account) | Synergy & Patcher
+    // Responsive 2-Tab switcher: Ultra Boss Guide (works for 1 account) | Multi-Acc Maid
     let party_tabs = [
         (PartySubTab::UltraWarRoom, s.tab_party_war_room),
         (PartySubTab::SynergyPatcher, s.tab_party_synergy),
     ];
     aqw_tab_bar(ui, &party_tabs, &mut state.party_sub_tab, 25.0);
 
+    ui.add_space(4.0);
+    aqw_inset_box(ui, |ui| {
+        ui.add(
+            Label::new(
+                RichText::new(s.msg_party_intro)
+                    .size(10.5)
+                    .color(AqwPalette::TEXT_SECONDARY),
+            )
+            .wrap(),
+        );
+    });
     ui.add_space(4.0);
 
     match state.party_sub_tab {
@@ -93,15 +103,11 @@ pub fn show(
             );
         }
         PartySubTab::SynergyPatcher => {
-            show_synergy_and_patcher(
+            show_multi_acc_maid_synergy(
                 ui,
-                bot,
                 catalog.map(Arc::as_ref),
-                bridge,
-                analysis,
                 all_tab_snapshots,
                 state,
-                wide_mode,
                 s,
                 output,
             );
@@ -195,14 +201,40 @@ fn show_ultra_war_room(
                 &ultra.name,
                 (ui.available_width() - join_est - 12.0).clamp(150.0, 360.0),
                 |ui| {
-                    for entry in &cat.ultras.ultras {
-                        let cadence_tag = match entry.cadence {
-                            TaskCadence::Daily => s.lbl_daily,
-                            TaskCadence::Weekly => s.lbl_weekly,
-                        };
-                        let label = format!("{cadence_tag} · {}", entry.name);
+                    let cadence_rank = |c: TaskCadence| match c {
+                        TaskCadence::Daily => 0u8,
+                        TaskCadence::Weekly => 1u8,
+                    };
+                    let mut sorted_ultras: Vec<_> = cat.ultras.ultras.iter().collect();
+                    sorted_ultras.sort_by(|a, b| {
+                        cadence_rank(a.cadence)
+                            .cmp(&cadence_rank(b.cadence))
+                            .then_with(|| {
+                                a.name
+                                    .to_ascii_lowercase()
+                                    .cmp(&b.name.to_ascii_lowercase())
+                            })
+                    });
+                    let mut last_cadence: Option<TaskCadence> = None;
+                    for entry in sorted_ultras {
+                        if last_cadence != Some(entry.cadence) {
+                            if last_cadence.is_some() {
+                                ui.separator();
+                            }
+                            let hdr = match entry.cadence {
+                                TaskCadence::Daily => s.lbl_daily,
+                                TaskCadence::Weekly => s.lbl_weekly,
+                            };
+                            ui.label(
+                                RichText::new(hdr)
+                                    .size(10.0)
+                                    .strong()
+                                    .color(AqwPalette::GOLD_SOFT),
+                            );
+                            last_cadence = Some(entry.cadence);
+                        }
                         let selected = entry.id == state.selected_ultra_id;
-                        if ui.selectable_label(selected, label).clicked() {
+                        if ui.selectable_label(selected, &entry.name).clicked() {
                             state.selected_ultra_id = entry.id.clone();
                             if state.selected_ultra_id != prev_id {
                                 state.selected_taunt_chart_idx = 0;
@@ -668,291 +700,191 @@ fn show_ultra_war_room(
     });
 }
 
-#[allow(clippy::too_many_arguments)]
-fn show_synergy_and_patcher(
+fn show_multi_acc_maid_synergy(
     ui: &mut Ui,
-    bot: &Arc<Bot>,
     catalog: Option<&GameCatalog>,
-    bridge: &FlashBridge,
-    analysis: Option<&AccountAnalysis>,
     all_tab_snapshots: &[Arc<NormalizedSnapshot>],
     state: &mut PanelState,
-    wide_mode: bool,
     s: &Strings,
     output: &mut ShellOutput,
 ) {
-    responsive_two_columns(ui, wide_mode, |ui, col| {
-        if col == 0 {
-            // Section 1: Universal .gbot Patcher
-            section_header(ui, s.sec_gbot_patcher);
-            aqw_card(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                    for (role, label) in [
-                        (RoleKey::Farm, s.role_farm),
-                        (RoleKey::Solo, s.role_solo),
-                        (RoleKey::Support, s.role_support),
-                    ] {
-                        if aqw_secondary_btn(ui, label, state.patch_role == role, 22.0).clicked() {
-                            state.patch_role = role;
-                        }
-                    }
-                });
+    // Multi-Account Synergy (Maid Coordinator)
+    section_header(ui, s.sec_party_synergy);
+    aqw_card(ui, |ui| {
+        let Some(cat) = catalog else {
+            ui.label(RichText::new(s.catalog_error).color(AqwPalette::DANGER_RED));
+            return;
+        };
 
-                ui.add_space(4.0);
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                    for (preset, label) in [
-                        (PresetKey::All, s.goal_all_damage),
-                        (PresetKey::Undead, "Undead"),
-                        (PresetKey::Dragonkin, "Dragonkin"),
-                        (PresetKey::Chaos, "Chaos"),
-                        (PresetKey::Elemental, "Elemental"),
-                        (PresetKey::Human, "Human"),
-                        (PresetKey::ExpCp, s.goal_xp_cp),
-                        (PresetKey::Rep, s.goal_reputation),
-                        (PresetKey::Gold, s.goal_gold),
-                    ] {
-                        if aqw_secondary_btn(ui, label, state.patch_preset == preset, 22.0)
-                            .clicked()
-                        {
-                            state.patch_preset = preset;
-                        }
-                    }
-                });
+        if all_tab_snapshots.len() < 2 {
+            ui.add(
+                Label::new(
+                    RichText::new(s.empty_party_sync)
+                        .size(12.0)
+                        .color(AqwPalette::TEXT_SECONDARY),
+                )
+                .wrap(),
+            );
+            ui.add_space(4.0);
+            if aqw_secondary_btn(ui, s.title_maid, false, 24.0).clicked() {
+                output.switch_panel = Some(RailPanel::Maid);
+            }
+            return;
+        }
 
-                ui.add_space(4.0);
-                aqw_checkbox(
+        let active_ultra = cat
+            .ultras
+            .ultras
+            .iter()
+            .find(|u| u.id == state.selected_ultra_id)
+            .or_else(|| cat.ultras.ultras.first());
+        let active_variant_id =
+            active_ultra.and_then(|u| state.selected_ultra_variants.get(&u.id).map(String::as_str));
+        let active_comp = active_ultra.map(|u| resolve_ultra_variant(u, active_variant_id));
+
+        if let (Some(u), Some(comp)) = (active_ultra, &active_comp) {
+            aqw_checkbox(
+                ui,
+                &mut state.synergy_match_active_ultra,
+                s.opt_match_active_ultra,
+            );
+            if state.synergy_match_active_ultra {
+                ui.label(
+                    RichText::new(format!("{} · {}", u.name, comp.variant_name))
+                        .size(10.5)
+                        .color(AqwPalette::GOLD_SOFT),
+                );
+            }
+            ui.add_space(4.0);
+        }
+
+        let strategy_key = if state.synergy_match_active_ultra {
+            active_ultra
+                .zip(active_comp.as_ref())
+                .map(|(u, c)| format!("{}::{}", u.id, c.variant_id.unwrap_or("default")))
+                .unwrap_or_default()
+        } else {
+            "standard".to_string()
+        };
+        let mut cache_key: Vec<(String, String)> = all_tab_snapshots
+            .iter()
+            .map(|snap| (snap.username.clone(), snap.captured_at.clone()))
+            .collect();
+        cache_key.push(("__ultra_strategy__".to_string(), strategy_key));
+        let needs_recompute = state
+            .cached_synergy
+            .as_ref()
+            .is_none_or(|(key, _)| *key != cache_key);
+        let plan_result = if needs_recompute {
+            let owned_snaps: Vec<NormalizedSnapshot> =
+                all_tab_snapshots.iter().map(|s| (**s).clone()).collect();
+            let computed = if state.synergy_match_active_ultra
+                && let Some(comp) = active_comp.as_ref()
+            {
+                plan_synergy_for_ultra_slots(&owned_snaps, cat, comp.slots)
+            } else {
+                plan_synergy(&owned_snaps, cat)
+            };
+            match computed {
+                Ok(plan) => {
+                    state.cached_synergy = Some((cache_key, plan));
+                    Ok(())
+                }
+                Err(err) => {
+                    state.cached_synergy = None;
+                    Err(err.to_string())
+                }
+            }
+        } else {
+            Ok(())
+        };
+
+        match plan_result.and_then(|()| {
+            state
+                .cached_synergy
+                .as_ref()
+                .map(|(_, plan)| plan)
+                .ok_or_else(|| "Synergy plan unavailable.".to_string())
+        }) {
+            Ok(plan) => {
+                kv_row(ui, s.lbl_leader, &plan.leader, AqwPalette::GOLD_SOFT);
+                let covered = if plan.ultra_quartet.covered.is_empty() {
+                    "-".to_string()
+                } else {
+                    plan.ultra_quartet.covered.join(", ")
+                };
+                kv_row(ui, s.lbl_ultra_covered, &covered, AqwPalette::ONLINE_GREEN);
+                let missing = if plan.ultra_quartet.missing_team_wide.is_empty() {
+                    s.val_none.to_string()
+                } else {
+                    plan.ultra_quartet.missing_team_wide.join(", ")
+                };
+                kv_row(
                     ui,
-                    &mut state.patch_auto_attach_boosts,
-                    s.opt_auto_attach_boosts,
+                    s.lbl_ultra_missing,
+                    &missing,
+                    if plan.ultra_quartet.missing_team_wide.is_empty() {
+                        AqwPalette::ONLINE_GREEN
+                    } else {
+                        AqwPalette::LATENCY_YELLOW
+                    },
                 );
 
-                ui.add_space(6.0);
-                if let (Some(cat), Some(data)) = (catalog, analysis) {
+                ui.add_space(4.0);
+                for a in &plan.assignments {
+                    kv_row(
+                        ui,
+                        &format!("{} (Lv {})", a.username, a.level),
+                        a.assigned_class.as_deref().unwrap_or("Flex"),
+                        Color32::WHITE,
+                    );
+                }
+
+                if !plan.maid_configs.is_empty() {
+                    ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
-                        if aqw_primary_btn(ui, s.btn_patch_active_bot, 26.0).clicked() {
-                            let cfg = bot.runner.config();
-                            match cfg
-                                .to_gbot_json()
-                                .map_err(|e| e.to_string())
-                                .and_then(|raw| {
-                                    serde_json::from_str(&raw).map_err(|e| e.to_string())
-                                }) {
-                                Ok(raw_val) => apply_patch(
-                                    bot,
-                                    cat,
-                                    data,
-                                    state,
-                                    bridge,
-                                    &raw_val,
-                                    "patched_active.gbot",
-                                ),
-                                Err(err) => bridge.set_error_message(err),
+                        if aqw_primary_btn(ui, s.btn_apply_maid_party, 26.0).clicked() {
+                            for m in &plan.maid_configs {
+                                output
+                                    .apply_maid_configs
+                                    .push((m.username.clone(), m.config.clone()));
                             }
                         }
-
-                        if aqw_secondary_btn(ui, s.btn_patch_file, false, 26.0).clicked() {
-                            output.gbot_dialog_request = Some(GbotDialogRequest::PickForPatch);
-                        }
+                        help_tooltip(ui, s.tip_maid_party);
                     });
-                } else {
+                }
+
+                // Progression Split recommendations
+                section_header(ui, s.sec_split);
+                if plan.ultra_quartet.split_recommendations.is_empty() {
                     ui.add(
                         Label::new(
-                            RichText::new(s.empty_sync_audit)
+                            RichText::new(s.split_none)
                                 .size(12.0)
-                                .color(AqwPalette::TEXT_SECONDARY),
+                                .color(AqwPalette::ONLINE_GREEN),
                         )
                         .wrap(),
                     );
-                }
-            });
-        } else {
-            // Section 2: Multi-Account Synergy (Maid Coordinator)
-            section_header(ui, s.sec_party_synergy);
-            aqw_card(ui, |ui| {
-                let Some(cat) = catalog else {
-                    ui.label(RichText::new(s.catalog_error).color(AqwPalette::DANGER_RED));
-                    return;
-                };
-
-                if all_tab_snapshots.len() < 2 {
-                    ui.add(
-                        Label::new(
-                            RichText::new(s.empty_party_sync)
-                                .size(12.0)
-                                .color(AqwPalette::TEXT_SECONDARY),
-                        )
-                        .wrap(),
-                    );
-                    ui.add_space(4.0);
-                    if aqw_secondary_btn(ui, s.title_maid, false, 24.0).clicked() {
-                        output.switch_panel = Some(RailPanel::Maid);
-                    }
-                    return;
-                }
-
-                let active_ultra = cat
-                    .ultras
-                    .ultras
-                    .iter()
-                    .find(|u| u.id == state.selected_ultra_id)
-                    .or_else(|| cat.ultras.ultras.first());
-                let active_variant_id = active_ultra
-                    .and_then(|u| state.selected_ultra_variants.get(&u.id).map(String::as_str));
-                let active_comp = active_ultra.map(|u| resolve_ultra_variant(u, active_variant_id));
-
-                if let (Some(u), Some(comp)) = (active_ultra, &active_comp) {
-                    aqw_checkbox(
-                        ui,
-                        &mut state.synergy_match_active_ultra,
-                        s.opt_match_active_ultra,
-                    );
-                    if state.synergy_match_active_ultra {
-                        ui.label(
-                            RichText::new(format!("{} · {}", u.name, comp.variant_name))
-                                .size(10.5)
-                                .color(AqwPalette::GOLD_SOFT),
-                        );
-                    }
-                    ui.add_space(4.0);
-                }
-
-                let strategy_key = if state.synergy_match_active_ultra {
-                    active_ultra
-                        .zip(active_comp.as_ref())
-                        .map(|(u, c)| format!("{}::{}", u.id, c.variant_id.unwrap_or("default")))
-                        .unwrap_or_default()
                 } else {
-                    "standard".to_string()
-                };
-                let mut cache_key: Vec<(String, String)> = all_tab_snapshots
-                    .iter()
-                    .map(|snap| (snap.username.clone(), snap.captured_at.clone()))
-                    .collect();
-                cache_key.push(("__ultra_strategy__".to_string(), strategy_key));
-                let needs_recompute = state
-                    .cached_synergy
-                    .as_ref()
-                    .is_none_or(|(key, _)| *key != cache_key);
-                let plan_result = if needs_recompute {
-                    let owned_snaps: Vec<NormalizedSnapshot> =
-                        all_tab_snapshots.iter().map(|s| (**s).clone()).collect();
-                    let computed = if state.synergy_match_active_ultra
-                        && let Some(comp) = active_comp.as_ref()
-                    {
-                        plan_synergy_for_ultra_slots(&owned_snaps, cat, comp.slots)
-                    } else {
-                        plan_synergy(&owned_snaps, cat)
-                    };
-                    match computed {
-                        Ok(plan) => {
-                            state.cached_synergy = Some((cache_key, plan));
-                            Ok(())
-                        }
-                        Err(err) => {
-                            state.cached_synergy = None;
-                            Err(err.to_string())
-                        }
-                    }
-                } else {
-                    Ok(())
-                };
-
-                match plan_result.and_then(|()| {
-                    state
-                        .cached_synergy
-                        .as_ref()
-                        .map(|(_, plan)| plan)
-                        .ok_or_else(|| "Synergy plan unavailable.".to_string())
-                }) {
-                    Ok(plan) => {
-                        kv_row(ui, s.lbl_leader, &plan.leader, AqwPalette::GOLD_SOFT);
-                        let covered = if plan.ultra_quartet.covered.is_empty() {
-                            "-".to_string()
-                        } else {
-                            plan.ultra_quartet.covered.join(", ")
-                        };
-                        kv_row(ui, s.lbl_ultra_covered, &covered, AqwPalette::ONLINE_GREEN);
-                        let missing = if plan.ultra_quartet.missing_team_wide.is_empty() {
-                            s.val_none.to_string()
-                        } else {
-                            plan.ultra_quartet.missing_team_wide.join(", ")
-                        };
-                        kv_row(
-                            ui,
-                            s.lbl_ultra_missing,
-                            &missing,
-                            if plan.ultra_quartet.missing_team_wide.is_empty() {
-                                AqwPalette::ONLINE_GREEN
-                            } else {
-                                AqwPalette::LATENCY_YELLOW
-                            },
-                        );
-
-                        ui.add_space(4.0);
-                        for a in &plan.assignments {
-                            kv_row(
-                                ui,
-                                &format!("{} (Lv {})", a.username, a.level),
-                                a.assigned_class.as_deref().unwrap_or("Flex"),
-                                Color32::WHITE,
-                            );
-                        }
-
-                        if !plan.maid_configs.is_empty() {
-                            ui.add_space(6.0);
-                            ui.horizontal_wrapped(|ui| {
-                                if aqw_primary_btn(ui, s.btn_apply_maid_party, 26.0).clicked() {
-                                    for m in &plan.maid_configs {
-                                        output
-                                            .apply_maid_configs
-                                            .push((m.username.clone(), m.config.clone()));
-                                    }
-                                }
-                                help_tooltip(ui, s.tip_maid_party);
-                            });
-                        }
-
-                        // Progression Split recommendations
-                        section_header(ui, s.sec_split);
-                        if plan.ultra_quartet.split_recommendations.is_empty() {
+                    ui.spacing_mut().item_spacing.y = 5.0;
+                    for rec in &plan.ultra_quartet.split_recommendations {
+                        aqw_inset_box(ui, |ui| {
+                            kv_row(ui, &rec.username, &rec.target_class, AqwPalette::GOLD_SOFT);
                             ui.add(
                                 Label::new(
-                                    RichText::new(s.split_none)
-                                        .size(12.0)
-                                        .color(AqwPalette::ONLINE_GREEN),
+                                    RichText::new(&rec.reason)
+                                        .size(11.5)
+                                        .color(AqwPalette::TEXT_SECONDARY),
                                 )
                                 .wrap(),
                             );
-                        } else {
-                            ui.spacing_mut().item_spacing.y = 5.0;
-                            for rec in &plan.ultra_quartet.split_recommendations {
-                                aqw_inset_box(ui, |ui| {
-                                    kv_row(
-                                        ui,
-                                        &rec.username,
-                                        &rec.target_class,
-                                        AqwPalette::GOLD_SOFT,
-                                    );
-                                    ui.add(
-                                        Label::new(
-                                            RichText::new(&rec.reason)
-                                                .size(11.5)
-                                                .color(AqwPalette::TEXT_SECONDARY),
-                                        )
-                                        .wrap(),
-                                    );
-                                });
-                            }
-                        }
-                    }
-                    Err(err) => {
-                        ui.label(RichText::new(err).color(AqwPalette::DANGER_RED));
+                        });
                     }
                 }
-            });
+            }
+            Err(err) => {
+                ui.label(RichText::new(err).color(AqwPalette::DANGER_RED));
+            }
         }
     });
 }
