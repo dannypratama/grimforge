@@ -13,6 +13,7 @@ mod tools;
 
 use crate::ShellOutput;
 use crate::actions;
+use crate::bot_pack_downloader::BotPackManager;
 use crate::bot_pack_index::{BotPackScanner, IndexedBotFile};
 use crate::bridge::{BridgeStatus, FlashBridge};
 use crate::i18n::Strings;
@@ -229,6 +230,7 @@ pub struct PanelState {
     pub bot_pack_status_filter: grimforge_core::BotPackStatusFilter,
     pub bot_pack_entries: Vec<IndexedBotFile>,
     pub bot_pack_scanner: BotPackScanner,
+    pub bot_pack_manager: BotPackManager,
     pub quick_load_scanned: bool,
     pub last_loaded_bot_path: Option<String>,
     pub pending_bot_recovery: Option<BotRecoveryMetadata>,
@@ -331,6 +333,7 @@ impl Default for PanelState {
             bot_pack_status_filter: grimforge_core::BotPackStatusFilter::All,
             bot_pack_entries: Vec::new(),
             bot_pack_scanner: BotPackScanner::default(),
+            bot_pack_manager: BotPackManager::default(),
             quick_load_scanned: false,
             last_loaded_bot_path: None,
             pending_bot_recovery: None,

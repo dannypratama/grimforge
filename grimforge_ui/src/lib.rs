@@ -3,6 +3,7 @@
 //! copy, and AQW About modal.
 
 pub mod actions;
+pub mod bot_pack_downloader;
 pub mod bot_pack_index;
 pub mod brand;
 pub mod bridge;

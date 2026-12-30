@@ -88,6 +88,7 @@ pub fn default_scan_roots(
     custom_pack_path: Option<&str>,
 ) -> Vec<(String, PathBuf)> {
     let mut roots = Vec::new();
+    roots.push(("GrimForge".to_string(), storage.managed_bot_pack_dir()));
     if let Ok(cwd) = std::env::current_dir() {
         roots.push((
             "GrimForge".to_string(),

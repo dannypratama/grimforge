@@ -12,7 +12,7 @@
       "label": "Legion Revenant",
       "keywords": ["legion revenant", "fealty"],
       "maps": ["revenant"],
-      "preferredCategories": ["10_GrimForge_Originals", "02_Endgame", "03_Classes"]
+      "preferredCategories": ["02_Endgame", "03_Classes"]
     },
     {
       "targetId": "class-vhl",

@@ -395,13 +395,13 @@ const CHAPTERS: &[CodexChapter] = &[
         title_id: "13. Pustaka Bot Pintar, Story Resume & Keamanan Engine",
         keywords: "bot library gbot validator normalizer guard options relogin artix alteon yorumi story resume re-audit crash recovery patcher builder multi stage",
         bullets_en: &[
-            "Bot opens straight into Bot Manager by default. Switch to Smart Bot for Crash Recovery, Live Farm Monitor, Smart Bot Library, and the Universal .gbot Patcher.",
+            "Bot opens straight into Bot Manager by default. Switch to Smart Bot for Crash Recovery, Live Farm Monitor, Smart Bot Library (with 1-click GrimForge-Pack Install/Update verified via SHA-256 on Windows & Android), and the Universal .gbot Patcher.",
             "Audit -> Builder and the AI Strategy Assistant now support multi-stage v2 .gbot compilation (startup Unbank, quest loops, BuyItem merge/shop steps, StopWhenOwned completion guards, and clean drops).",
             "Auto-Adapt to My Account injects your best owned class, skill rotation, and Pre-Flight boost gear in memory before loading without modifying original .gbot files on disk.",
             "Smart Story Resume trims completed story segments via live server checks, Bot Options Guard syncs live Gameplay toggles (including instant Lag Killer), and Tiered Auto-Relogin triggers strictly on real disconnects.",
         ],
         bullets_id: &[
-            "Tab Bot kini langsung membuka Bot Manager sebagai tampilan utama. Pindah ke Smart Bot untuk Crash Recovery, Monitor Farm, Pustaka Bot Pintar, dan Patcher .gbot Universal.",
+            "Tab Bot kini langsung membuka Bot Manager sebagai tampilan utama. Pindah ke Smart Bot untuk Crash Recovery, Monitor Farm, Pustaka Bot Pintar (dengan 1-klik Pasang/Perbarui GrimForge-Pack terverifikasi SHA-256 di Windows & Android), dan Patcher .gbot Universal.",
             "Audit -> Builder dan Asisten Strategi AI kini mendukung kompilasi .gbot multi-tahap v2 (Unbank awal, loop quest, langkah beli/merge BuyItem, penjaga StopWhenOwned, serta drop rapi).",
             "Auto-Adaptasi ke Akun menyisipkan class terbaik milikmu, rotasi skill optimal, dan Pre-Flight boost gear di memori sebelum bot dimuat tanpa mengubah file .gbot asli di disk.",
             "Smart Story Resume memangkas segmen story yang sudah tamat lewat cek server live, Bot Options Guard menyinkronkan opsi Gameplay instan (termasuk Lag Killer), dan Auto-Relogin hanya aktif saat disconnect asli.",

@@ -2,6 +2,7 @@
 //! Monitor (`OSS-12`), collapsible Quick-Load `.gbot` browser (`OSS-15`), and full native Bot
 //! Manager hosted inline inside the dock.
 
+use crate::bot_pack_downloader::BotPackManagerState;
 use crate::bridge::{AccountAnalysis, FlashBridge, ToastLevel};
 use crate::i18n::Strings;
 use crate::panels::{BotSubTab, PanelState, host_inline_tool};
@@ -14,8 +15,9 @@ use crate::theme::{
 use crate::{GbotDialogRequest, ShellOutput};
 use egui::{Color32, CornerRadius, Label, Margin, RichText, ScrollArea, Stroke, Ui, vec2};
 use grimforge_core::{
-    BotPackEntry, BotPackSearchFilter, BotPackStatusFilter, DropRateEntry, GameCatalog, PresetKey,
-    RoleKey, collect_bot_pack_categories, format_active_duration, format_rate_per_hour,
+    BotPackEntry, BotPackSearchFilter, BotPackStatusFilter, BotPackUpdateDecision, DropRateEntry,
+    GameCatalog, PresetKey, RoleKey, collect_bot_pack_categories, format_active_duration,
+    format_rate_per_hour,
 };
 use grimlite_bot::Bot;
 use std::path::Path;
@@ -368,6 +370,191 @@ fn reload_recovered_bot(
     state.pending_bot_recovery = None;
 }
 
+fn render_bot_pack_manager_strip(
+    ui: &mut Ui,
+    bridge: &FlashBridge,
+    state: &PanelState,
+    s: &Strings,
+) {
+    let mgr_state = state.bot_pack_manager.state();
+    let installed = state.bot_pack_manager.installed();
+    let remote = state.bot_pack_manager.remote();
+    let decision = state.bot_pack_manager.update_decision();
+    let is_busy = mgr_state.is_busy();
+
+    if is_busy {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(120));
+    }
+
+    // Keep collapsed header clean when already installed & up-to-date and idle.
+    let show_when_collapsed = installed.is_none()
+        || is_busy
+        || matches!(
+            decision,
+            Some(BotPackUpdateDecision::UpdateAvailable { .. })
+        )
+        || matches!(
+            mgr_state,
+            BotPackManagerState::Completed { .. }
+                | BotPackManagerState::Removed
+                | BotPackManagerState::Failed(_)
+        );
+    if !state.quick_load_expanded && !show_when_collapsed {
+        return;
+    }
+
+    aqw_inset_box(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 3.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
+
+            if let Some(local) = &installed {
+                let badge = format!("GrimForge-Pack v{} ({})", local.version, local.bot_count);
+                aqw_status_badge(ui, StatusIcon::Ok, &badge, AqwPalette::ONLINE_GREEN);
+            } else {
+                let size_hint = remote
+                    .as_ref()
+                    .filter(|r| r.zip_bytes > 0)
+                    .map(|r| {
+                        format!(
+                            "GrimForge-Pack · {} bots · {:.1} MB",
+                            r.bot_count,
+                            r.zip_bytes as f64 / (1024.0 * 1024.0)
+                        )
+                    })
+                    .unwrap_or_else(|| "GrimForge-Pack (~3.1 MB)".to_string());
+                ui.label(
+                    RichText::new(size_hint)
+                        .size(10.5)
+                        .strong()
+                        .color(AqwPalette::GOLD_SOFT),
+                );
+            }
+
+            if !is_busy {
+                match (&installed, &decision) {
+                    (None, _) => {
+                        if aqw_primary_btn(ui, s.btn_install_pack, 21.0)
+                            .on_hover_text(s.tip_install_pack)
+                            .clicked()
+                        {
+                            state
+                                .bot_pack_manager
+                                .install_or_update(bridge.storage().clone(), ui.ctx().clone());
+                        }
+                    }
+                    (Some(_), Some(BotPackUpdateDecision::UpdateAvailable { latest, .. })) => {
+                        let lbl = format!("{} v{}", s.btn_update_pack, latest.version);
+                        if aqw_primary_btn(ui, &lbl, 21.0)
+                            .on_hover_text(&latest.changelog)
+                            .clicked()
+                        {
+                            state
+                                .bot_pack_manager
+                                .install_or_update(bridge.storage().clone(), ui.ctx().clone());
+                        }
+                    }
+                    (Some(_), _) => {
+                        if aqw_secondary_btn(ui, s.btn_check_pack_update, false, 20.0).clicked() {
+                            state
+                                .bot_pack_manager
+                                .check_for_update(ui.ctx().clone(), true);
+                        }
+                        if aqw_secondary_btn(ui, s.btn_remove_pack, false, 20.0)
+                            .on_hover_text(s.tip_remove_pack)
+                            .clicked()
+                        {
+                            state.bot_pack_manager.remove_pack(bridge.storage());
+                        }
+                    }
+                }
+            }
+        });
+
+        match mgr_state {
+            BotPackManagerState::Idle => {
+                if let Some(BotPackUpdateDecision::UpdateAvailable { latest, .. }) = decision {
+                    ui.label(
+                        RichText::new(format!(
+                            "{}: v{} ({} bots)",
+                            s.lbl_pack_update_avail, latest.version, latest.bot_count
+                        ))
+                        .size(10.0)
+                        .color(AqwPalette::GOLD_BRIGHT),
+                    );
+                }
+            }
+            BotPackManagerState::Checking => {
+                ui.label(
+                    RichText::new(s.lbl_pack_checking)
+                        .size(10.0)
+                        .color(AqwPalette::TEXT_MUTED),
+                );
+            }
+            BotPackManagerState::Downloading {
+                downloaded_bytes,
+                total_bytes,
+            } => {
+                let dl_mb = downloaded_bytes as f64 / (1024.0 * 1024.0);
+                let (frac, text) = if let Some(tot) = total_bytes.filter(|&t| t > 0) {
+                    let tot_mb = tot as f64 / (1024.0 * 1024.0);
+                    (
+                        (downloaded_bytes as f32 / tot as f32).clamp(0.0, 1.0),
+                        format!("Downloading {dl_mb:.1} / {tot_mb:.1} MB..."),
+                    )
+                } else {
+                    (0.5, format!("Downloading {dl_mb:.1} MB..."))
+                };
+                ui.add(
+                    egui::ProgressBar::new(frac)
+                        .desired_height(13.0)
+                        .text(RichText::new(text).size(9.5)),
+                );
+            }
+            BotPackManagerState::Verifying => {
+                ui.label(
+                    RichText::new(s.lbl_pack_verifying)
+                        .size(10.0)
+                        .color(AqwPalette::GOLD_BRIGHT),
+                );
+            }
+            BotPackManagerState::Extracting { extracted, total } => {
+                let frac = if total > 0 {
+                    (extracted as f32 / total as f32).clamp(0.0, 1.0)
+                } else {
+                    0.5
+                };
+                ui.add(
+                    egui::ProgressBar::new(frac).desired_height(13.0).text(
+                        RichText::new(format!("Extracting {extracted} / {total}...")).size(9.5),
+                    ),
+                );
+            }
+            BotPackManagerState::Completed { version, bot_count } => {
+                ui.label(
+                    RichText::new(format!(
+                        "{}: v{version} ({bot_count} bots)",
+                        s.lbl_pack_up_to_date
+                    ))
+                    .size(10.0)
+                    .color(AqwPalette::ONLINE_GREEN),
+                );
+            }
+            BotPackManagerState::Removed => {
+                ui.label(
+                    RichText::new(s.lbl_pack_removed)
+                        .size(10.0)
+                        .color(AqwPalette::TEXT_MUTED),
+                );
+            }
+            BotPackManagerState::Failed(err) => {
+                ui.label(RichText::new(err).size(10.0).color(AqwPalette::DANGER_RED));
+            }
+        }
+    });
+}
+
 #[allow(clippy::too_many_arguments)]
 fn show_smart_bot_library_card(
     ui: &mut Ui,
@@ -379,6 +566,14 @@ fn show_smart_bot_library_card(
     _loaded_name: &str,
     s: &Strings,
 ) {
+    // Initialize GrimForge-Pack Manager (lightweight non-blocking manifest check once per session).
+    state
+        .bot_pack_manager
+        .ensure_initialized(bridge.storage(), ui.ctx());
+    if state.bot_pack_manager.take_needs_rescan() {
+        start_bot_pack_scan(bridge, state);
+    }
+
     // Poll completed background indexing without blocking the UI thread.
     if let Some(items) = state.bot_pack_scanner.poll() {
         state.bot_pack_entries = items;
@@ -436,6 +631,8 @@ fn show_smart_bot_library_card(
                 }
             }
         });
+
+        render_bot_pack_manager_strip(ui, bridge, state, s);
 
         if !state.quick_load_expanded {
             return;

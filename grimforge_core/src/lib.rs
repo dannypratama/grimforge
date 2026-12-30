@@ -63,8 +63,10 @@ pub use auditor::{
     audit_account, render_audit_markdown,
 };
 pub use bot_pack::{
-    BotPackEntry, BotPackSearchFilter, BotPackStatusFilter, collect_bot_pack_categories,
-    extract_bot_pack_metadata, filter_bot_pack_entries, parse_conversion_report_csv,
+    BotPackEntry, BotPackManifest, BotPackSearchFilter, BotPackStatusFilter, BotPackUpdateDecision,
+    GRIMFORGE_PACK_MANIFEST_URL, GRIMFORGE_PACK_ZIP_URL, collect_bot_pack_categories,
+    evaluate_bot_pack_update, extract_bot_pack_metadata, filter_bot_pack_entries,
+    parse_bot_pack_manifest, parse_conversion_report_csv,
 };
 pub use bot_resolver::{
     BotLinkRule, BotLinksCatalog, NextBestBot, ResolvedBotMatch, load_embedded_bot_links,

@@ -10,7 +10,8 @@ use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use grimforge_core::{
-    AccountPreferences, ActiveServerBoosts, GitHubReleaseSummary, NormalizedSnapshot,
+    AccountPreferences, ActiveServerBoosts, BotPackManifest, GitHubReleaseSummary,
+    NormalizedSnapshot,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -208,6 +209,59 @@ impl StorageRoot {
 
     pub fn recorded_protocol_path(&self) -> PathBuf {
         self.base_dir.join("recorded_protocol.json")
+    }
+
+    pub fn managed_bot_pack_dir(&self) -> PathBuf {
+        self.base_dir.join("packs").join("grimforge-pack")
+    }
+
+    pub fn managed_bot_pack_manifest_path(&self) -> PathBuf {
+        self.base_dir.join("packs").join("installed_manifest.json")
+    }
+
+    pub fn load_installed_bot_pack_manifest(&self) -> Option<BotPackManifest> {
+        let path = self.managed_bot_pack_manifest_path();
+        let raw = std::fs::read_to_string(&path).ok()?;
+        let manifest: BotPackManifest = serde_json::from_str(&raw).ok()?;
+        if !self.managed_bot_pack_dir().is_dir() {
+            return None;
+        }
+        Some(manifest)
+    }
+
+    pub fn save_installed_bot_pack_manifest(
+        &self,
+        manifest: &BotPackManifest,
+    ) -> Result<(), String> {
+        let path = self.managed_bot_pack_manifest_path();
+        let parent = path
+            .parent()
+            .ok_or_else(|| "missing manifest parent directory".to_string())?;
+        std::fs::create_dir_all(parent).map_err(|e| format!("create pack dir failed: {e}"))?;
+        let json = serde_json::to_string_pretty(manifest)
+            .map_err(|e| format!("serialize pack manifest failed: {e}"))?;
+        let mut tmp = NamedTempFile::new_in(parent)
+            .map_err(|e| format!("create temp manifest failed: {e}"))?;
+        tmp.write_all(json.as_bytes())
+            .and_then(|()| tmp.flush())
+            .map_err(|e| format!("write temp manifest failed: {e}"))?;
+        tmp.persist(&path)
+            .map_err(|e| format!("persist pack manifest failed: {}", e.error))?;
+        Ok(())
+    }
+
+    pub fn remove_managed_bot_pack(&self) -> Result<(), String> {
+        let pack_dir = self.managed_bot_pack_dir();
+        if pack_dir.exists() {
+            std::fs::remove_dir_all(&pack_dir)
+                .map_err(|e| format!("remove managed pack dir failed: {e}"))?;
+        }
+        let manifest_path = self.managed_bot_pack_manifest_path();
+        if manifest_path.exists() {
+            std::fs::remove_file(&manifest_path)
+                .map_err(|e| format!("remove pack manifest failed: {e}"))?;
+        }
+        Ok(())
     }
 
     pub fn load_preferences(&self, username: &str) -> Option<AccountPreferences> {

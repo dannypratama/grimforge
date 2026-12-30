@@ -5,9 +5,90 @@
 
 use crate::gbot::{BotCategory, classify_bot_story, normalize_gbot_for_engine, validate_gbot};
 use crate::loadout::RoleKey;
+use crate::updater::is_newer_semver;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
+
+/// Canonical GitHub Release download URL for the `GrimForge-Pack` manifest JSON.
+pub const GRIMFORGE_PACK_MANIFEST_URL: &str = "https://github.com/dannypratama/grimforge/releases/download/bot-pack-latest/pack-manifest.json";
+
+/// Canonical GitHub Release download URL for the `GrimForge-Pack` archive.
+pub const GRIMFORGE_PACK_ZIP_URL: &str = "https://github.com/dannypratama/grimforge/releases/download/bot-pack-latest/GrimForge-Pack.zip";
+
+/// Remote or locally installed `GrimForge-Pack` release manifest (`v0.13`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BotPackManifest {
+    #[serde(default = "default_manifest_schema")]
+    pub schema_version: u32,
+    pub version: String,
+    #[serde(default)]
+    pub bot_count: usize,
+    #[serde(default)]
+    pub zip_bytes: u64,
+    pub sha256: String,
+    pub download_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub released_at: Option<String>,
+    #[serde(default)]
+    pub changelog: String,
+}
+
+const fn default_manifest_schema() -> u32 {
+    1
+}
+
+/// Comparison result between the locally installed pack and the remote manifest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BotPackUpdateDecision {
+    NotInstalled(Box<BotPackManifest>),
+    UpToDate,
+    UpdateAvailable {
+        installed_version: String,
+        latest: Box<BotPackManifest>,
+    },
+}
+
+/// Parses and validates a `pack-manifest.json` string (zero I/O).
+pub fn parse_bot_pack_manifest(raw_json: &str) -> Result<BotPackManifest, String> {
+    let manifest: BotPackManifest =
+        serde_json::from_str(raw_json).map_err(|e| format!("invalid pack manifest JSON: {e}"))?;
+    if manifest.version.trim().is_empty() {
+        return Err("pack manifest missing version".to_string());
+    }
+    let sha = manifest.sha256.trim();
+    if sha.len() != 64 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("pack manifest has invalid sha256 digest".to_string());
+    }
+    let url = manifest.download_url.trim();
+    if !url.starts_with("https://") {
+        return Err("pack manifest downloadUrl must use https://".to_string());
+    }
+    Ok(manifest)
+}
+
+/// Evaluates whether the managed `GrimForge-Pack` should be installed or updated.
+#[must_use]
+pub fn evaluate_bot_pack_update(
+    installed: Option<&BotPackManifest>,
+    remote: &BotPackManifest,
+) -> BotPackUpdateDecision {
+    let Some(local) = installed else {
+        return BotPackUpdateDecision::NotInstalled(Box::new(remote.clone()));
+    };
+    if is_newer_semver(&remote.version, &local.version)
+        || (remote.version.trim() == local.version.trim()
+            && !remote.sha256.eq_ignore_ascii_case(&local.sha256))
+    {
+        BotPackUpdateDecision::UpdateAvailable {
+            installed_version: local.version.clone(),
+            latest: Box::new(remote.clone()),
+        }
+    } else {
+        BotPackUpdateDecision::UpToDate
+    }
+}
 
 /// Status filter for the Smart Bot Library UI.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -683,5 +764,43 @@ mod tests {
             .len(),
             1
         );
+    }
+
+    #[test]
+    fn parses_pack_manifest_and_evaluates_updates() {
+        let valid_sha = "a".repeat(64);
+        let raw = serde_json::json!({
+            "schemaVersion": 1,
+            "version": "1.0.0",
+            "botCount": 1367,
+            "zipBytes": 3_270_000,
+            "sha256": valid_sha,
+            "downloadUrl": GRIMFORGE_PACK_ZIP_URL,
+            "releasedAt": "2026-12-31T00:00:00Z",
+            "changelog": "Initial optimized pack"
+        })
+        .to_string();
+
+        let manifest = parse_bot_pack_manifest(&raw).unwrap();
+        assert_eq!(manifest.version, "1.0.0");
+        assert_eq!(manifest.bot_count, 1367);
+        assert!(matches!(
+            evaluate_bot_pack_update(None, &manifest),
+            BotPackUpdateDecision::NotInstalled(_)
+        ));
+        assert_eq!(
+            evaluate_bot_pack_update(Some(&manifest), &manifest),
+            BotPackUpdateDecision::UpToDate
+        );
+
+        let mut newer = manifest.clone();
+        newer.version = "1.1.0".to_string();
+        assert!(matches!(
+            evaluate_bot_pack_update(Some(&manifest), &newer),
+            BotPackUpdateDecision::UpdateAvailable { .. }
+        ));
+
+        let bad_sha = raw.replace(&"a".repeat(64), "not-a-sha");
+        assert!(parse_bot_pack_manifest(&bad_sha).is_err());
     }
 }
