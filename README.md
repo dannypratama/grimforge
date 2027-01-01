@@ -29,13 +29,19 @@
 </p>
 
 <p>
-  <a href="https://dannypratama.github.io/grimforge/">Official Website</a> &nbsp;·&nbsp;
-  <a href="https://github.com/dannypratama/grimforge/releases/latest">Download Latest Release</a> &nbsp;·&nbsp;
-  <a href="docs/grimforge/guides/grimlite-quickstart.md">Quickstart Guide</a> &nbsp;·&nbsp;
-  <a href="docs/grimforge/README.md">Documentation</a> &nbsp;·&nbsp;
-  <a href="SECURITY.md">Security &amp; Verification</a> &nbsp;·&nbsp;
-  <a href="https://github.com/dannypratama/grimforge/issues">Report a Bug</a>
+  <a href="https://dannypratama.github.io/grimforge/">🌐 Official Website</a> &nbsp;·&nbsp;
+  <a href="https://github.com/dannypratama/grimforge/releases/latest">⬇️ Download v1.0.0</a> &nbsp;·&nbsp;
+  <a href="docs/grimforge/guides/grimlite-quickstart.md">📖 Quickstart</a> &nbsp;·&nbsp;
+  <a href="docs/grimforge/README.md">📚 Docs</a> &nbsp;·&nbsp;
+  <a href="SECURITY.md">🛡️ Security</a> &nbsp;·&nbsp;
+  <a href="https://github.com/dannypratama/grimforge/issues">🐛 Report Bug</a>
 </p>
+
+<br />
+
+<img src="assets/screenshots/audit.webp" alt="GrimForge Account Audit & Left Rail Companion" width="900" />
+<br />
+<sub><em>GrimForge Desktop — 1-click Account Audit, Today in AQW (EST resets &amp; 4x Boost Stacker), and native Left Rail companion.</em></sub>
 
 </div>
 
@@ -50,6 +56,55 @@ Everything runs **natively, offline, and deterministically**:
 - **Zero AI API Keys / Zero Cloud Tracking** — all account auditing, boost stacking, enhancement planning, and hard-farm calculations run locally from embedded AQW catalogs.
 - **100% Local Account Data** — character snapshots and settings stay on your own device (`%APPDATA%/GrimForge` on Windows, app-private storage on Android) and are never uploaded anywhere.
 - **Full Bilingual UI** — live `en-US` and `id-ID` switching across every panel and the built-in **GrimForge Codex** guide.
+
+---
+
+## Interface Preview
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/audit-book-of-lore.webp" alt="Book of Lore & Account Value" width="100%" /><br />
+      <sub><strong>Book of Lore &amp; Account Value</strong> — Years Played, Badge Vault &amp; WIoDA</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/hardfarms.webp" alt="32 Hard-Farm Material Calculator" width="100%" /><br />
+      <sub><strong>32 Hard-Farm Material Calculator</strong> — Inv + Bank Wiki-normalized</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/loadout.webp" alt="Full-5-Slot Loadout & Forge BiS" width="100%" /><br />
+      <sub><strong>Full-5-Slot Loadout &amp; Forge BiS</strong> — 1-click Enhance All</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/bot.webp" alt="1-Click GrimForge-Pack & Bot Manager" width="100%" /><br />
+      <sub><strong>1-Click GrimForge-Pack &amp; Bot Manager</strong> — 1,367 verified <code>.gbot</code></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/ultra.webp" alt="Ultra Boss War Room & Taunt Charts" width="100%" /><br />
+      <sub><strong>Ultra Boss War Room</strong> — Multi-comp strategies &amp; taunt charts</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/tools.webp" alt="Categorized Tool Launcher" width="100%" /><br />
+      <sub><strong>Categorized Tool Launcher</strong> — Loaders, Fast Travel &amp; ID Lookup</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>More Screenshots: Hard-Farm Material Breakdown</strong></summary>
+
+<br />
+
+<p align="center">
+  <img src="assets/screenshots/hardfarms-detail.webp" alt="Hard-Farm Material Breakdown Detail" width="820" /><br />
+  <sub><em>Per-item requirement breakdown with collection filters and live Inventory + Bank totals.</em></sub>
+</p>
+
+</details>
 
 ---
 
@@ -79,7 +134,7 @@ Everything runs **natively, offline, and deterministically**:
 
 ## Quick Start
 
-### Windows (x64)
+### 🪟 Windows (x64)
 1. Download `grimforge-*-windows-x64.zip` and `SHA256SUMS.txt` from [**Releases**](https://github.com/dannypratama/grimforge/releases/latest).
 2. *(Recommended)* Verify the file checksum in PowerShell:
    ```powershell
@@ -90,7 +145,7 @@ Everything runs **natively, offline, and deterministically**:
 4. Log in to AQW, then click **`Sync`** in the Left Rail to run your first Account Audit & Loadout scan.
 5. Open **`Bot` → `Bot Manager`** and click **`Install`** in the **GrimForge-Pack Manager** bar to download all **1,367** optimized `.gbot` scripts (~3.1 MB, SHA-256 verified).
 
-### Android (`arm64-v8a`)
+### 🤖 Android (`arm64-v8a`)
 1. Download `grimforge-*-android-arm64-v8a.apk` from [**Releases**](https://github.com/dannypratama/grimforge/releases/latest).
 2. Install the APK (enable *"Install unknown apps"* for your browser/file manager if prompted).
 3. Tap the collapsible Left Rail toggle to access all 8 GrimForge panels, the **Quick Command Deck** (`RailPanel::Quick`), **1-Click GrimForge-Pack Manager** (1,367 `.gbot` scripts, ~3.1 MB), SAF `.gbot` folders, and touch controls.

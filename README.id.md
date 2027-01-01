@@ -29,13 +29,19 @@
 </p>
 
 <p>
-  <a href="https://dannypratama.github.io/grimforge/">Website Resmi</a> &nbsp;·&nbsp;
-  <a href="https://github.com/dannypratama/grimforge/releases/latest">Download Rilis Terbaru</a> &nbsp;·&nbsp;
-  <a href="docs/grimforge/guides/grimlite-quickstart.md">Panduan Cepat</a> &nbsp;·&nbsp;
-  <a href="docs/grimforge/README.md">Dokumentasi</a> &nbsp;·&nbsp;
-  <a href="SECURITY.md">Keamanan &amp; Verifikasi</a> &nbsp;·&nbsp;
-  <a href="https://github.com/dannypratama/grimforge/issues">Lapor Bug</a>
+  <a href="https://dannypratama.github.io/grimforge/">🌐 Website Resmi</a> &nbsp;·&nbsp;
+  <a href="https://github.com/dannypratama/grimforge/releases/latest">⬇️ Download v1.0.0</a> &nbsp;·&nbsp;
+  <a href="docs/grimforge/guides/grimlite-quickstart.md">📖 Panduan Cepat</a> &nbsp;·&nbsp;
+  <a href="docs/grimforge/README.md">📚 Dokumentasi</a> &nbsp;·&nbsp;
+  <a href="SECURITY.md">🛡️ Keamanan</a> &nbsp;·&nbsp;
+  <a href="https://github.com/dannypratama/grimforge/issues">🐛 Lapor Bug</a>
 </p>
+
+<br />
+
+<img src="assets/screenshots/audit.webp" alt="GrimForge Audit Akun & Left Rail Companion" width="900" />
+<br />
+<sub><em>GrimForge Desktop — Audit Akun 1-klik, Today in AQW (reset EST &amp; 4x Boost Stacker), dan Left Rail companion native.</em></sub>
 
 </div>
 
@@ -50,6 +56,55 @@ Semuanya berjalan **native, offline, dan deterministik**:
 - **Tanpa AI API Key / Tanpa Server Pelacak** — seluruh audit akun, kalkulator boost, rekomendasi enhancement, dan kalkulator hard-farm dihitung langsung di perangkatmu dari katalog AQW bawaan.
 - **Data Akun 100% Lokal** — snapshot karakter dan pengaturan hanya disimpan di perangkatmu (`%APPDATA%/GrimForge` di Windows, penyimpanan privat aplikasi di Android) dan tidak pernah dikirim ke server mana pun.
 - **Antarmuka Bilingual Penuh** — ganti bahasa **Indonesia (`id-ID`)** dan **Inggris (`en-US`)** secara langsung di seluruh panel termasuk panduan **GrimForge Codex**.
+
+---
+
+## Cuplikan Tampilan
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/audit-book-of-lore.webp" alt="Book of Lore & Account Value" width="100%" /><br />
+      <sub><strong>Book of Lore &amp; Account Value</strong> — Years Played, Badge Vault &amp; WIoDA</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/hardfarms.webp" alt="Kalkulator Material 32 Hard-Farm" width="100%" /><br />
+      <sub><strong>Kalkulator 32 Hard-Farm</strong> — Hitung gabungan Inv + Bank</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/loadout.webp" alt="Smart Loadout 5-Slot & Forge BiS" width="100%" /><br />
+      <sub><strong>Smart Loadout 5-Slot &amp; Forge BiS</strong> — 1-klik Enhance All</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/bot.webp" alt="1-Klik GrimForge-Pack & Bot Manager" width="100%" /><br />
+      <sub><strong>1-Klik GrimForge-Pack &amp; Bot Manager</strong> — 1.367 <code>.gbot</code> terverifikasi</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/ultra.webp" alt="Ultra Boss War Room & Taunt Charts" width="100%" /><br />
+      <sub><strong>Ultra Boss War Room</strong> — Strategi multi-comp &amp; rotasi taunt</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/tools.webp" alt="Tool Launcher Berkategori" width="100%" /><br />
+      <sub><strong>Tool Launcher Berkategori</strong> — Loaders, Fast Travel &amp; ID Lookup</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>Screenshot Lainnya: Rincian Material Hard-Farm</strong></summary>
+
+<br />
+
+<p align="center">
+  <img src="assets/screenshots/hardfarms-detail.webp" alt="Rincian Material Hard-Farm" width="820" /><br />
+  <sub><em>Rincian kebutuhan item lengkap dengan filter koleksi dan total Inventory + Bank secara live.</em></sub>
+</p>
+
+</details>
 
 ---
 
@@ -79,7 +134,7 @@ Semuanya berjalan **native, offline, dan deterministik**:
 
 ## Cara Mulai Cepat
 
-### Windows (x64)
+### 🪟 Windows (x64)
 1. Unduh `grimforge-*-windows-x64.zip` dan `SHA256SUMS.txt` dari halaman [**Releases**](https://github.com/dannypratama/grimforge/releases/latest).
 2. *(Disarankan)* Verifikasi keaslian file lewat PowerShell:
    ```powershell
@@ -90,7 +145,7 @@ Semuanya berjalan **native, offline, dan deterministik**:
 4. Login ke akun AQW kamu, lalu klik **`Sync`** di Left Rail untuk menjalankan Audit Akun & Loadout pertamamu.
 5. Buka **`Bot` → `Bot Manager`** dan klik **`Install`** pada panel **GrimForge-Pack Manager** untuk mengunduh **1.367** skrip `.gbot` teroptimasi (~3,1 MB, terverifikasi SHA-256).
 
-### Android (`arm64-v8a`)
+### 🤖 Android (`arm64-v8a`)
 1. Unduh `grimforge-*-android-arm64-v8a.apk` dari halaman [**Releases**](https://github.com/dannypratama/grimforge/releases/latest).
 2. Pasang APK (aktifkan izin *"Pasang aplikasi tidak dikenal"* pada browser/file manager jika diminta).
 3. Ketuk tombol Left Rail untuk membuka 8 panel GrimForge, **Quick Command Deck** (`RailPanel::Quick`), **1-Klik GrimForge-Pack Manager** (1.367 skrip `.gbot`, ~3,1 MB), memilih folder `.gbot` via SAF, dan kontrol sentuh.
