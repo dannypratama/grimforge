@@ -56,10 +56,13 @@ fn collect_gbots(root: &Path, dir: &Path, out: &mut Vec<(String, String, String,
     for path in paths {
         if path.is_dir() {
             if dir == root
-                && path.file_name().and_then(|n| n.to_str()).is_some_and(|name| {
-                    name.eq_ignore_ascii_case("GrimForge-Pack")
-                        || name.eq_ignore_ascii_case("community-pack")
-                })
+                && path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|name| {
+                        name.eq_ignore_ascii_case("GrimForge-Pack")
+                            || name.eq_ignore_ascii_case("community-pack")
+                    })
             {
                 // External user/community bot packs are indexed dynamically on disk at runtime
                 // and must never be statically embedded into the compiled binary (ADR-0004).

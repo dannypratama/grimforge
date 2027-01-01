@@ -657,6 +657,7 @@ mod tests {
             is_member: Some(false),
             created_at: None,
             char_page_badges: Vec::new(),
+            char_page_badge_details: Vec::new(),
             items,
             factions: Vec::new(),
             missing_sources: Vec::new(),

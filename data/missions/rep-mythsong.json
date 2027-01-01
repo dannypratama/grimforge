@@ -13,14 +13,14 @@
   "recommendedPreset": "rep",
   "minLevel": 30,
   "targetFaction": { "name": "Mythsong", "targetRank": 10 },
-  "map": "beehive",
-  "cell": "r1",
+  "map": "palooza",
+  "cell": "Act11",
   "pad": "Left",
-  "quests": [4829],
+  "quests": [710],
   "drops": [],
   "steps": [
-    { "type": "ensureMap", "map": "beehive", "cell": "r1", "pad": "Left" },
-    { "type": "ensureCell", "cell": "r1", "pad": "Left" },
+    { "type": "ensureMap", "map": "palooza", "cell": "Act11", "pad": "Left" },
+    { "type": "ensureCell", "cell": "Act11", "pad": "Left" },
     { "type": "kill", "monster": "*" }
   ]
 }

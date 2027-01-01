@@ -1732,6 +1732,16 @@ impl GrimliteUi {
         self.tools.floating_keys.take_pending_key_actions()
     }
 
+    /// Whether the Android floating on-screen keys overlay is currently visible.
+    pub fn floating_keys_visible(&self) -> bool {
+        self.tools.floating_keys.visible
+    }
+
+    /// Toggles the Android floating on-screen keys overlay visibility.
+    pub fn toggle_floating_keys_visible(&mut self) {
+        self.tools.floating_keys.toggle_visible();
+    }
+
     /// Whether a mobile left-rail flyout (`Accounts`, `Quick Controls`, `Tools`, or `Packets`) is currently open.
     pub fn has_active_flyout(&self) -> bool {
         self.mobile_flyout.is_some()

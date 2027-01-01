@@ -138,7 +138,14 @@ impl FloatingKeysWindow {
         }
     }
 
-    fn add_button(&mut self, key: VirtualKey, label: String, pos: [f32; 2], size: f32, opacity: f32) {
+    fn add_button(
+        &mut self,
+        key: VirtualKey,
+        label: String,
+        pos: [f32; 2],
+        size: f32,
+        opacity: f32,
+    ) {
         let id = self.next_id.max(1);
         self.next_id = id + 1;
         self.buttons.push(FloatingKeyButton {
@@ -164,7 +171,8 @@ impl FloatingKeysWindow {
         let size = self.draft_size.clamp(MIN_BUTTON_SIZE, MAX_BUTTON_SIZE);
         let gap = 8.0;
         let step = size + gap;
-        let start_x = (bounds.right() - step * SKILL_KEYS.len() as f32 - 12.0).max(bounds.left() + 8.0);
+        let start_x =
+            (bounds.right() - step * SKILL_KEYS.len() as f32 - 12.0).max(bounds.left() + 8.0);
         let y = (bounds.bottom() - size - 16.0).max(bounds.top() + 8.0);
         let mut changed = false;
 
@@ -445,7 +453,9 @@ impl FloatingKeysWindow {
                         if !self.buttons.is_empty()
                             && ui
                                 .button("Apply All")
-                                .on_hover_text("Apply Size and Opacity to existing floating buttons")
+                                .on_hover_text(
+                                    "Apply Size and Opacity to existing floating buttons",
+                                )
                                 .clicked()
                         {
                             for b in &mut self.buttons {
@@ -709,7 +719,10 @@ fn parse_config(raw: &str) -> Option<StoredConfig> {
             .get("opacity")
             .and_then(Value::as_f64)
             .map_or(DEFAULT_OPACITY, |v| (v as f32).clamp(MIN_OPACITY, 1.0));
-        let enabled = entry.get("enabled").and_then(Value::as_bool).unwrap_or(true);
+        let enabled = entry
+            .get("enabled")
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
         buttons.push(FloatingKeyButton {
             id,
             key,
@@ -846,15 +859,13 @@ mod tests {
 
         let actions = mgr.take_pending_key_actions();
         assert!(
-            actions
-                .iter()
-                .any(|a| a.key == VirtualKey::Digit3 && matches!(a.phase, KeyPressPhase::Down | KeyPressPhase::Tap)),
+            actions.iter().any(|a| a.key == VirtualKey::Digit3
+                && matches!(a.phase, KeyPressPhase::Down | KeyPressPhase::Tap)),
             "expected key down/tap for Digit3, got {actions:?}"
         );
         assert!(
-            actions
-                .iter()
-                .any(|a| a.key == VirtualKey::Digit3 && matches!(a.phase, KeyPressPhase::Up | KeyPressPhase::Tap)),
+            actions.iter().any(|a| a.key == VirtualKey::Digit3
+                && matches!(a.phase, KeyPressPhase::Up | KeyPressPhase::Tap)),
             "expected key up/tap for Digit3, got {actions:?}"
         );
     }

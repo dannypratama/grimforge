@@ -140,8 +140,8 @@ impl BotManagerWindow {
 
                 ui.add_space(6.0);
                 ui.label(RichText::new("Author").small().weak());
-                *dirty |= theme::text_input(ui, &mut cfg.author, "Bot author", f32::INFINITY)
-                    .changed();
+                *dirty |=
+                    theme::text_input(ui, &mut cfg.author, "Bot author", f32::INFINITY).changed();
 
                 if !self.status.is_empty() {
                     ui.add_space(5.0);
@@ -168,17 +168,19 @@ impl BotManagerWindow {
         self.disk_bots_loaded = true;
         if let Some(saved) = load_saved_bots_folder() {
             self.bots_folder = Some(saved.clone());
-            if let Ok(files) = scan_disk_bots_checked(&saved) {
+            if let Ok(mut files) = scan_disk_bots_checked(&saved) {
                 sync_custom_bots_mirror(&saved, &files);
+                append_grimforge_managed_pack(&mut files);
                 self.disk_bot_files = files;
                 return;
             }
             // On macOS App Sandbox, user-selected folder access expires across restarts.
             // Fall back to the synced sandbox mirror of that folder if available.
             let mirror = custom_bots_mirror_dir();
-            if let Ok(mirror_files) = scan_disk_bots_checked(&mirror)
+            if let Ok(mut mirror_files) = scan_disk_bots_checked(&mirror)
                 && !mirror_files.is_empty()
             {
+                append_grimforge_managed_pack(&mut mirror_files);
                 self.disk_bot_files = mirror_files;
                 return;
             }
@@ -191,9 +193,18 @@ impl BotManagerWindow {
             self.bots_folder = None;
             self.disk_bot_files.clear();
         }
+        append_grimforge_managed_pack(&mut self.disk_bot_files);
     }
 
     fn show_bot_files_box(&mut self, ui: &mut Ui, cfg: &mut BotConfig, dirty: &mut bool) {
+        // Auto-reload if the 1-Click GrimForge-Pack Manager installed, updated, or removed the pack.
+        let pack_stamp = grimforge_pack_manifest_stamp();
+        let stamp_id = egui::Id::new("grimforge_pack_manifest_stamp");
+        let prev_stamp = ui.ctx().data(|d| d.get_temp::<Option<u64>>(stamp_id));
+        if prev_stamp.is_some_and(|p| p != pack_stamp) {
+            self.disk_bots_loaded = false;
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(stamp_id, pack_stamp));
         self.ensure_bots_loaded();
 
         ui.horizontal(|ui| {
@@ -447,7 +458,9 @@ fn render_bot_tree<'a>(
         let mut is_open = if searching {
             true
         } else {
-            ui.ctx().data(|d| d.get_temp::<bool>(state_id)).unwrap_or(false)
+            ui.ctx()
+                .data(|d| d.get_temp::<bool>(state_id))
+                .unwrap_or(false)
         };
 
         let count = child.total_files();
@@ -566,8 +579,18 @@ fn bot_tree_folder_row(
         let folder_stroke = Stroke::new(1.2, folder_color);
         let tab = Rect::from_min_max(pos2(fx - 5.0, cy - 4.5), pos2(fx - 0.5, cy - 2.5));
         let body = Rect::from_min_max(pos2(fx - 5.0, cy - 2.5), pos2(fx + 5.0, cy + 4.0));
-        painter.rect_stroke(tab, CornerRadius::same(1), folder_stroke, StrokeKind::Inside);
-        painter.rect_stroke(body, CornerRadius::same(1), folder_stroke, StrokeKind::Inside);
+        painter.rect_stroke(
+            tab,
+            CornerRadius::same(1),
+            folder_stroke,
+            StrokeKind::Inside,
+        );
+        painter.rect_stroke(
+            body,
+            CornerRadius::same(1),
+            folder_stroke,
+            StrokeKind::Inside,
+        );
 
         let text_x = fx + 9.0;
         let count_text = format!("{count}");
@@ -652,7 +675,8 @@ fn bot_tree_file_row(
         } else {
             theme::Palette::TEXT_MUTED
         };
-        let doc_rect = Rect::from_min_max(pos2(icon_x - 3.5, cy - 4.5), pos2(icon_x + 3.5, cy + 4.5));
+        let doc_rect =
+            Rect::from_min_max(pos2(icon_x - 3.5, cy - 4.5), pos2(icon_x + 3.5, cy + 4.5));
         painter.rect_stroke(
             doc_rect,
             CornerRadius::same(1),
@@ -684,11 +708,7 @@ fn bot_tree_file_row(
         job.wrap.max_rows = 1;
         job.wrap.break_anywhere = true;
         let galley = painter.layout_job(job);
-        painter.galley(
-            pos2(text_x, cy - galley.size().y * 0.5),
-            galley,
-            text_color,
-        );
+        painter.galley(pos2(text_x, cy - galley.size().y * 0.5), galley, text_color);
     }
 
     response
@@ -746,6 +766,81 @@ fn sync_custom_bots_mirror(_src_root: &Path, files: &[DiskBotFile]) {
     }
 }
 
+fn grimforge_storage_base_dir() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var_os("APPDATA")
+            .filter(|v| !v.is_empty())
+            .map(|p| PathBuf::from(p).join("GrimForge"))
+            .or_else(|| {
+                std::env::var_os("LOCALAPPDATA")
+                    .filter(|v| !v.is_empty())
+                    .map(|p| PathBuf::from(p).join("GrimForge"))
+            })
+            .unwrap_or_else(|| PathBuf::from("GrimForgeData"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME")
+            .filter(|v| !v.is_empty())
+            .map(|h| {
+                PathBuf::from(h)
+                    .join("Library")
+                    .join("Application Support")
+                    .join("GrimForge")
+            })
+            .unwrap_or_else(|| PathBuf::from("GrimForgeData"))
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|v| !v.is_empty())
+            .map(|p| PathBuf::from(p).join("grimforge"))
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .filter(|v| !v.is_empty())
+                    .map(|h| PathBuf::from(h).join(".config").join("grimforge"))
+            })
+            .unwrap_or_else(|| PathBuf::from(".grimforge"))
+    }
+}
+
+fn grimforge_pack_manifest_stamp() -> Option<u64> {
+    let manifest_path = grimforge_storage_base_dir()
+        .join("packs")
+        .join("installed_manifest.json");
+    let meta = std::fs::metadata(manifest_path).ok()?;
+    let modified = meta.modified().ok()?;
+    let dur = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(dur.as_secs())
+}
+
+fn append_grimforge_managed_pack(files: &mut Vec<DiskBotFile>) {
+    // Avoid duplicating GrimForge-Pack on dev workstations where `bots/GrimForge-Pack/` is already scanned.
+    let already_has_pack = files.iter().any(|f| {
+        f.rel_path
+            .to_ascii_lowercase()
+            .starts_with("grimforge-pack/")
+    });
+    if already_has_pack {
+        return;
+    }
+    let pack_dir = grimforge_storage_base_dir()
+        .join("packs")
+        .join("grimforge-pack");
+    let Ok(pack_files) = scan_disk_bots_checked(&pack_dir) else {
+        return;
+    };
+    if pack_files.is_empty() {
+        return;
+    }
+    for mut entry in pack_files {
+        entry.rel_path = format!("GrimForge-Pack/{}", entry.rel_path);
+        files.push(entry);
+    }
+    files.sort_by(|a, b| a.rel_path.to_lowercase().cmp(&b.rel_path.to_lowercase()));
+}
+
 fn scan_disk_bots_checked(root: &Path) -> std::io::Result<Vec<DiskBotFile>> {
     let mut out = Vec::new();
     collect_disk_bots(root, root, &mut out)?;
@@ -787,8 +882,11 @@ fn collect_disk_bots(root: &Path, dir: &Path, out: &mut Vec<DiskBotFile>) -> std
 fn show_description_box(ui: &mut Ui, cfg: &mut BotConfig, dirty: &mut bool) {
     let is_rtf = is_rtf_text(&cfg.description);
     let edit_id = ui.id().with("desc_raw_edit");
-    let mut edit_raw =
-        is_rtf && ui.ctx().data(|d| d.get_temp::<bool>(edit_id)).unwrap_or(false);
+    let mut edit_raw = is_rtf
+        && ui
+            .ctx()
+            .data(|d| d.get_temp::<bool>(edit_id))
+            .unwrap_or(false);
 
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
@@ -832,12 +930,7 @@ fn show_description_box(ui: &mut Ui, cfg: &mut BotConfig, dirty: &mut bool) {
                     .max_height(box_h - 16.0)
                     .show(ui, |ui| {
                         if cached.blocks.is_empty() {
-                            ui.label(
-                                RichText::new("No description.")
-                                    .small()
-                                    .weak()
-                                    .italics(),
-                            );
+                            ui.label(RichText::new("No description.").small().weak().italics());
                         } else {
                             let max_w = ui.available_width().max(40.0);
                             for block in cached.blocks.iter() {
@@ -874,8 +967,10 @@ fn show_description_box(ui: &mut Ui, cfg: &mut BotConfig, dirty: &mut bool) {
 }
 
 fn file_name_or_path(path: &std::path::Path) -> String {
-    path.file_name()
-        .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
 }
 
 fn is_rtf_text(s: &str) -> bool {
@@ -1396,7 +1491,10 @@ mod tests {
         let job = rtf_to_layout_job(rtf, Color32::LIGHT_GRAY);
         assert_eq!(job.text, "Note:\nUse CAV!\n");
         assert!(job.sections.len() >= 2);
-        assert_eq!(job.sections[0].format.color, Color32::from_rgb(255, 100, 50));
+        assert_eq!(
+            job.sections[0].format.color,
+            Color32::from_rgb(255, 100, 50)
+        );
     }
 
     #[test]

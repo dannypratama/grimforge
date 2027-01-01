@@ -27,6 +27,7 @@ fn load_veteran_snapshot() -> (NormalizedSnapshot, AccountPreferences) {
                         .collect()
                 })
                 .unwrap_or_default(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let prefs = AccountPreferences::for_username(bundle.username);

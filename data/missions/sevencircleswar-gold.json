@@ -14,13 +14,13 @@
   "recommendedPreset": "gold",
   "minLevel": 60,
   "map": "sevencircleswar",
-  "cell": "Enter",
-  "pad": "Spawn",
+  "cell": "r2",
+  "pad": "Left",
   "quests": [7979, 7980, 7981],
   "drops": ["Wrath Against the Machine", "Souls of Heresy"],
   "steps": [
-    { "type": "ensureMap", "map": "sevencircleswar", "cell": "Enter", "pad": "Spawn" },
-    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureMap", "map": "sevencircleswar", "cell": "r2", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r2", "pad": "Left" },
     { "type": "kill", "monster": "*" }
   ]
 }

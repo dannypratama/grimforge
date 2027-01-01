@@ -15,12 +15,12 @@
   "targetFaction": { "name": "Good", "targetRank": 10 },
   "map": "castleundead",
   "cell": "Enter",
-  "pad": "Spawn",
-  "quests": [369],
+  "pad": "Right",
+  "quests": [372],
   "drops": [],
   "steps": [
-    { "type": "ensureMap", "map": "castleundead", "cell": "Enter", "pad": "Spawn" },
-    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureMap", "map": "castleundead", "cell": "Enter", "pad": "Right" },
+    { "type": "ensureCell", "cell": "Enter", "pad": "Right" },
     { "type": "kill", "monster": "*" }
   ]
 }

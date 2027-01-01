@@ -55,6 +55,7 @@ fn make_account_snapshot(username: &str, level: u16, class_names: &[&str]) -> No
         &NormalizeOptions {
             captured_at: "2026-12-15T00:00:00Z".to_string(),
             char_page_badges: Vec::new(),
+            char_page_badge_details: Vec::new(),
         },
     )
 }

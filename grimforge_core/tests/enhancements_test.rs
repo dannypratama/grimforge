@@ -21,6 +21,7 @@ fn load_snapshot(raw_json: &str) -> grimforge_core::NormalizedSnapshot {
                     .collect()
             })
             .unwrap_or_default(),
+        char_page_badge_details: Vec::new(),
     };
     normalize_telemetry(&bundle, &opts)
 }

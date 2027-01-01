@@ -14,13 +14,13 @@
   "minLevel": 35,
   "targetFaction": { "name": "Chaos", "targetRank": 10 },
   "map": "mountdoomskull",
-  "cell": "b1",
+  "cell": "b10",
   "pad": "Left",
   "quests": [3594],
   "drops": [],
   "steps": [
-    { "type": "ensureMap", "map": "mountdoomskull", "cell": "b1", "pad": "Left" },
-    { "type": "ensureCell", "cell": "b1", "pad": "Left" },
+    { "type": "ensureMap", "map": "mountdoomskull", "cell": "b10", "pad": "Left" },
+    { "type": "ensureCell", "cell": "b10", "pad": "Left" },
     { "type": "kill", "monster": "*" }
   ]
 }

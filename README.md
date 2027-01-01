@@ -29,6 +29,7 @@
 </p>
 
 <p>
+  <a href="https://dannypratama.github.io/grimforge/">Official Website</a> &nbsp;·&nbsp;
   <a href="https://github.com/dannypratama/grimforge/releases/latest">Download Latest Release</a> &nbsp;·&nbsp;
   <a href="docs/grimforge/guides/grimlite-quickstart.md">Quickstart Guide</a> &nbsp;·&nbsp;
   <a href="docs/grimforge/README.md">Documentation</a> &nbsp;·&nbsp;
@@ -56,12 +57,11 @@ Everything runs **natively, offline, and deterministically**:
 
 | Panel / Module | What It Does |
 | :--- | :--- |
-| **Account Audit & Daily Hub** | 1-click live sync (`Inventory`, `Bank`, `House`, `Factions`, `CharPage`) for Book of Lore Years Played milestones, `EnhLvl` gaps, Tri-State Endgame Dependency Trees, **32-target Hard-Farm Material Calculator** (Inv + Bank Wiki-normalized counting + collection filters), **47-Faction roadmap**, IoDA anti-regret picks, EST reset countdowns, and Artix 4x Boost Stacker. |
-| **Smart Loadout & Auto-Bank** | Solves optimal multiplicative `max(dmgAll) × max(racial)` boost stacks across Inventory & Bank, protects favorite classes/pets/reagents/pinned items when sweeping AC gear, and auto-matches current map monster races. |
-| **Enhancement Advisor** | Recommends Standard → Awe → 19 Forge enhancement recipes per class & combat role, and executes verified enhancement shops safely with live room, Gold, and non-combat guards. |
-| **Smart Bot Library & Guards** | Indexes local/community `.gbot` packs (including Android SAF folders), compiles built-in missions or patches `.gbot` scripts for your owned classes, enforces a strict `.gbot` validator/normalizer load gate, Story Resume, Live Farm Monitor (90% CDF ETA & Near-Cap alerts), and disconnect-only tiered Auto-Relogin. |
-| **Ultra War Room & Multi-Tab Party** | Multi-comp 4-player Ultra strategies, consumable & Scroll of Enrage stock tracker, taunt rotation charts, 1-click LFG callouts, and direct **Maid Remake** config pushes across open account tabs. |
-| **Power Tools & Upstream Engine** | Acronym-aware Quest & Shop ID Lookup (`Live-Verified` vs `Advisory`), safe `%xt%` Packet Presets, Precision Fast Travel, Live Protocol Recorder, Packet Sniffer/Spammer/Tamperer, Lua 5.4 plugins, **Zen Mode (`Ctrl+F12`)**, and built-in **GrimForge Codex**. |
+| **Account Audit, Book of Lore & Account Value** | 1-click live sync (`Inventory`, `Bank`, `House`, `Factions`, `CharPage`) with **1–18 Years Played** milestones, **Badge Vault** (category/unclaimed filters + on-demand `Load CharPage Badges`), **Account Value** (Wheel of Doom WIoDA `Treasure Potion / 1,000` tracker, Bonus Package Advisor, Free 1,500 AC/yr & Honourable Hero tracker, Valencia Codes checklist, Membership/AC milestones), dedicated **IoDA Advisor**, **21 Tri-State Endgame Dependency Trees**, **32-target Hard-Farm Material Calculator**, **47-Faction roadmap**, EST reset countdowns, and Artix 4x Boost Stacker. |
+| **Full-5-Slot Loadout, Forge BiS & Auto-Enhance** | Solves optimal multiplicative `max(dmgAll) × max(racial)` boost stacks across all 5 slots (Weapon, Armor, Helm, Cape, Pet) with Inventory + Bank awareness, protects favorites/reagents when sweeping AC gear, recommends **2025/2026 Forge BiS** recipes across **66 curated classes**, auto-detects unlocked Forge procs, and provides **1-click Enhance All** with live room, Gold, and Forge protection guards. |
+| **1-Click GrimForge-Pack, Builder v2 & Server Sniper** | Built-in **1-Click GrimForge-Pack Manager** (**1,367** optimized `.gbot` scripts, ~3.1 MB zip, 9 categories `01`–`09`, `bot-pack-latest`, SHA-256 verified, Windows & Android), indexes local/SAF `.gbot` packs, **26 built-in missions**, **Multi-Stage Mission Builder v2** & AI Strategy compiler, universal `.gbot` patcher, strict validator/normalizer load gate, Story Resume, Live Farm Monitor (90% CDF ETA & Near-Cap alerts), disconnect-only tiered Auto-Relogin, and **Server Sniper** (auto-retry full servers). |
+| **Ultra War Room & Multi-Tab Party** | Multi-comp 4-player strategies across **13 Ultra Boss encounters**, consumable & Scroll of Enrage stock tracker, taunt rotation charts, 1-click LFG callouts, and direct **Maid Remake** config pushes across open account tabs. |
+| **Android Quick Deck & Power Tools** | Exclusive **Android Quick Command Deck** (`RailPanel::Quick` — 2×2 hero touch controls, Floating Keys toggle, Cell/Pad Jump, 1-tap Hot Maps), categorized Tool Launcher, Quest & Shop ID Lookup (**137 AQW acronyms**, `Live-Verified` vs `Advisory`), safe `%xt%` Packet Presets, Precision Fast Travel, Live Protocol Recorder, Lua 5.4 plugins, **Zen Mode (`Ctrl+F12`)**, and **14-chapter GrimForge Codex**. |
 | **Verified Updates (Desktop & Android)** | Non-blocking GitHub Release notifier with `SHA256SUMS.txt` verification — plus a **verified in-app APK updater** on Android for signed, zero-uninstall updates. |
 
 ---
@@ -88,11 +88,12 @@ Everything runs **natively, offline, and deterministically**:
    Confirm the hash matches the entry in `SHA256SUMS.txt`.
 3. Extract the `.zip` and launch **`GrimForge.exe`**.
 4. Log in to AQW, then click **`Sync`** in the Left Rail to run your first Account Audit & Loadout scan.
+5. Open **`Bot` → `Bot Manager`** and click **`Install`** in the **GrimForge-Pack Manager** bar to download all **1,367** optimized `.gbot` scripts (~3.1 MB, SHA-256 verified).
 
 ### Android (`arm64-v8a`)
 1. Download `grimforge-*-android-arm64-v8a.apk` from [**Releases**](https://github.com/dannypratama/grimforge/releases/latest).
 2. Install the APK (enable *"Install unknown apps"* for your browser/file manager if prompted).
-3. Tap the collapsible Left Rail toggle to access all 8 GrimForge panels, SAF `.gbot` folders, and touch controls.
+3. Tap the collapsible Left Rail toggle to access all 8 GrimForge panels, the **Quick Command Deck** (`RailPanel::Quick`), **1-Click GrimForge-Pack Manager** (1,367 `.gbot` scripts, ~3.1 MB), SAF `.gbot` folders, and touch controls.
 4. Future releases signed with the official keystore can be updated directly via the **in-app APK updater** (with automatic SHA-256 verification) without uninstalling.
 
 > See [docs/grimforge/guides/grimlite-quickstart.md](docs/grimforge/guides/grimlite-quickstart.md) for a full walkthrough.
@@ -109,10 +110,7 @@ Read [SECURITY.md](SECURITY.md) for full verification steps and vulnerability re
 
 ---
 
-<details>
-<summary><strong>Build from Source &amp; Development Checks</strong></summary>
-
-<br />
+## Build From Source & Development Checks
 
 Requires **Rust** (pinned via [`rust-toolchain.toml`](rust-toolchain.toml)), **Git with submodules**, and **MSVC Build Tools + LLVM/Clang (`LIBCLANG_PATH`)** on Windows.
 
@@ -138,8 +136,6 @@ cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot -p grimlite_egui
 
 - **macOS (Apple Silicon — experimental):** `./scripts/build-macos-app.sh --release`
 - **Linux (x64 — experimental):** Install packages from `.github/linux-dependencies.txt`, then run `./scripts/build-linux.sh --release --target app`
-
-</details>
 
 <details>
 <summary><strong>Workspace Architecture</strong></summary>
@@ -168,7 +164,8 @@ GrimForge is created and maintained by **Danny Pratama (`@dannypratama`)** and b
 - [**Grimlite-Li**](https://github.com/Grimlite-Li) & **grimlite-li-swf** — Base bot architecture and ActionScript 3 host SWF.
 - [**ruffle-aqw**](https://github.com/muktiarafi/ruffle-aqw) (incorporating **Mugetsu** and **Turu** patches) — AQW-compatible Ruffle runtime and socket hooks.
 - [**Ruffle**](https://github.com/ruffle-rs/ruffle) — Open-source Flash Player emulator in Rust (MIT / Apache-2.0).
-- [**egui**](https://github.com/emilk/egui) & [**wgpu**](https://github.com/gfx-rs/wgpu) — Immediate-mode GUI and GPU rendering stack (MIT / Apache-2.0).
+- [**egui**](https://github.com/emilk/egui), [**wgpu**](https://github.com/gfx-rs/wgpu), **Vello**, **lyon**, **gc-arena**, **mlua** (Lua 5.4), and **mimalloc** — Core UI, rendering, scripting, and memory runtime stack.
+- **AQW Community Research (Clean-Room):** Inspired by public AQW mechanics documentation and open-source tools including AQWikiTools (`R41CY`), `aqw-lodestar` (`andreassolli`), `aqw-utils` & AQW Hub (`Shell1010`), Grimoire Exodus (`UnknownSecurity`), Grimlite Rev (`GentleGanku`), Skua (`auqw`), `side-quest-world` (`surelle-ha`), OpenAQW (`YnneadAQW`), Solaris AQW, AQWG, and AQW Lorepedia.
 
 ## License & Disclaimer
 

@@ -29,6 +29,7 @@ fn load_fixture_parts(raw_json: &str) -> (RawTelemetryBundle, NormalizeOptions) 
         NormalizeOptions {
             captured_at,
             char_page_badges,
+            char_page_badge_details: Vec::new(),
         },
     )
 }
@@ -130,6 +131,7 @@ fn computes_progression_diffs_across_two_snapshots() {
         &NormalizeOptions {
             captured_at: "2026-12-15T00:00:00Z".to_string(),
             char_page_badges: opts.char_page_badges.clone(),
+            char_page_badge_details: Vec::new(),
         },
     );
 
@@ -182,6 +184,7 @@ fn computes_progression_diffs_across_two_snapshots() {
         &NormalizeOptions {
             captured_at: "2026-12-20T00:00:00Z".to_string(),
             char_page_badges: opts.char_page_badges,
+            char_page_badge_details: Vec::new(),
         },
     );
 
@@ -245,6 +248,7 @@ fn parses_official_orc_and_drakath_racial_boost_tags() {
         &NormalizeOptions {
             captured_at: "2026-12-16T00:00:00Z".to_string(),
             char_page_badges: Vec::new(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let item = &snap.items[0];

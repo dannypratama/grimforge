@@ -67,6 +67,6 @@ Canonical UI, branding, responsive layout, typography, and copy guidelines for t
   - UI body, controls, and tabular numbers: clean proportional sans-serif (`Segoe UI` / `egui` proportional sans).
   - Packets, `.gbot`, logs, and JSON: `Consolas` / `egui` monospace.
 - **Author & Upstream Attribution (About Dialog & Releases):**
-  - Author: `Danny Pratama (@dannypratama / dansverine)`
+  - Author: `Danny Pratama (@dannypratama)`
   - Repository: `github.com/dannypratama/grimforge`
   - Upstream Attribution: `Froztt13/Grimlite-Ri`, `ruffle-aqw`, and `Ruffle` (`GPL-3.0-or-later`).

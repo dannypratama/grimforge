@@ -1,6 +1,6 @@
 # Nation Reagent Matrix & 47-Faction Reputation Guide
 
-Clean-room progression guide summarizing the **Nation (Nulgath) Reagent Library** and the **47-Faction Reputation Priority Roadmap** tracked inside **GrimForge v0.11**.
+Clean-room progression guide summarizing the **Nation (Nulgath) Reagent Library** and the **47-Faction Reputation Priority Roadmap** tracked inside **GrimForge (`v1.0.0`)**.
 
 ---
 

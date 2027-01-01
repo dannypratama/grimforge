@@ -33,6 +33,7 @@ fn build_context(raw_json: &str, preferred_server: &str) -> OwnedContext {
                         .collect()
                 })
                 .unwrap_or_default(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let mut preferences = AccountPreferences::for_username(bundle.username);
@@ -304,6 +305,7 @@ fn banked_class_emits_bank_transfer_and_empty_preflight_keeps_loop_label() {
         &NormalizeOptions {
             captured_at: "2026-12-15T00:00:00Z".to_string(),
             char_page_badges: Vec::new(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let preferences = AccountPreferences::for_username("hero_banked_cls");
@@ -356,6 +358,7 @@ fn banked_class_emits_bank_transfer_and_empty_preflight_keeps_loop_label() {
         &NormalizeOptions {
             captured_at: "2026-12-15T00:00:00Z".to_string(),
             char_page_badges: Vec::new(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let empty_prefs = AccountPreferences::for_username("hero_empty");
@@ -410,6 +413,7 @@ fn resume_from_progress_skips_owned_killfor_and_reports_readiness_badges() {
         &NormalizeOptions {
             captured_at: "2026-12-15T00:00:00Z".to_string(),
             char_page_badges: Vec::new(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let prefs = AccountPreferences::for_username("hero_resume");
@@ -509,6 +513,7 @@ fn auto_attaches_server_use_boosts_from_inventory_and_bank_and_sanitizes_unowned
         &NormalizeOptions {
             captured_at: "2026-12-15T00:00:00Z".to_string(),
             char_page_badges: Vec::new(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let prefs = AccountPreferences::for_username("hero_boosts");
@@ -742,6 +747,7 @@ fn daily_bundle_skips_member_maxed_owned_manual_and_stops_without_looping() {
         &NormalizeOptions {
             captured_at: "2026-12-16T00:00:00Z".to_string(),
             char_page_badges: Vec::new(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let prefs = AccountPreferences::for_username("daily_hero");

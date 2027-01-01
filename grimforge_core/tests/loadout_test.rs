@@ -21,6 +21,7 @@ fn solve_veteran() -> grimforge_core::LoadoutBundle {
                 .iter()
                 .filter_map(|x| x.as_str().map(ToOwned::to_owned))
                 .collect(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let mut preferences = AccountPreferences::for_username("hero_alpha");
@@ -214,6 +215,7 @@ fn filters_member_only_gear_for_non_member_accounts_and_preserves_banked_51_dmga
         &NormalizeOptions {
             captured_at: "2026-12-15T00:00:00Z".to_string(),
             char_page_badges: Vec::new(),
+            char_page_badge_details: Vec::new(),
         },
     );
     assert_eq!(snapshot.is_member, Some(false));

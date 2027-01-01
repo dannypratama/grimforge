@@ -2106,7 +2106,9 @@ pub fn compile_mission_spec(
                 .snapshot
                 .items
                 .iter()
-                .filter(|i| i.name.eq_ignore_ascii_case(item_name))
+                .filter(|i| {
+                    i.location == ItemLocation::Inventory && i.name.eq_ignore_ascii_case(item_name)
+                })
                 .map(|i| i.quantity.max(1))
                 .sum();
             if owned_qty >= target_qty {

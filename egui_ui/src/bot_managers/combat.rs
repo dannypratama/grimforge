@@ -14,7 +14,12 @@ impl BotManagerWindow {
         two_columns(ui, |cols| {
             // Column 1: Kill/attack once + Combat Controls (with Rest & Rest fully)
             group_box(&mut cols[0], "Kill/attack once", |ui| {
-                theme::text_input(ui, &mut self.combat_monster, "Monster (* = random)", f32::INFINITY);
+                theme::text_input(
+                    ui,
+                    &mut self.combat_monster,
+                    "Monster (* = random)",
+                    f32::INFINITY,
+                );
                 ui.add_space(2.0);
                 crate::theme::checkbox(ui, &mut self.combat_hunt, "Hunt monster");
                 ui.add_space(3.0);
@@ -65,7 +70,12 @@ impl BotManagerWindow {
                 );
                 ui.add_space(2.0);
                 crate::theme::checkbox(ui, &mut self.kf_hunt, "Hunt monster");
-                theme::text_input(ui, &mut self.kf_monster, "Monster (* = random)", f32::INFINITY);
+                theme::text_input(
+                    ui,
+                    &mut self.kf_monster,
+                    "Monster (* = random)",
+                    f32::INFINITY,
+                );
                 ui.add_space(2.0);
                 theme::text_input(ui, &mut self.kf_item, "Item name", f32::INFINITY);
                 ui.add_space(2.0);
@@ -76,8 +86,7 @@ impl BotManagerWindow {
                     && !self.kf_item.trim().is_empty()
                 {
                     let item = self.kf_item.trim().to_string();
-                    if !self.kf_is_temp
-                        && !cfg.drops.iter().any(|d| d.eq_ignore_ascii_case(&item))
+                    if !self.kf_is_temp && !cfg.drops.iter().any(|d| d.eq_ignore_ascii_case(&item))
                     {
                         cfg.drops.push(item.clone());
                     }
@@ -98,5 +107,4 @@ impl BotManagerWindow {
 
         dirty
     }
-
 }

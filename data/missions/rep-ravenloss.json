@@ -14,13 +14,13 @@
   "minLevel": 40,
   "targetFaction": { "name": "Ravenloss", "targetRank": 10 },
   "map": "weaverwar",
-  "cell": "Enter",
-  "pad": "Spawn",
+  "cell": "f1",
+  "pad": "Portal",
   "quests": [3445],
   "drops": [],
   "steps": [
-    { "type": "ensureMap", "map": "weaverwar", "cell": "Enter", "pad": "Spawn" },
-    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureMap", "map": "weaverwar", "cell": "f1", "pad": "Portal" },
+    { "type": "ensureCell", "cell": "f1", "pad": "Portal" },
     { "type": "kill", "monster": "*" }
   ]
 }

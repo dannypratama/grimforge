@@ -1,27 +1,54 @@
 {
   "schemaVersion": 1,
   "id": "archpaladin-prep",
-  "name": "ArchPaladin — Sacred Magic Quest Prep",
+  "name": "ArchPaladin: Commandment (Quest 5467)",
   "category": "classes",
-  "description": "Prep mission for ArchPaladin core support class (Good Rep Rank 10 + Artix's questline in /join darkthronehub).",
+  "description": "Complete Artix's ArchPaladin Quest 5467 (Commandment) across /join brightfall, /join citadel, and /join alliance.",
   "provenance": {
-    "verified": false,
-    "source": "wiki",
-    "verifiedAt": "2026-12-15",
-    "notes": "Requires Good Rep Rank 10; starts at Artix in /join darkthronehub."
+    "verified": true,
+    "source": "upstream-gbot",
+    "verifiedAt": "2026-12-31",
+    "notes": "Verified against AQW Wiki & GrimForge-Pack ArchPaladin.gbot (Skill Observed, Spirit of Vindication, Radiant Blade Enhancement)."
   },
   "role": "solo",
-  "recommendedPreset": "undead",
-  "minLevel": 60,
+  "recommendedPreset": "all",
+  "minLevel": 50,
   "targetItems": ["ArchPaladin"],
-  "map": "darkthronehub",
+  "map": "brightfall",
   "cell": "Enter",
   "pad": "Spawn",
   "quests": [5467],
-  "drops": ["Sacred Scroll"],
+  "drops": [
+    "Skill Observed",
+    "Spirit of Vindication",
+    "Radiant Blade Enhancement"
+  ],
   "steps": [
-    { "type": "ensureMap", "map": "darkthronehub", "cell": "Enter", "pad": "Spawn" },
-    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
-    { "type": "kill", "monster": "*" }
+    { "type": "acceptQuest", "questId": 5467 },
+    { "type": "ensureMap", "map": "brightfall", "cell": "Enter", "pad": "Spawn" },
+    {
+      "type": "killFor",
+      "monster": "Painadin Overlord",
+      "itemName": "Skill Observed",
+      "quantity": "1",
+      "isTemp": false
+    },
+    { "type": "ensureMap", "map": "citadel", "cell": "Enter", "pad": "Spawn" },
+    {
+      "type": "killFor",
+      "monster": "Grand Inquisitor",
+      "itemName": "Spirit of Vindication",
+      "quantity": "1",
+      "isTemp": false
+    },
+    { "type": "ensureMap", "map": "alliance", "cell": "Enter", "pad": "Spawn" },
+    {
+      "type": "killFor",
+      "monster": "Good Lieutenant",
+      "itemName": "Radiant Blade Enhancement",
+      "quantity": "1",
+      "isTemp": false
+    },
+    { "type": "completeQuest", "questId": 5467 }
   ]
 }

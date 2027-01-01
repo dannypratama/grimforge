@@ -14,13 +14,13 @@
   "minLevel": 25,
   "targetFaction": { "name": "DoomWood", "targetRank": 10 },
   "map": "battleunderb",
-  "cell": "Enter",
-  "pad": "Spawn",
+  "cell": "r2",
+  "pad": "Left",
   "quests": [1151, 1152],
   "drops": ["Bone Dust", "Undead Essence"],
   "steps": [
-    { "type": "ensureMap", "map": "battleunderb", "cell": "Enter", "pad": "Spawn" },
-    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureMap", "map": "battleunderb", "cell": "r2", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r2", "pad": "Left" },
     { "type": "kill", "monster": "*" }
   ]
 }

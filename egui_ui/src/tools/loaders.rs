@@ -153,11 +153,9 @@ impl LoadersWindow {
                     ui.horizontal(|ui| {
                         let step_btn_w = 22.0;
                         let can_id = self.load_kind != LoadKind::ArmorCustomizer;
-                        let left_w = (ui.available_width()
-                            - right_w
-                            - (step_btn_w * 2.0)
-                            - (spacing * 3.0))
-                            .max(60.0);
+                        let left_w =
+                            (ui.available_width() - right_w - (step_btn_w * 2.0) - (spacing * 3.0))
+                                .max(60.0);
                         let hint = match self.load_kind {
                             LoadKind::Quest => "Quest ID (or 1,2,3)",
                             LoadKind::Shop => "Shop ID",
@@ -194,11 +192,17 @@ impl LoadersWindow {
                     // Row 2: Load type dropdown + Accept
                     ui.horizontal(|ui| {
                         let left_w = (ui.available_width() - right_w - spacing).max(80.0);
-                        theme::dropdown(ui, "loader_kind_cb", self.load_kind.label(), left_w, |ui| {
-                            for &k in LoadKind::ALL {
-                                ui.selectable_value(&mut self.load_kind, k, k.label());
-                            }
-                        });
+                        theme::dropdown(
+                            ui,
+                            "loader_kind_cb",
+                            self.load_kind.label(),
+                            left_w,
+                            |ui| {
+                                for &k in LoadKind::ALL {
+                                    ui.selectable_value(&mut self.load_kind, k, k.label());
+                                }
+                            },
+                        );
                         ui.add_enabled_ui(is_quest, |ui| {
                             if ui
                                 .add_sized([right_w, 21.0], egui::Button::new("Accept"))
@@ -265,11 +269,17 @@ impl LoadersWindow {
                 // Grab type + Order By
                 ui.horizontal(|ui| {
                     let left_w = (ui.available_width() - right_w - spacing).max(80.0);
-                    theme::dropdown(ui, "grabber_kind_cb", self.grab_kind.label(), left_w, |ui| {
-                        for &k in GrabKind::ALL {
-                            ui.selectable_value(&mut self.grab_kind, k, k.label());
-                        }
-                    });
+                    theme::dropdown(
+                        ui,
+                        "grabber_kind_cb",
+                        self.grab_kind.label(),
+                        left_w,
+                        |ui| {
+                            for &k in GrabKind::ALL {
+                                ui.selectable_value(&mut self.grab_kind, k, k.label());
+                            }
+                        },
+                    );
                     ui.add_enabled_ui(self.grab_kind.supports_order_by(), |ui| {
                         theme::dropdown(
                             ui,

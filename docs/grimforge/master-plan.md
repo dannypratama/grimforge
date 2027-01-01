@@ -1,7 +1,7 @@
 # AQW Living Master Plan (Catch-Up & Endgame Reference)
 
 > **Status:** Living document — updated continuously as AQW adds new classes, Forge enhancements, boost gear, and endgame grinds, and as accounts complete milestones.  
-> **Last Updated:** 2026-12-31 (v0.12 Forge BiS Meta & Multi-Stage Overhaul)
+> **Last Updated:** 2027-01-01 (GrimForge v1.0.0)
 
 ---
 
@@ -12,8 +12,8 @@
   - [ ] **9 Years:** Shadowfall Fortress House (built-in bank throne)
   - [ ] **10 Years:** `/join highseas` → **HighSeas Commander** class
   - [ ] **11 Years:** **1,000 Free ACs** + **Blades of Honor** (**+25% dmg to All Monsters**)
-  - [ ] **12–14 Years:** Cosmetics / TimeWalker / Prime Chaos Dragon of Time sets
-  - [ ] **15 Years:** **Milestone IoDA** (+ bonus IoDA on first redeem)
+  - [ ] **12–18 Years:** Cosmetics / TimeWalker / Prime Chaos Dragon of Time / Veteran milestone sets (incl. 15-Year **Milestone IoDA** + bonus IoDA on first redeem, and 16–18 Year milestones)
+- [ ] **Account Value Checks:** Track **Wheel of Doom → WIoDA** (`Treasure Potion / 1,000`), **Free 1,500 AC/Year** calendar + *Honourable Hero*, and **Free Valencia Codes** (`/join museum`).
 - [ ] **Account Manager (`account.aq.com`):** Check **Buyback Shop** for previously sold AC classes/pets/boost items.
 - [ ] **Enhancement Audit:** Ensure all equipped Weapon/Class/Helm/Cape match current character level (`EnhLvl == PlayerLevel`).
 - [ ] **Blade of Awe (`/join museum`):** Unlock Awe Enhancements (*Spiral Carve*, *Health Vamp*, *Mana Vamp*, *Awe Blast*) + *Cape of Awe* (+25% all).

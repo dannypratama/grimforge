@@ -67,7 +67,9 @@ pub fn show(ctx: &Context) {
             .into_iter()
             .find(|&id| TextEditState::load(ctx, id).is_some());
         if let Some(target_id) = hovered_text_edit
-            && let Some(pos) = ctx.pointer_interact_pos().or_else(|| ctx.pointer_latest_pos())
+            && let Some(pos) = ctx
+                .pointer_interact_pos()
+                .or_else(|| ctx.pointer_latest_pos())
         {
             ctx.memory_mut(|m| m.request_focus(target_id));
             ctx.data_mut(|d| {

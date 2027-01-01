@@ -24,6 +24,7 @@ fn run_audit(raw_json: &str) -> grimforge_core::AuditReport {
                         .collect()
                 })
                 .unwrap_or_default(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let preferences = AccountPreferences::for_username(bundle.username);

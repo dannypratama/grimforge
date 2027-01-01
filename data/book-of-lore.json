@@ -1,0 +1,572 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "verified": true,
+    "source": "wiki",
+    "verifiedAt": "2026-12-31",
+    "notes": "Curated Book of Lore badge claim detectors, Bonus Package advisor, Valencia free codes, and yearly free AC milestones."
+  },
+  "badgeMappings": [
+    {
+      "id": "upholder-star-sword",
+      "badgePattern": "upholder",
+      "category": "upholder",
+      "highlight": "Annual Upholder Star Sword & Sentinel class/badge shop (0 AC)",
+      "checkAnyItem": ["Star Sword", "Sentinel", "Golden Star Sword", "Platinum Star Sword", "Chaos Star Sword", "Doom Star Sword", "Legion Star Sword", "Void Star Sword", "Celestial Star Sword", "Dragon Star Sword", "Eternal Star Sword"]
+    },
+    {
+      "id": "heromart-chrono-shadowslayer",
+      "badgePattern": "chrono shadow",
+      "category": "heromart",
+      "highlight": "2024 Calendar Chronomancer (Chrono ShadowSlayer / ShadowHunter)",
+      "checkAnyItem": ["Chrono ShadowSlayer", "Chrono ShadowHunter"]
+    },
+    {
+      "id": "heromart-paladin-chrono",
+      "badgePattern": "paladin chrono",
+      "category": "heromart",
+      "highlight": "2023 Calendar Chronomancer (Paladin / Obsidian Paladin Chronomancer)",
+      "checkAnyItem": ["Paladin Chronomancer", "Obsidian Paladin Chronomancer"]
+    },
+    {
+      "id": "heromart-quantum-chrono",
+      "badgePattern": "quantum chrono",
+      "category": "heromart",
+      "highlight": "2022 Calendar Chronomancer (Continuum / Quantum Chronomancer)",
+      "checkAnyItem": ["Continuum Chronomancer", "Quantum Chronomancer"]
+    },
+    {
+      "id": "heromart-nechronomancer",
+      "badgePattern": "nechrono",
+      "category": "heromart",
+      "highlight": "2021 Calendar Chronomancer (NeChronomancer / Necrotic Chronomancer)",
+      "checkAnyItem": ["NeChronomancer", "Necrotic Chronomancer"]
+    },
+    {
+      "id": "heromart-underworld-chrono",
+      "badgePattern": "underworld chrono",
+      "category": "heromart",
+      "highlight": "2020 Calendar Chronomancer (Underworld / Overworld Chronomancer)",
+      "checkAnyItem": ["Underworld Chronomancer", "Overworld Chronomancer"]
+    },
+    {
+      "id": "heromart-corrupted-chrono",
+      "badgePattern": "corrupted chrono",
+      "category": "heromart",
+      "highlight": "2019 Calendar Chronomancer (Corrupted / Timeless Chronomancer)",
+      "checkAnyItem": ["Corrupted Chronomancer", "Timeless Chronomancer"]
+    },
+    {
+      "id": "heromart-eternal-chrono",
+      "badgePattern": "eternal chrono",
+      "category": "heromart",
+      "highlight": "2018 Calendar Chronomancer (Eternal / Immortal Chronomancer)",
+      "checkAnyItem": ["Eternal Chronomancer", "Immortal Chronomancer"]
+    },
+    {
+      "id": "heromart-ssot",
+      "badgePattern": "shadowstalker of time",
+      "category": "heromart",
+      "highlight": "2017 Calendar Chronomancer (ShadowStalker / ShadowWeaver of Time)",
+      "checkAnyItem": ["ShadowStalker of Time", "ShadowWeaver of Time"]
+    },
+    {
+      "id": "heromart-timekiller",
+      "badgePattern": "timekiller",
+      "category": "heromart",
+      "highlight": "2013 Calendar Chronomancer (TimeKiller / TimeKeeper)",
+      "checkAnyItem": ["TimeKiller", "TimeKeeper"]
+    },
+    {
+      "id": "heromart-chrono-prime",
+      "badgePattern": "chrono prime",
+      "category": "heromart",
+      "highlight": "2012 Calendar Chronomancer (Chronomancer Prime)",
+      "checkAnyItem": ["Chronomancer Prime"]
+    },
+    {
+      "id": "heromart-chrono-commander",
+      "badgePattern": "chrono commander",
+      "category": "heromart",
+      "highlight": "2014 Calendar Chronomancer (ChronoCommander / Chrono Commandant)",
+      "checkAnyItem": ["ChronoCommander", "Chrono Commandant"]
+    },
+    {
+      "id": "heromart-cdk",
+      "badgePattern": "chrono dragonknight",
+      "category": "heromart",
+      "highlight": "2015 Calendar Chronomancer (Chrono DragonKnight / Chrono DataKnight)",
+      "checkAnyItem": ["Chrono DragonKnight", "Chrono DataKnight"]
+    },
+    {
+      "id": "heromart-infinity-knight",
+      "badgePattern": "infinity knight",
+      "category": "heromart",
+      "highlight": "2016 Calendar Chronomancer (Infinity Knight / Interstellar Knight)",
+      "checkAnyItem": ["Infinity Knight", "Interstellar Knight"]
+    },
+    {
+      "id": "bonus-infinity-titan",
+      "badgePattern": "infinity titan",
+      "category": "bonus_package",
+      "highlight": "StoneCrusher clone class + 0 AC House + full armor set in Book of Lore",
+      "checkAnyItem": ["Infinity Titan", "Infinity Titan Armor"]
+    },
+    {
+      "id": "bonus-firelord-summoner",
+      "badgePattern": "firelord summoner",
+      "category": "bonus_package",
+      "highlight": "Blaze Binder clone farming class + 0 AC armor set in Book of Lore",
+      "checkAnyItem": ["FireLord Summoner", "Firelord Summoner"]
+    },
+    {
+      "id": "bonus-copper-void",
+      "badgePattern": "copper void",
+      "category": "bonus_package",
+      "highlight": "Bonus Package with Bank Pet (Copper Void Knight / Bank Pet)",
+      "checkAnyItem": ["Copper Void", "Copper Void Knight", "Copper Void Chronomancer"]
+    },
+    {
+      "id": "bonus-apocalyptic-darklord",
+      "badgePattern": "apocalyptic darklord",
+      "category": "bonus_package",
+      "highlight": "Bonus Package with Bank Pet & 0 AC set",
+      "checkAnyItem": ["Apocalyptic DarkLord", "Apocalyptic Darklord"]
+    },
+    {
+      "id": "bonus-hollowborn-shadowraptor",
+      "badgePattern": "hollowborn shadowraptor",
+      "category": "bonus_package",
+      "highlight": "Bonus Package with Bank Pet & Hollowborn set",
+      "checkAnyItem": ["Hollowborn Shadowraptor", "Hollowborn ShadowRaptor"]
+    },
+    {
+      "id": "support-mindbreaker",
+      "badgePattern": "mindbreaker",
+      "category": "support",
+      "highlight": "12,000 AC milestone class (MindBreaker) — free in Book of Lore",
+      "checkAnyItem": ["MindBreaker", "Mindbreaker"]
+    },
+    {
+      "id": "support-guardian",
+      "badgePattern": "guardian",
+      "category": "support",
+      "highlight": "AdventureQuest cross-game Guardian class & Tower access",
+      "checkAnyItem": ["Guardian", "Guardian Blade", "Prime Guardian"]
+    },
+    {
+      "id": "support-dragonlord",
+      "badgePattern": "dragonlord",
+      "category": "support",
+      "highlight": "DragonFable cross-game DragonLord class & amulet shop",
+      "checkAnyItem": ["DragonLord", "Dragonlord", "Classic DragonLord"]
+    },
+    {
+      "id": "support-starcaptain",
+      "badgePattern": "star captain",
+      "category": "support",
+      "highlight": "MechQuest cross-game StarLord class & shop",
+      "checkAnyItem": ["StarLord", "Starlord", "Star Captain"]
+    },
+    {
+      "id": "epic-blod",
+      "badgePattern": "blinding light of destiny",
+      "category": "epic",
+      "highlight": "BLoD Badge Shop (+75% Undead weapon + variant quests)",
+      "checkAnyItem": ["Blinding Light of Destiny", "Ultimate Blinding Light of Destiny"]
+    },
+    {
+      "id": "epic-nsod",
+      "badgePattern": "necrotic sword of doom",
+      "category": "epic",
+      "highlight": "NSoD Badge Shop (+51% dmgAll weapon + Hollowborn/Underworld variants)",
+      "checkAnyItem": ["Necrotic Sword of Doom", "Dual Necrotic Sword of Doom", "Necrotic Blade of the Underworld", "Hollowborn Sword of Doom"]
+    },
+    {
+      "id": "epic-sdka",
+      "badgePattern": "sepulchure's doomknight",
+      "category": "epic",
+      "highlight": "SDKA Badge Shop (+51% Human armor + fast Void Aura quest)",
+      "checkAnyItem": ["Sepulchure's DoomKnight Armor"]
+    },
+    {
+      "id": "epic-awescended",
+      "badgePattern": "awescended",
+      "category": "epic",
+      "highlight": "Awescended Badge Shop (+40% Gold / +50% Class Points / +50% Rep / +40% XP)",
+      "checkAnyItem": ["Awescended", "Awescended Omni Wings", "Awescended Omni Cowl", "Awescended Omni Armblades"]
+    },
+    {
+      "id": "epic-rgow",
+      "badgePattern": "radiant goddess of war",
+      "category": "epic",
+      "highlight": "RGoW Endgame Armor (+50% all racial tags + 50% Gold/XP/CP/Rep)",
+      "checkAnyItem": ["Radiant Goddess of War"]
+    }
+  ],
+  "bonusPackages": [
+    {
+      "id": "infinity-titan",
+      "name": "Infinity Titan",
+      "tier": "S",
+      "role": "Ultra Support Class (StoneCrusher Clone)",
+      "why": "Gives a full StoneCrusher clone without farming 3x Rank 10 Reps (Arcangrove, Brightoak, Mythsong) + 0 AC House.",
+      "checkAnyItem": ["Infinity Titan", "StoneCrusher"],
+      "checkAnyBadge": ["Infinity Titan"]
+    },
+    {
+      "id": "firelord-summoner",
+      "name": "FireLord Summoner",
+      "tier": "S",
+      "role": "Midgame Farming Class (Blaze Binder Clone)",
+      "why": "Gives a full Blaze Binder clone immediately without farming Pyromancer, DoomWood, or Embersea.",
+      "checkAnyItem": ["FireLord Summoner", "Blaze Binder"],
+      "checkAnyBadge": ["FireLord Summoner"]
+    },
+    {
+      "id": "bank-pet-pack",
+      "name": "Bank Pet Bonus Package (Copper Void / Hollowborn / Apocalyptic DarkLord)",
+      "tier": "A",
+      "role": "Permanent Anywhere Bank Access",
+      "why": "Includes a 0 AC Bank Pet so you can open your Bank from any map without spending 2,000 ACs.",
+      "checkAnyItem": ["Copper Void", "Hollowborn Shadowraptor", "Apocalyptic DarkLord", "Sir Ver", "Twilly Bank Pet", "Zorbak Bank Pet", "Twig Bank Pet", "Nulgath Larvae", "Crag & Bamboozle"],
+      "checkAnyBadge": ["Copper Void", "Hollowborn Shadowraptor", "Apocalyptic DarkLord"]
+    },
+    {
+      "id": "akiban-blademaster",
+      "name": "Akiban BladeMaster / Naval / Collector Pack",
+      "tier": "B",
+      "role": "0 AC Bankable Cosmetics",
+      "why": "Pick purely for aesthetics once you already own StoneCrusher/Infinity Titan, Blaze Binder/FireLord, and a Bank Pet.",
+      "checkAnyItem": ["Akiban BladeMaster"],
+      "checkAnyBadge": ["Akiban BladeMaster"]
+    }
+  ],
+  "valenciaCodes": [
+    {
+      "code": "W1shb0n3",
+      "rewardHint": "Twilly's Wishbone / Free 0 AC Cosmetic",
+      "checkAnyItem": ["Wishbone", "Twilly's Wishbone"],
+      "note": "Redeem at Valencia in /join museum -> Enter Code."
+    },
+    {
+      "code": "Oicu812",
+      "rewardHint": "Sneevil / Free Museum Code Reward",
+      "checkAnyItem": ["Oicu812", "Sneevil"],
+      "note": "Redeem at Valencia in /join museum -> Enter Code."
+    },
+    {
+      "code": "kickaxe",
+      "rewardHint": "Kickaxe Weapon (0 AC)",
+      "checkAnyItem": ["Kickaxe"],
+      "note": "Redeem at Valencia in /join museum -> Enter Code."
+    },
+    {
+      "code": "sirbuh",
+      "rewardHint": "Sir Buh Helmet / Cosmetic",
+      "checkAnyItem": ["Sir Buh"],
+      "note": "Redeem at Valencia in /join museum -> Enter Code."
+    },
+    {
+      "code": "aprilfools",
+      "rewardHint": "April Fools / Derp Collector Item",
+      "checkAnyItem": ["April Fools", "Derp"],
+      "note": "Redeem at Valencia in /join museum -> Enter Code."
+    }
+  ],
+  "freeAcCalendar": [
+    {
+      "id": "ac-oct-birthday",
+      "month": 10,
+      "eventName": "AQW Anniversary Gift",
+      "amount": 500,
+      "note": "Log in during October and confirm your verified email to receive 500 free ACs."
+    },
+    {
+      "id": "ac-dec-frostval",
+      "month": 12,
+      "eventName": "Frostval Holiday Gift",
+      "amount": 500,
+      "note": "Log in during December Frostval gifting season for 500 free ACs (plus random gifting drops)."
+    },
+    {
+      "id": "ac-jan-honourable-hero",
+      "month": 1,
+      "eventName": "Honourable Hero Award",
+      "amount": 500,
+      "note": "Awarded every January to accounts with zero mutes/bans during the previous year."
+    }
+  ],
+  "farmableBadges": [
+    {
+      "id": "fb-blod",
+      "title": "Blinding Light of Destiny",
+      "category": "epic_hero",
+      "map": "necropolis",
+      "memberOnly": false,
+      "hint": "+75% Undead weapon & unlocks BLoD Badge Shop + variant quests.",
+      "checkAnyBadge": ["Blinding Light of Destiny"],
+      "checkAnyItem": ["Blinding Light of Destiny", "Ultimate Blinding Light of Destiny"]
+    },
+    {
+      "id": "fb-nsod",
+      "title": "Necrotic Sword of Doom",
+      "category": "epic_hero",
+      "map": "shadowfall",
+      "memberOnly": false,
+      "hint": "+51% dmgAll weapon & unlocks free +51% Hollowborn/Underworld/Dual variants.",
+      "checkAnyBadge": ["Necrotic Sword of Doom"],
+      "checkAnyItem": ["Necrotic Sword of Doom", "Dual Necrotic Sword of Doom"]
+    },
+    {
+      "id": "fb-sdka",
+      "title": "Sepulchure's DoomKnight Armor",
+      "category": "epic_hero",
+      "map": "necropolis",
+      "memberOnly": true,
+      "hint": "+51% Human armor & unlocks 3x faster Commanding Shadow Essences Void Aura quest.",
+      "checkAnyBadge": ["Sepulchure's DoomKnight Armor", "Sepulchure's Doomknight Armor"],
+      "checkAnyItem": ["Sepulchure's DoomKnight Armor"]
+    },
+    {
+      "id": "fb-drakath-armor",
+      "title": "Drakath's Armor",
+      "category": "epic_hero",
+      "map": "mountdoomskull",
+      "memberOnly": false,
+      "hint": "13-day Dage's Scroll Fragment daily; required for Awescended & endgame quests.",
+      "checkAnyBadge": ["Drakath's Armor", "Original Drakath Armor"],
+      "checkAnyItem": ["Original Drakath Armor", "Drakath's Armor"]
+    },
+    {
+      "id": "fb-ennh",
+      "title": "Enchanted Nulgath Nation House",
+      "category": "epic_hero",
+      "map": "tercessuinotlim",
+      "memberOnly": false,
+      "hint": "Nation endgame house with built-in Nulgath quests & custom rooms.",
+      "checkAnyBadge": ["Enchanted Nulgath Nation House"],
+      "checkAnyItem": ["Enchanted Nulgath Nation House"]
+    },
+    {
+      "id": "fb-awescended",
+      "title": "Awescended",
+      "category": "epic_hero",
+      "map": "museum",
+      "memberOnly": false,
+      "hint": "+40% Gold/XP & +50% Class Points/Rep boost set from Trissa's questline.",
+      "checkAnyBadge": ["Awescended"],
+      "checkAnyItem": ["Awescended", "Awescended Omni Wings", "Awescended Omni Cowl"]
+    },
+    {
+      "id": "fb-rgow",
+      "title": "Radiant Goddess of War",
+      "category": "epic_hero",
+      "map": "ultraspeaker",
+      "memberOnly": false,
+      "hint": "Endgame +50% all racial tags & +50% all resource boosts armor.",
+      "checkAnyBadge": ["Radiant Goddess of War"],
+      "checkAnyItem": ["Radiant Goddess of War"]
+    },
+    {
+      "id": "fb-vhl",
+      "title": "Void HighLord",
+      "category": "epic_hero",
+      "map": "tercessuinotlim",
+      "memberOnly": false,
+      "hint": "Top-tier tanky physical soloer (Nation endgame class).",
+      "checkAnyBadge": ["Void HighLord", "Void Highlord"],
+      "checkAnyItem": ["Void HighLord", "Void Highlord"]
+    },
+    {
+      "id": "fb-lr",
+      "title": "Legion Revenant",
+      "category": "epic_hero",
+      "map": "revenant",
+      "memberOnly": false,
+      "hint": "Universal S-tier all-rounder (farm, solo, Ultra support).",
+      "checkAnyBadge": ["Legion Revenant"],
+      "checkAnyItem": ["Legion Revenant"]
+    },
+    {
+      "id": "fb-archmage",
+      "title": "ArchMage",
+      "category": "epic_hero",
+      "map": "archmage",
+      "memberOnly": false,
+      "hint": "Premier high-speed AoE farming class (pair with Elysium/Acheron).",
+      "checkAnyBadge": ["ArchMage"],
+      "checkAnyItem": ["ArchMage"]
+    },
+    {
+      "id": "fb-dot",
+      "title": "Dragon of Time",
+      "category": "epic_hero",
+      "map": "classhall",
+      "memberOnly": false,
+      "hint": "High-HP DoT solo/farm/Ultra class with zero daily locks.",
+      "checkAnyBadge": ["Dragon of Time"],
+      "checkAnyItem": ["Dragon of Time"]
+    },
+    {
+      "id": "fb-cav",
+      "title": "Chaos Avenger",
+      "category": "epic_hero",
+      "map": "championdrakath",
+      "memberOnly": false,
+      "hint": "Ultra Champion Drakath weekly solo/taunt tank powerhouse.",
+      "checkAnyBadge": ["Chaos Avenger"],
+      "checkAnyItem": ["Chaos Avenger"]
+    },
+    {
+      "id": "fb-vdk",
+      "title": "Verus DoomKnight",
+      "category": "epic_hero",
+      "map": "terminatemple",
+      "memberOnly": false,
+      "hint": "Premier defense-shredding DPS/support for Ultras & high-HP bosses.",
+      "checkAnyBadge": ["Verus DoomKnight"],
+      "checkAnyItem": ["Verus DoomKnight"]
+    },
+    {
+      "id": "fb-ai",
+      "title": "Arcana Invoker",
+      "category": "epic_hero",
+      "map": "astravia",
+      "memberOnly": false,
+      "hint": "Top scaling endgame magic DPS/farmer from Darkon & Astravia saga.",
+      "checkAnyBadge": ["Arcana Invoker"],
+      "checkAnyItem": ["Arcana Invoker"]
+    },
+    {
+      "id": "fb-ynr",
+      "title": "Yami no Ronin",
+      "category": "epic_hero",
+      "map": "darkally",
+      "memberOnly": false,
+      "hint": "100% dodge soloer for one-shot bosses (Legion or F2P path).",
+      "checkAnyBadge": ["Yami no Ronin"],
+      "checkAnyItem": ["Yami no Ronin"]
+    },
+    {
+      "id": "fb-afdl",
+      "title": "ArchFiend DoomLord",
+      "category": "epic_hero",
+      "map": "tercessuinotlim",
+      "memberOnly": false,
+      "hint": "+35% dmgAll armor & +25% all resource boosts from Nation quests.",
+      "checkAnyBadge": ["ArchFiend DoomLord", "Archfiend Doomlord"],
+      "checkAnyItem": ["ArchFiend DoomLord"]
+    },
+    {
+      "id": "fb-hotlb",
+      "title": "Head of the Legion Beast",
+      "category": "epic_hero",
+      "map": "sevencircleswar",
+      "memberOnly": false,
+      "hint": "+40% Human/Undead & +30% Gold/XP/CP/Rep helm from Seven Circles War.",
+      "checkAnyBadge": ["Head of the Legion Beast"],
+      "checkAnyItem": ["Head of the Legion Beast"]
+    },
+    {
+      "id": "fb-armor-of-awe",
+      "title": "Armor of Awe",
+      "category": "epic_hero",
+      "map": "museum",
+      "memberOnly": false,
+      "hint": "+25% Gold/XP/CP/Rep pieces & prerequisite for Awescended.",
+      "checkAnyBadge": ["Armor of Awe"],
+      "checkAnyItem": ["Armor of Awe", "Cape of Awe", "Pauldrons of Awe", "Helm of Awe"]
+    },
+    {
+      "id": "fb-blade-of-awe",
+      "title": "Blade of Awe",
+      "category": "core_story",
+      "map": "museum",
+      "memberOnly": false,
+      "hint": "Unlocks Awe Enhancements (Spiral Carve, Health Vamp, Mana Vamp, Awe Blast).",
+      "checkAnyBadge": ["Blade of Awe"],
+      "checkAnyItem": ["Blade of Awe", "Awe-Blast", "Prime Blade of Awe"]
+    },
+    {
+      "id": "fb-13-lords",
+      "title": "13th Lord of Chaos",
+      "category": "core_story",
+      "map": "mountdoomskull",
+      "memberOnly": false,
+      "hint": "Complete the 13 Lords of Chaos main saga to unlock Chaos Slayer & endgame zones.",
+      "checkAnyBadge": ["13th Lord of Chaos", "Chaos Finale"],
+      "checkAnyItem": ["Chaos Slayer Mystic", "Chaos Slayer Berserker", "Chaos Slayer Cleric", "Chaos Slayer Thief"]
+    },
+    {
+      "id": "fb-loo",
+      "title": "Lord of Order",
+      "category": "core_story",
+      "map": "battleoff",
+      "memberOnly": false,
+      "hint": "Mandatory #1 Ultra Boss support (10 simple daily quests).",
+      "checkAnyBadge": ["Lord of Order"],
+      "checkAnyItem": ["Lord of Order"]
+    },
+    {
+      "id": "fb-ap",
+      "title": "ArchPaladin",
+      "category": "core_story",
+      "map": "darkthronehub",
+      "memberOnly": false,
+      "hint": "Essential Ultra tank/healer/DR staple (farmable early).",
+      "checkAnyBadge": ["ArchPaladin"],
+      "checkAnyItem": ["ArchPaladin"]
+    },
+    {
+      "id": "fb-exalted",
+      "title": "Exalted Apotheosis",
+      "category": "core_story",
+      "map": "timeinn",
+      "memberOnly": false,
+      "hint": "Fastest +51% dmgAll weapon (24 days of easy TimeInn daily Ultras).",
+      "checkAnyBadge": ["Exalted Apotheosis", "TimeInn"],
+      "checkAnyItem": ["Exalted Apotheosis", "Dual Exalted Apotheosis"]
+    },
+    {
+      "id": "fb-forge-valiance",
+      "title": "Forge: Valiance",
+      "category": "forge_ultra",
+      "map": "forge",
+      "memberOnly": false,
+      "hint": "All-stat +30% weapon Forge proc (BiS for LR, CSS, LoO, general play).",
+      "checkAnyBadge": ["Valiance"],
+      "checkAnyItem": ["Hero's Valiance"]
+    },
+    {
+      "id": "fb-forge-elysium",
+      "title": "Forge: Elysium",
+      "category": "forge_ultra",
+      "map": "forge",
+      "memberOnly": false,
+      "hint": "Mana-scaling magic damage + HoT Forge proc (BiS for ArchMage & Dragon of Time).",
+      "checkAnyBadge": ["Elysium"],
+      "checkAnyItem": ["Elysium"]
+    },
+    {
+      "id": "fb-forge-dauntless",
+      "title": "Forge: Dauntless",
+      "category": "forge_ultra",
+      "map": "forge",
+      "memberOnly": false,
+      "hint": "High-speed lifesteal physical Forge proc from Ultra Malgor (BiS for VHL/CAv/VDK).",
+      "checkAnyBadge": ["Dauntless"],
+      "checkAnyItem": ["Dauntless"]
+    },
+    {
+      "id": "fb-forge-ravenous",
+      "title": "Forge: Ravenous",
+      "category": "forge_ultra",
+      "map": "forge",
+      "memberOnly": false,
+      "hint": "Nation endgame Forge proc (reworked execute & haste/crit scaling).",
+      "checkAnyBadge": ["Ravenous"],
+      "checkAnyItem": ["Ravenous"]
+    }
+  ]
+}

@@ -116,8 +116,14 @@ impl GrimliteUi {
             self.effective_mobile_rail_width()
         };
         let constrain_rect = Rect::from_min_max(
-            pos2((screen.left() + left_offset + 6.0).min(screen.right()), screen.top() + 6.0),
-            pos2(screen.right() - 6.0, (screen.bottom() - 6.0).max(screen.top() + 60.0)),
+            pos2(
+                (screen.left() + left_offset + 6.0).min(screen.right()),
+                screen.top() + 6.0,
+            ),
+            pos2(
+                screen.right() - 6.0,
+                (screen.bottom() - 6.0).max(screen.top() + 60.0),
+            ),
         );
         ctx.data_mut(|d| {
             d.insert_temp(Id::new(MOBILE_CONSTRAIN_RECT_KEY), constrain_rect);
@@ -295,12 +301,7 @@ impl GrimliteUi {
             });
     }
 
-    fn draw_rail_top_items(
-        &mut self,
-        ui: &mut Ui,
-        tabs: &[TabDescriptor],
-        logged_in: bool,
-    ) {
+    fn draw_rail_top_items(&mut self, ui: &mut Ui, tabs: &[TabDescriptor], logged_in: bool) {
         let bot_running = self.bot.runner.is_running();
         let maid_running = self.bot.maid.is_running();
         let aa_running = self.bot.auto_attack.is_running();
@@ -318,8 +319,8 @@ impl GrimliteUi {
             || self.tools.packets.show_logger
             || self.tools.packets.show_spammer
             || self.tools.packets.show_tamperer;
-        let plugins_open =
-            self.mobile_flyout == Some(MobileFlyout::Plugins) || self.tools.plugins.has_open_window();
+        let plugins_open = self.mobile_flyout == Some(MobileFlyout::Plugins)
+            || self.tools.plugins.has_open_window();
 
         ui.spacing_mut().item_spacing.y = 4.0;
 
@@ -501,7 +502,10 @@ impl GrimliteUi {
         };
         let screen = ctx.content_rect();
         let max_y = (screen.bottom() - 230.0).max(8.0);
-        let pos = pos2(self.effective_mobile_rail_width() + 8.0, anchor_y.min(max_y));
+        let pos = pos2(
+            self.effective_mobile_rail_width() + 8.0,
+            anchor_y.min(max_y),
+        );
 
         let win_id = match flyout {
             MobileFlyout::Accounts => "grimlite_flyout_accounts",
@@ -538,523 +542,538 @@ impl GrimliteUi {
                     close_flyout = true;
                 }
                 match flyout {
-                MobileFlyout::Accounts => {
-                    ui.set_width(214.0);
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new("Accounts")
-                                .size(12.5)
-                                .strong()
-                                .color(Color32::WHITE),
-                        );
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    MobileFlyout::Accounts => {
+                        ui.set_width(214.0);
+                        ui.horizontal(|ui| {
                             ui.label(
-                                RichText::new(format!("{} open", tabs.len()))
-                                    .size(11.0)
-                                    .color(Palette::TEXT_MUTED),
+                                RichText::new("Accounts")
+                                    .size(12.5)
+                                    .strong()
+                                    .color(Color32::WHITE),
                             );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.label(
+                                    RichText::new(format!("{} open", tabs.len()))
+                                        .size(11.0)
+                                        .color(Palette::TEXT_MUTED),
+                                );
+                            });
                         });
-                    });
-                    ui.add_space(4.0);
-
-                    let can_close = tabs.len() > 1;
-                    ScrollArea::vertical()
-                        .id_salt("grimlite_mobile_accounts_scroll")
-                        .max_height(210.0)
-                        .auto_shrink([false, true])
-                        .show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 4.0;
-                            for (idx, tab) in tabs.iter().enumerate() {
-                                let is_active = tab.id == active_id;
-                                let fill = if is_active {
-                                    Palette::ACCENT_SELECT
-                                } else {
-                                    Palette::BG_SURFACE
-                                };
-                                let stroke = if is_active {
-                                    Stroke::new(1.2, Palette::BORDER_FOCUS)
-                                } else {
-                                    Stroke::new(1.0, Palette::BORDER_SUBTLE)
-                                };
-                                let dot_color = if tab.bot_running {
-                                    Palette::WARNING
-                                } else if tab.logged_in {
-                                    Palette::SUCCESS
-                                } else {
-                                    Palette::TEXT_MUTED
-                                };
-
-                                let mut close_this = false;
-                                let row_resp = Frame::new()
-                                    .fill(fill)
-                                    .stroke(stroke)
-                                    .corner_radius(CornerRadius::same(6))
-                                    .inner_margin(Margin::symmetric(8, 6))
-                                    .show(ui, |ui| {
-                                        ui.set_min_width(ui.available_width());
-                                        ui.horizontal(|ui| {
-                                            let (dot_rect, _) = ui.allocate_exact_size(
-                                                vec2(8.0, 8.0),
-                                                Sense::hover(),
-                                            );
-                                            ui.painter().circle_filled(
-                                                dot_rect.center(),
-                                                3.6,
-                                                dot_color,
-                                            );
-
-                                            let title = if tab.label.is_empty() {
-                                                format!("Account #{}", idx + 1)
-                                            } else {
-                                                tab.label.clone()
-                                            };
-                                            if ui
-                                                .add(
-                                                    egui::Label::new(
-                                                        RichText::new(title)
-                                                            .size(12.0)
-                                                            .strong()
-                                                            .color(if is_active {
-                                                                Color32::WHITE
-                                                            } else {
-                                                                Palette::TEXT_PRIMARY
-                                                            }),
-                                                    )
-                                                    .sense(Sense::click()),
-                                                )
-                                                .clicked()
-                                                && !is_active
-                                            {
-                                                tab_action = TabBarAction::Switch(tab.id);
-                                                close_flyout = true;
-                                            }
-
-                                            ui.with_layout(
-                                                Layout::right_to_left(Align::Center),
-                                                |ui| {
-                                                    if can_close {
-                                                        if ui
-                                                            .add_sized(
-                                                                [22.0, 20.0],
-                                                                egui::Button::new(
-                                                                    RichText::new("×")
-                                                                        .size(13.0)
-                                                                        .strong(),
-                                                                ),
-                                                            )
-                                                            .on_hover_text("Close account tab")
-                                                            .clicked()
-                                                        {
-                                                            close_this = true;
-                                                        }
-                                                    } else if is_active {
-                                                        ui.label(
-                                                            RichText::new("Active")
-                                                                .size(10.5)
-                                                                .color(Palette::BORDER_FOCUS),
-                                                        );
-                                                    }
-                                                },
-                                            );
-                                        });
-                                    });
-
-                                if close_this {
-                                    tab_action = TabBarAction::Close(tab.id);
-                                    close_flyout = true;
-                                } else if row_resp.response.interact(Sense::click()).clicked()
-                                    && !is_active
-                                    && tab_action == TabBarAction::None
-                                {
-                                    tab_action = TabBarAction::Switch(tab.id);
-                                    close_flyout = true;
-                                }
-                            }
-                        });
-
-                    ui.add_space(6.0);
-                    if !snap.logged_in {
-                        if flyout_menu_row(ui, "Account Manager", self.tools.accounts.open)
-                            .clicked()
-                        {
-                            self.tools.accounts.open = !self.tools.accounts.open;
-                            close_flyout = true;
-                        }
                         ui.add_space(4.0);
-                    }
-                    if theme::primary_button(ui, "+ New Account Tab", [214.0, 28.0]).clicked() {
-                        tab_action = TabBarAction::NewTab;
-                        close_flyout = true;
-                    }
-                }
 
-                MobileFlyout::QuickActions => {
-                    ui.set_width(248.0);
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new("Quick Controls")
-                                .size(12.5)
-                                .strong()
-                                .color(Color32::WHITE),
-                        );
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let status_txt = if snap.logged_in && !snap.map.is_empty() {
-                                snap.map.as_str()
-                            } else if snap.logged_in {
-                                "In Game"
-                            } else {
-                                "Login Screen"
-                            };
-                            ui.label(
-                                RichText::new(status_txt)
-                                    .size(11.0)
-                                    .color(if snap.logged_in {
+                        let can_close = tabs.len() > 1;
+                        ScrollArea::vertical()
+                            .id_salt("grimlite_mobile_accounts_scroll")
+                            .max_height(210.0)
+                            .auto_shrink([false, true])
+                            .show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 4.0;
+                                for (idx, tab) in tabs.iter().enumerate() {
+                                    let is_active = tab.id == active_id;
+                                    let fill = if is_active {
+                                        Palette::ACCENT_SELECT
+                                    } else {
+                                        Palette::BG_SURFACE
+                                    };
+                                    let stroke = if is_active {
+                                        Stroke::new(1.2, Palette::BORDER_FOCUS)
+                                    } else {
+                                        Stroke::new(1.0, Palette::BORDER_SUBTLE)
+                                    };
+                                    let dot_color = if tab.bot_running {
+                                        Palette::WARNING
+                                    } else if tab.logged_in {
                                         Palette::SUCCESS
                                     } else {
                                         Palette::TEXT_MUTED
-                                    }),
-                            );
-                        });
-                    });
-                    ui.add_space(5.0);
-
-                    let bot_running = self.bot.runner.is_running();
-                    let bot_paused = bot_running && self.bot.runner.is_paused();
-                    let has_cmds = self.bot.runner.has_commands();
-                    let aa_on = self.bot.auto_attack.is_running();
-                    let maid_on = self.bot.maid.is_running();
-
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        if theme::pause_button(ui, bot_paused, bot_running, [28.0, 28.0]).clicked() {
-                            self.bot.toggle_bot_pause();
-                        }
-                        let bot_off_label = if has_cmds { "Start" } else { "Setup…" };
-                        if theme::play_stop_button(
-                            ui,
-                            bot_running,
-                            true,
-                            bot_off_label,
-                            "Stop",
-                            Some([87.0, 28.0]),
-                        )
-                        .clicked()
-                        {
-                            if bot_running {
-                                self.bot.stop_bot();
-                            } else if has_cmds {
-                                self.bot.start_bot();
-                            } else {
-                                self.show_bot_manager = true;
-                                close_flyout = true;
-                            }
-                        }
-
-                        if theme::toggle_button(
-                            ui,
-                            aa_on,
-                            true,
-                            "Auto Attack",
-                            "Auto: ON",
-                            Some([121.0, 28.0]),
-                        )
-                        .clicked()
-                        {
-                            self.bot.auto_attack.toggle(self.bot.clone());
-                        }
-                    });
-
-                    ui.add_space(5.0);
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        if theme::toggle_button(
-                            ui,
-                            maid_on,
-                            true,
-                            "Start Maid",
-                            "Maid: ON",
-                            Some([121.0, 28.0]),
-                        )
-                        .clicked()
-                        {
-                            self.bot.maid.toggle(self.bot.clone());
-                        }
-
-                        if ui
-                            .add_enabled(
-                                snap.logged_in,
-                                egui::Button::new("Open Bank").min_size(vec2(121.0, 28.0)),
-                            )
-                            .clicked()
-                        {
-                            self.bot.spawn_flash_action("openBank", vec![]);
-                            close_flyout = true;
-                        }
-                    });
-
-                    ui.add_space(5.0);
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        let show_keys = self.tools.floating_keys.visible;
-                        if theme::toggle_button(
-                            ui,
-                            show_keys,
-                            self.tools.floating_keys.has_buttons(),
-                            "Show Keys",
-                            "Keys: ON",
-                            Some([121.0, 26.0]),
-                        )
-                        .clicked()
-                        {
-                            self.tools.floating_keys.toggle_visible();
-                        }
-
-                        if ui
-                            .add(egui::Button::new("Floating Keys…").min_size(vec2(121.0, 26.0)))
-                            .clicked()
-                        {
-                            self.tools.floating_keys.open = !self.tools.floating_keys.open;
-                            close_flyout = true;
-                        }
-                    });
-
-                    ui.add_space(6.0);
-                    theme::card(ui, "Cell & Pad Jump", |ui| {
-                        ui.add_enabled_ui(snap.logged_in, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 4.0;
-
-                                let cells = self.bot.state.cell_list();
-                                let mut cell_changed = false;
-                                let cell_resp = theme::dropdown(
-                                    ui,
-                                    "mobile_quick_cell_cb",
-                                    self.jump_cell.clone(),
-                                    104.0,
-                                    |ui| {
-                                        for c in &cells {
-                                            if ui
-                                                .selectable_value(
-                                                    &mut self.jump_cell,
-                                                    c.clone(),
-                                                    c,
-                                                )
-                                                .changed()
-                                            {
-                                                cell_changed = true;
-                                            }
-                                        }
-                                    },
-                                );
-                                if cell_resp.inner.is_some() {
-                                    combo_open_now = true;
-                                }
-                                if cell_resp.response.clicked() {
-                                    self.bot.refresh_map_cells();
-                                }
-                                if cell_changed {
-                                    self.bot
-                                        .smart_jump_to_cell(&self.jump_cell, &self.jump_pad);
-                                }
-
-                                let avail_pads = self.bot.state.available_pads_snapshot();
-                                let mut pad_changed = false;
-                                let pad_resp = theme::dropdown(
-                                    ui,
-                                    "mobile_quick_pad_cb",
-                                    self.jump_pad.clone(),
-                                    86.0,
-                                    |ui| {
-                                        for &p in PADS {
-                                            let is_safe =
-                                                avail_pads.contains(&p.to_ascii_lowercase());
-                                            let label = if is_safe {
-                                                RichText::new(p)
-                                                    .color(Palette::SUCCESS)
-                                                    .strong()
-                                            } else {
-                                                RichText::new(p)
-                                            };
-                                            if ui
-                                                .selectable_value(
-                                                    &mut self.jump_pad,
-                                                    p.to_string(),
-                                                    label,
-                                                )
-                                                .changed()
-                                            {
-                                                pad_changed = true;
-                                            }
-                                        }
-                                    },
-                                );
-                                if pad_resp.inner.is_some() {
-                                    combo_open_now = true;
-                                }
-                                if pad_resp.response.clicked() {
-                                    self.bot.refresh_available_pads();
-                                }
-                                if pad_changed {
-                                    let target_cell = if self.jump_cell.is_empty() {
-                                        snap.cell.as_str()
-                                    } else {
-                                        self.jump_cell.as_str()
                                     };
-                                    self.bot.spawn_flash_action(
-                                        "moveToCell",
-                                        vec![
-                                            FlashArg::from(target_cell),
-                                            FlashArg::from(self.jump_pad.as_str()),
-                                        ],
-                                    );
-                                }
 
-                                if theme::primary_button(ui, "Go", [34.0, 22.0])
-                                    .on_hover_text("Refresh cells & jump")
-                                    .clicked()
-                                {
-                                    self.bot.refresh_map_cells();
-                                    let target_cell = if self.jump_cell.is_empty() {
-                                        snap.cell.clone()
-                                    } else {
-                                        self.jump_cell.clone()
-                                    };
-                                    self.bot.spawn_flash_action(
-                                        "moveToCell",
-                                        vec![
-                                            FlashArg::from(target_cell.as_str()),
-                                            FlashArg::from(self.jump_pad.as_str()),
-                                        ],
-                                    );
+                                    let mut close_this = false;
+                                    let row_resp = Frame::new()
+                                        .fill(fill)
+                                        .stroke(stroke)
+                                        .corner_radius(CornerRadius::same(6))
+                                        .inner_margin(Margin::symmetric(8, 6))
+                                        .show(ui, |ui| {
+                                            ui.set_min_width(ui.available_width());
+                                            ui.horizontal(|ui| {
+                                                let (dot_rect, _) = ui.allocate_exact_size(
+                                                    vec2(8.0, 8.0),
+                                                    Sense::hover(),
+                                                );
+                                                ui.painter().circle_filled(
+                                                    dot_rect.center(),
+                                                    3.6,
+                                                    dot_color,
+                                                );
+
+                                                let title = if tab.label.is_empty() {
+                                                    format!("Account #{}", idx + 1)
+                                                } else {
+                                                    tab.label.clone()
+                                                };
+                                                if ui
+                                                    .add(
+                                                        egui::Label::new(
+                                                            RichText::new(title)
+                                                                .size(12.0)
+                                                                .strong()
+                                                                .color(if is_active {
+                                                                    Color32::WHITE
+                                                                } else {
+                                                                    Palette::TEXT_PRIMARY
+                                                                }),
+                                                        )
+                                                        .sense(Sense::click()),
+                                                    )
+                                                    .clicked()
+                                                    && !is_active
+                                                {
+                                                    tab_action = TabBarAction::Switch(tab.id);
+                                                    close_flyout = true;
+                                                }
+
+                                                ui.with_layout(
+                                                    Layout::right_to_left(Align::Center),
+                                                    |ui| {
+                                                        if can_close {
+                                                            if ui
+                                                                .add_sized(
+                                                                    [22.0, 20.0],
+                                                                    egui::Button::new(
+                                                                        RichText::new("×")
+                                                                            .size(13.0)
+                                                                            .strong(),
+                                                                    ),
+                                                                )
+                                                                .on_hover_text("Close account tab")
+                                                                .clicked()
+                                                            {
+                                                                close_this = true;
+                                                            }
+                                                        } else if is_active {
+                                                            ui.label(
+                                                                RichText::new("Active")
+                                                                    .size(10.5)
+                                                                    .color(Palette::BORDER_FOCUS),
+                                                            );
+                                                        }
+                                                    },
+                                                );
+                                            });
+                                        });
+
+                                    if close_this {
+                                        tab_action = TabBarAction::Close(tab.id);
+                                        close_flyout = true;
+                                    } else if row_resp.response.interact(Sense::click()).clicked()
+                                        && !is_active
+                                        && tab_action == TabBarAction::None
+                                    {
+                                        tab_action = TabBarAction::Switch(tab.id);
+                                        close_flyout = true;
+                                    }
                                 }
                             });
-                        });
-                    });
-                }
 
-                MobileFlyout::Tools => {
-                    ui.set_width(210.0);
-                    ui.label(
-                        RichText::new("Tools")
-                            .size(12.5)
-                            .strong()
-                            .color(Color32::WHITE),
-                    );
-                    ui.add_space(4.0);
-                    ui.spacing_mut().item_spacing.y = 3.0;
-
-                    let max_scroll_h = (ui.ctx().content_rect().height() - 64.0).max(160.0);
-                    egui::ScrollArea::vertical()
-                        .id_salt("mobile_tools_flyout_scroll")
-                        .max_height(max_scroll_h)
-                        .auto_shrink([false, true])
-                        .show(ui, |ui| {
-                            if flyout_menu_row(ui, "Fast Travel", self.tools.travels.open).clicked()
-                            {
-                                self.tools.travels.open = !self.tools.travels.open;
-                                close_flyout = true;
-                            }
-                            if flyout_menu_row(ui, "Loader / Grabber", self.tools.loaders.open)
+                        ui.add_space(6.0);
+                        if !snap.logged_in {
+                            if flyout_menu_row(ui, "Account Manager", self.tools.accounts.open)
                                 .clicked()
                             {
-                                self.tools.loaders.open = !self.tools.loaders.open;
+                                self.tools.accounts.open = !self.tools.accounts.open;
                                 close_flyout = true;
                             }
-                            if flyout_menu_row(ui, "Hotkeys", self.tools.hotkeys.open).clicked() {
-                                self.tools.hotkeys.open = !self.tools.hotkeys.open;
-                                close_flyout = true;
+                            ui.add_space(4.0);
+                        }
+                        if theme::primary_button(ui, "+ New Account Tab", [214.0, 28.0]).clicked() {
+                            tab_action = TabBarAction::NewTab;
+                            close_flyout = true;
+                        }
+                    }
+
+                    MobileFlyout::QuickActions => {
+                        ui.set_width(248.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new("Quick Controls")
+                                    .size(12.5)
+                                    .strong()
+                                    .color(Color32::WHITE),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let status_txt = if snap.logged_in && !snap.map.is_empty() {
+                                    snap.map.as_str()
+                                } else if snap.logged_in {
+                                    "In Game"
+                                } else {
+                                    "Login Screen"
+                                };
+                                ui.label(RichText::new(status_txt).size(11.0).color(
+                                    if snap.logged_in {
+                                        Palette::SUCCESS
+                                    } else {
+                                        Palette::TEXT_MUTED
+                                    },
+                                ));
+                            });
+                        });
+                        ui.add_space(5.0);
+
+                        let bot_running = self.bot.runner.is_running();
+                        let bot_paused = bot_running && self.bot.runner.is_paused();
+                        let has_cmds = self.bot.runner.has_commands();
+                        let aa_on = self.bot.auto_attack.is_running();
+                        let maid_on = self.bot.maid.is_running();
+
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            if theme::pause_button(ui, bot_paused, bot_running, [28.0, 28.0])
+                                .clicked()
+                            {
+                                self.bot.toggle_bot_pause();
                             }
-                            if flyout_menu_row(
+                            let bot_off_label = if has_cmds { "Start" } else { "Setup…" };
+                            if theme::play_stop_button(
                                 ui,
-                                "Floating Keys",
-                                self.tools.floating_keys.open,
+                                bot_running,
+                                true,
+                                bot_off_label,
+                                "Stop",
+                                Some([87.0, 28.0]),
                             )
                             .clicked()
+                            {
+                                if bot_running {
+                                    self.bot.stop_bot();
+                                } else if has_cmds {
+                                    self.bot.start_bot();
+                                } else {
+                                    self.show_bot_manager = true;
+                                    close_flyout = true;
+                                }
+                            }
+
+                            if theme::toggle_button(
+                                ui,
+                                aa_on,
+                                true,
+                                "Auto Attack",
+                                "Auto: ON",
+                                Some([121.0, 28.0]),
+                            )
+                            .clicked()
+                            {
+                                self.bot.auto_attack.toggle(self.bot.clone());
+                            }
+                        });
+
+                        ui.add_space(5.0);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            if theme::toggle_button(
+                                ui,
+                                maid_on,
+                                true,
+                                "Start Maid",
+                                "Maid: ON",
+                                Some([121.0, 28.0]),
+                            )
+                            .clicked()
+                            {
+                                self.bot.maid.toggle(self.bot.clone());
+                            }
+
+                            if ui
+                                .add_enabled(
+                                    snap.logged_in,
+                                    egui::Button::new("Open Bank").min_size(vec2(121.0, 28.0)),
+                                )
+                                .clicked()
+                            {
+                                self.bot.spawn_flash_action("openBank", vec![]);
+                                close_flyout = true;
+                            }
+                        });
+
+                        ui.add_space(5.0);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            let show_keys = self.tools.floating_keys.visible;
+                            if theme::toggle_button(
+                                ui,
+                                show_keys,
+                                self.tools.floating_keys.has_buttons(),
+                                "Show Keys",
+                                "Keys: ON",
+                                Some([121.0, 26.0]),
+                            )
+                            .clicked()
+                            {
+                                self.tools.floating_keys.toggle_visible();
+                            }
+
+                            if ui
+                                .add(
+                                    egui::Button::new("Floating Keys…").min_size(vec2(121.0, 26.0)),
+                                )
+                                .clicked()
                             {
                                 self.tools.floating_keys.open = !self.tools.floating_keys.open;
                                 close_flyout = true;
                             }
-                            if flyout_menu_row(ui, "Cosmetics", self.tools.cosmetics.open).clicked()
-                            {
-                                self.tools.cosmetics.open = !self.tools.cosmetics.open;
-                                close_flyout = true;
-                            }
-                            if flyout_menu_row(ui, "Smart Combat", self.tools.smart_combat.open)
-                                .clicked()
-                            {
-                                self.tools.smart_combat.open = !self.tools.smart_combat.open;
-                                close_flyout = true;
-                            }
-                            if flyout_menu_row(ui, "Logs", self.tools.logs.open).clicked() {
-                                self.tools.logs.toggle();
-                                close_flyout = true;
-                            }
-                            ui.separator();
-                            if flyout_menu_row(ui, "Packet Logger", self.tools.packets.show_logger)
-                                .clicked()
-                            {
-                                self.tools.packets.show_logger = !self.tools.packets.show_logger;
-                                close_flyout = true;
-                            }
-                            if flyout_menu_row(
-                                ui,
-                                "Packet Spammer & Sender",
-                                self.tools.packets.show_spammer,
-                            )
-                            .clicked()
-                            {
-                                self.tools.packets.show_spammer = !self.tools.packets.show_spammer;
-                                close_flyout = true;
-                            }
-                            if flyout_menu_row(
-                                ui,
-                                "Packet Tamperer / Interceptor",
-                                self.tools.packets.show_tamperer,
-                            )
-                            .clicked()
-                            {
-                                self.tools.packets.show_tamperer =
-                                    !self.tools.packets.show_tamperer;
-                                close_flyout = true;
-                            }
                         });
-                }
 
-                MobileFlyout::Plugins => {
-                    ui.set_width(204.0);
-                    ui.label(
-                        RichText::new("Plugins")
-                            .size(12.5)
-                            .strong()
-                            .color(Color32::WHITE),
-                    );
-                    ui.add_space(4.0);
-                    ui.spacing_mut().item_spacing.y = 3.0;
+                        ui.add_space(6.0);
+                        theme::card(ui, "Cell & Pad Jump", |ui| {
+                            ui.add_enabled_ui(snap.logged_in, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
 
-                    if flyout_menu_row(ui, "Plugin Manager...", self.tools.plugins.open).clicked() {
-                        self.tools.plugins.toggle_open();
-                        close_flyout = true;
+                                    let cells = self.bot.state.cell_list();
+                                    let mut cell_changed = false;
+                                    let cell_resp = theme::dropdown(
+                                        ui,
+                                        "mobile_quick_cell_cb",
+                                        self.jump_cell.clone(),
+                                        104.0,
+                                        |ui| {
+                                            for c in &cells {
+                                                if ui
+                                                    .selectable_value(
+                                                        &mut self.jump_cell,
+                                                        c.clone(),
+                                                        c,
+                                                    )
+                                                    .changed()
+                                                {
+                                                    cell_changed = true;
+                                                }
+                                            }
+                                        },
+                                    );
+                                    if cell_resp.inner.is_some() {
+                                        combo_open_now = true;
+                                    }
+                                    if cell_resp.response.clicked() {
+                                        self.bot.refresh_map_cells();
+                                    }
+                                    if cell_changed {
+                                        self.bot
+                                            .smart_jump_to_cell(&self.jump_cell, &self.jump_pad);
+                                    }
+
+                                    let avail_pads = self.bot.state.available_pads_snapshot();
+                                    let mut pad_changed = false;
+                                    let pad_resp = theme::dropdown(
+                                        ui,
+                                        "mobile_quick_pad_cb",
+                                        self.jump_pad.clone(),
+                                        86.0,
+                                        |ui| {
+                                            for &p in PADS {
+                                                let is_safe =
+                                                    avail_pads.contains(&p.to_ascii_lowercase());
+                                                let label = if is_safe {
+                                                    RichText::new(p)
+                                                        .color(Palette::SUCCESS)
+                                                        .strong()
+                                                } else {
+                                                    RichText::new(p)
+                                                };
+                                                if ui
+                                                    .selectable_value(
+                                                        &mut self.jump_pad,
+                                                        p.to_string(),
+                                                        label,
+                                                    )
+                                                    .changed()
+                                                {
+                                                    pad_changed = true;
+                                                }
+                                            }
+                                        },
+                                    );
+                                    if pad_resp.inner.is_some() {
+                                        combo_open_now = true;
+                                    }
+                                    if pad_resp.response.clicked() {
+                                        self.bot.refresh_available_pads();
+                                    }
+                                    if pad_changed {
+                                        let target_cell = if self.jump_cell.is_empty() {
+                                            snap.cell.as_str()
+                                        } else {
+                                            self.jump_cell.as_str()
+                                        };
+                                        self.bot.spawn_flash_action(
+                                            "moveToCell",
+                                            vec![
+                                                FlashArg::from(target_cell),
+                                                FlashArg::from(self.jump_pad.as_str()),
+                                            ],
+                                        );
+                                    }
+
+                                    if theme::primary_button(ui, "Go", [34.0, 22.0])
+                                        .on_hover_text("Refresh cells & jump")
+                                        .clicked()
+                                    {
+                                        self.bot.refresh_map_cells();
+                                        let target_cell = if self.jump_cell.is_empty() {
+                                            snap.cell.clone()
+                                        } else {
+                                            self.jump_cell.clone()
+                                        };
+                                        self.bot.spawn_flash_action(
+                                            "moveToCell",
+                                            vec![
+                                                FlashArg::from(target_cell.as_str()),
+                                                FlashArg::from(self.jump_pad.as_str()),
+                                            ],
+                                        );
+                                    }
+                                });
+                            });
+                        });
                     }
 
-                    let loaded: Vec<_> = self
-                        .bot
-                        .plugins
-                        .list_entries()
-                        .into_iter()
-                        .filter(|e| e.loaded && e.has_ui)
-                        .collect();
-                    if !loaded.is_empty() {
-                        ui.separator();
-                        for entry in loaded {
-                            if flyout_menu_row(ui, &entry.meta.name, entry.window_open).clicked() {
-                                self.bot
-                                    .plugins
-                                    .set_window_open(&entry.id, !entry.window_open);
-                                close_flyout = true;
+                    MobileFlyout::Tools => {
+                        ui.set_width(210.0);
+                        ui.label(
+                            RichText::new("Tools")
+                                .size(12.5)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+                        ui.add_space(4.0);
+                        ui.spacing_mut().item_spacing.y = 3.0;
+
+                        let max_scroll_h = (ui.ctx().content_rect().height() - 64.0).max(160.0);
+                        egui::ScrollArea::vertical()
+                            .id_salt("mobile_tools_flyout_scroll")
+                            .max_height(max_scroll_h)
+                            .auto_shrink([false, true])
+                            .show(ui, |ui| {
+                                if flyout_menu_row(ui, "Fast Travel", self.tools.travels.open)
+                                    .clicked()
+                                {
+                                    self.tools.travels.open = !self.tools.travels.open;
+                                    close_flyout = true;
+                                }
+                                if flyout_menu_row(ui, "Loader / Grabber", self.tools.loaders.open)
+                                    .clicked()
+                                {
+                                    self.tools.loaders.open = !self.tools.loaders.open;
+                                    close_flyout = true;
+                                }
+                                if flyout_menu_row(ui, "Hotkeys", self.tools.hotkeys.open).clicked()
+                                {
+                                    self.tools.hotkeys.open = !self.tools.hotkeys.open;
+                                    close_flyout = true;
+                                }
+                                if flyout_menu_row(
+                                    ui,
+                                    "Floating Keys",
+                                    self.tools.floating_keys.open,
+                                )
+                                .clicked()
+                                {
+                                    self.tools.floating_keys.open = !self.tools.floating_keys.open;
+                                    close_flyout = true;
+                                }
+                                if flyout_menu_row(ui, "Cosmetics", self.tools.cosmetics.open)
+                                    .clicked()
+                                {
+                                    self.tools.cosmetics.open = !self.tools.cosmetics.open;
+                                    close_flyout = true;
+                                }
+                                if flyout_menu_row(ui, "Smart Combat", self.tools.smart_combat.open)
+                                    .clicked()
+                                {
+                                    self.tools.smart_combat.open = !self.tools.smart_combat.open;
+                                    close_flyout = true;
+                                }
+                                if flyout_menu_row(ui, "Logs", self.tools.logs.open).clicked() {
+                                    self.tools.logs.toggle();
+                                    close_flyout = true;
+                                }
+                                ui.separator();
+                                if flyout_menu_row(
+                                    ui,
+                                    "Packet Logger",
+                                    self.tools.packets.show_logger,
+                                )
+                                .clicked()
+                                {
+                                    self.tools.packets.show_logger =
+                                        !self.tools.packets.show_logger;
+                                    close_flyout = true;
+                                }
+                                if flyout_menu_row(
+                                    ui,
+                                    "Packet Spammer & Sender",
+                                    self.tools.packets.show_spammer,
+                                )
+                                .clicked()
+                                {
+                                    self.tools.packets.show_spammer =
+                                        !self.tools.packets.show_spammer;
+                                    close_flyout = true;
+                                }
+                                if flyout_menu_row(
+                                    ui,
+                                    "Packet Tamperer / Interceptor",
+                                    self.tools.packets.show_tamperer,
+                                )
+                                .clicked()
+                                {
+                                    self.tools.packets.show_tamperer =
+                                        !self.tools.packets.show_tamperer;
+                                    close_flyout = true;
+                                }
+                            });
+                    }
+
+                    MobileFlyout::Plugins => {
+                        ui.set_width(204.0);
+                        ui.label(
+                            RichText::new("Plugins")
+                                .size(12.5)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+                        ui.add_space(4.0);
+                        ui.spacing_mut().item_spacing.y = 3.0;
+
+                        if flyout_menu_row(ui, "Plugin Manager...", self.tools.plugins.open)
+                            .clicked()
+                        {
+                            self.tools.plugins.toggle_open();
+                            close_flyout = true;
+                        }
+
+                        let loaded: Vec<_> = self
+                            .bot
+                            .plugins
+                            .list_entries()
+                            .into_iter()
+                            .filter(|e| e.loaded && e.has_ui)
+                            .collect();
+                        if !loaded.is_empty() {
+                            ui.separator();
+                            for entry in loaded {
+                                if flyout_menu_row(ui, &entry.meta.name, entry.window_open)
+                                    .clicked()
+                                {
+                                    self.bot
+                                        .plugins
+                                        .set_window_open(&entry.id, !entry.window_open);
+                                    close_flyout = true;
+                                }
                             }
                         }
                     }
-                }
                 }
             });
 
@@ -1107,10 +1126,17 @@ fn flyout_menu_row(ui: &mut Ui, label: &str, active: bool) -> Response {
     };
 
     let painter = ui.painter();
-    painter.rect(rect, CornerRadius::same(8), fill, stroke, StrokeKind::Inside);
+    painter.rect(
+        rect,
+        CornerRadius::same(8),
+        fill,
+        stroke,
+        StrokeKind::Inside,
+    );
 
     if active {
-        let pill = Rect::from_center_size(pos2(rect.left() + 4.0, rect.center().y), vec2(3.0, 18.0));
+        let pill =
+            Rect::from_center_size(pos2(rect.left() + 4.0, rect.center().y), vec2(3.0, 18.0));
         painter.rect_filled(pill, CornerRadius::same(2), Palette::BORDER_FOCUS);
         painter.circle_filled(
             pos2(rect.right() - 12.0, rect.center().y),
@@ -1266,7 +1292,13 @@ fn rail_icon_button(
 
     let icon_tex = mobile_icon_texture(ui.ctx(), icon);
     let painter = ui.painter();
-    painter.rect(rect, CornerRadius::same(10), fill, stroke, StrokeKind::Inside);
+    painter.rect(
+        rect,
+        CornerRadius::same(10),
+        fill,
+        stroke,
+        StrokeKind::Inside,
+    );
 
     // Subtle top metallic bevel sheen for tactile gamer-HUD depth
     painter.line_segment(
@@ -1274,11 +1306,15 @@ fn rail_icon_button(
             pos2(rect.left() + 8.0, rect.top() + 1.5),
             pos2(rect.right() - 8.0, rect.top() + 1.5),
         ],
-        Stroke::new(1.0, Color32::from_white_alpha(if is_open { 28 } else { 14 })),
+        Stroke::new(
+            1.0,
+            Color32::from_white_alpha(if is_open { 28 } else { 14 }),
+        ),
     );
 
     if is_open {
-        let pill = Rect::from_center_size(pos2(rect.left() + 3.5, rect.center().y), vec2(3.0, 20.0));
+        let pill =
+            Rect::from_center_size(pos2(rect.left() + 3.5, rect.center().y), vec2(3.0, 20.0));
         painter.rect_filled(pill, CornerRadius::same(2), Palette::ACCENT_BRAND);
     }
 
@@ -1309,8 +1345,7 @@ fn rail_icon_button(
         } else {
             count.to_string()
         };
-        let galley =
-            painter.layout_no_wrap(text, FontId::proportional(9.5), Color32::WHITE);
+        let galley = painter.layout_no_wrap(text, FontId::proportional(9.5), Color32::WHITE);
         let bsize = vec2((galley.size().x + 6.0).max(15.0), 14.0);
         let brect = Rect::from_center_size(pos2(rect.right() - 6.0, rect.top() + 6.0), bsize);
         painter.rect_filled(brect, CornerRadius::same(7), Palette::ACCENT_PRIMARY);
@@ -1358,9 +1393,16 @@ fn rail_brand_button(ui: &mut Ui, tex_id: egui::TextureId, open: bool) -> Respon
         )
     };
     let painter = ui.painter();
-    painter.rect(rect, CornerRadius::same(10), fill, stroke, StrokeKind::Inside);
+    painter.rect(
+        rect,
+        CornerRadius::same(10),
+        fill,
+        stroke,
+        StrokeKind::Inside,
+    );
     if open {
-        let pill = Rect::from_center_size(pos2(rect.left() + 3.5, rect.center().y), vec2(3.0, 18.0));
+        let pill =
+            Rect::from_center_size(pos2(rect.left() + 3.5, rect.center().y), vec2(3.0, 18.0));
         painter.rect_filled(pill, CornerRadius::same(2), Palette::ACCENT_BRAND);
     }
     let img_rect = Rect::from_center_size(rect.center(), vec2(22.0, 22.0));
@@ -1392,7 +1434,13 @@ fn rail_collapse_button(ui: &mut Ui) -> Response {
         Palette::TEXT_MUTED
     };
     let painter = ui.painter();
-    painter.rect(rect, CornerRadius::same(8), fill, stroke, StrokeKind::Inside);
+    painter.rect(
+        rect,
+        CornerRadius::same(8),
+        fill,
+        stroke,
+        StrokeKind::Inside,
+    );
     paint_mobile_icon(
         painter,
         MobileIcon::CollapseLeft,
@@ -1413,7 +1461,10 @@ fn show_collapsed_handle(
 ) {
     let screen = ctx.content_rect();
     let size = vec2(28.0, 72.0);
-    let pos = pos2(screen.left() + safe_left.max(0.0), screen.center().y - size.y / 2.0);
+    let pos = pos2(
+        screen.left() + safe_left.max(0.0),
+        screen.center().y - size.y / 2.0,
+    );
     egui::Area::new(Id::new("grimlite_mobile_rail_handle"))
         .order(Order::Foreground)
         .fixed_pos(pos)

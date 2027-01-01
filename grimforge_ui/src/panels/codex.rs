@@ -1,7 +1,7 @@
 //! In-App Interactive Guide ("GrimForge Codex"):
 //! Zero external Markdown parser crates, zero modals, 100% bilingual (`en-US` / `id-ID`),
 //! categorized into 6 domains with collapsible accordion chapters, acronym-aware search,
-//! 14 curated guides covering v0.7 through v0.11, and a live searchable AQW Acronyms Directory.
+//! 14 curated guides covering GrimForge v1.0.0, and a live searchable AQW Acronyms Directory.
 
 use crate::ShellOutput;
 use crate::i18n::{Locale, Strings};
@@ -87,13 +87,13 @@ const CHAPTERS: &[CodexChapter] = &[
         keywords: "quickstart start sync bank audit loadout gbot beginner mulai sinkron zen",
         bullets_en: &[
             "Click Sync in the top header once you are standing inside a map. GrimForge loads your Bank silently via packet without leaving popups open.",
-            "Check Audit -> Book of Lore first for free Years Played rewards (free ACs, +25% boost gear, /join nostalgiaquest, 15-Year IoDA).",
+            "Check Audit -> Book of Lore first: Badges & Years (Years Played 6-18 + live CharPage Badge Vault for HeroMart, LQS, Bonus Pack, Support & Epic shops), Account Value (Wheel of Doom WIoDA progress, Bonus Package Advisor, Free 1,500 AC/yr, Valencia codes), and IoDA Advisor.",
             "Use Loadout -> Equip Loadout to automatically unbank, enhance verified low-level boost items, and equip your optimal damage or resource stack.",
             "Toggle Compact (480px) vs Wide (760px) per panel on Desktop (or landscape tablets), or press Ctrl+F12 for Zen Mode when playing manually.",
         ],
         bullets_id: &[
             "Klik Sinkron di header atas setelah karakter masuk map. GrimForge memuat Bank secara senyap lewat paket tanpa meninggalkan popup terbuka.",
-            "Cek Audit -> Book of Lore lebih dulu untuk hadiah Years Played gratis (AC gratis, gear boost +25%, /join nostalgiaquest, IoDA 15 Tahun).",
+            "Cek Audit -> Book of Lore lebih dulu: Badge & Tahun (Years Played 6-18 + Brankas Badge CharPage untuk HeroMart, LQS, Bonus Pack, Support & Epic), Nilai Akun (progress WIoDA Wheel of Doom, Advisor Bonus Package, 1.500 AC gratis/tahun, kode Valencia), dan Advisor IoDA.",
             "Gunakan Loadout -> Pasang Loadout untuk mengambil gear boost terbaik dari Bank, meng-enhance slot terverifikasi, lalu langsung memakainya.",
             "Ubah ukuran Ringkas (480px) vs Lebar (760px) per panel di Desktop (atau tablet landscape), atau tekan Ctrl+F12 untuk Mode Zen saat bermain manual.",
         ],

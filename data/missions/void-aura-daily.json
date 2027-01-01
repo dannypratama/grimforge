@@ -3,25 +3,55 @@
   "id": "void-aura-daily",
   "name": "Shadowfall Void Aura Daily (NSoD)",
   "category": "dailies",
-  "description": "Run the Shadowfall daily quest prep for Necrotic Sword of Doom (+51% dmgAll weapon).",
+  "description": "Complete Braeus's daily Void Aura quest (8653 — The Encroaching Shadows, x50 Void Auras) across /join icewing, /join hydrachallenge, and /join voidflibbi.",
   "provenance": {
-    "verified": false,
-    "source": "wiki",
-    "verifiedAt": "2026-12-15",
-    "notes": "Accept Braeus's daily Void Aura quest in /join shadowfall (Quest 8652/8653)."
+    "verified": true,
+    "source": "upstream-gbot",
+    "verifiedAt": "2026-12-31",
+    "notes": "Verified against AQW Wiki & GrimForge-Pack Army NSoD Daily.gbot (Quest 8653: Glacial Pinion x1, Hydra Eyeball x3, Flibbitigiblets x1)."
   },
-  "role": "farm",
+  "role": "solo",
   "recommendedPreset": "all",
-  "minLevel": 80,
+  "minLevel": 60,
   "targetItems": ["Necrotic Sword of Doom"],
-  "map": "shadowfall",
+  "map": "icewing",
   "cell": "Enter",
   "pad": "Spawn",
-  "quests": [8652],
-  "drops": ["Void Aura"],
+  "quests": [8653],
+  "drops": [
+    "Glacial Pinion",
+    "Hydra Eyeball",
+    "Flibbitigiblets",
+    "Void Aura",
+    "(Necro) Scroll of Dark Arts"
+  ],
   "steps": [
-    { "type": "ensureMap", "map": "shadowfall", "cell": "Enter", "pad": "Spawn" },
-    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
-    { "type": "kill", "monster": "*" }
+    { "type": "acceptQuest", "questId": 8653 },
+    { "type": "ensureMap", "map": "icewing", "cell": "Enter", "pad": "Spawn" },
+    {
+      "type": "killFor",
+      "monster": "Warlord Icewing",
+      "itemName": "Glacial Pinion",
+      "quantity": "1",
+      "isTemp": false
+    },
+    { "type": "ensureMap", "map": "hydrachallenge", "cell": "h90", "pad": "Left" },
+    { "type": "ensureCell", "cell": "h90", "pad": "Left" },
+    {
+      "type": "killFor",
+      "monster": "Hydra Head 90",
+      "itemName": "Hydra Eyeball",
+      "quantity": "3",
+      "isTemp": false
+    },
+    { "type": "ensureMap", "map": "voidflibbi", "cell": "Enter", "pad": "Spawn" },
+    {
+      "type": "killFor",
+      "monster": "Flibbitiestgibbet",
+      "itemName": "Flibbitigiblets",
+      "quantity": "1",
+      "isTemp": false
+    },
+    { "type": "completeQuest", "questId": 8653 }
   ]
 }

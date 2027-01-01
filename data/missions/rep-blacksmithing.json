@@ -23,9 +23,9 @@
     { "type": "acceptQuest", "questId": 8736 },
     { "type": "ensureMap", "map": "hydrachallenge", "cell": "h25", "pad": "Left" },
     { "type": "ensureCell", "cell": "h25", "pad": "Left" },
-    { "type": "killFor", "monster": "*", "itemName": "Hydra Scale Piece", "quantity": "75", "isTemp": false },
-    { "type": "ensureMap", "map": "towerofdoom", "cell": "Enter", "pad": "Spawn" },
-    { "type": "killFor", "monster": "*", "itemName": "Monster Trophy", "quantity": "15", "isTemp": false },
+    { "type": "killFor", "monster": "Hydra Head 25", "itemName": "Hydra Scale Piece", "quantity": "75", "isTemp": false },
+    { "type": "ensureMap", "map": "towerofdoom", "cell": "r3", "pad": "Left" },
+    { "type": "killFor", "monster": "Dread Klunk", "itemName": "Monster Trophy", "quantity": "15", "isTemp": false },
     { "type": "ensureMap", "map": "maul", "cell": "r3", "pad": "Down" },
     { "type": "killFor", "monster": "Creature Creation", "itemName": "Creature Shard", "quantity": "1", "isTemp": false },
     { "type": "completeQuest", "questId": 8736 }

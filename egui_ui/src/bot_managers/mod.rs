@@ -26,7 +26,6 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-
 pub type FileDialogFn = Box<dyn Fn() -> Option<PathBuf> + Send + Sync>;
 
 /// Result returned by an external `.gbot` prepare callback (thin seam to `grimforge_ui`).
@@ -427,7 +426,8 @@ impl BotManagerWindow {
                             show_builder = true;
                         }
                     });
-                    ui.ctx().data_mut(|d| d.insert_temp(switch_id, show_builder));
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp(switch_id, show_builder));
                     ui.separator();
 
                     if !show_builder {
@@ -459,7 +459,9 @@ impl BotManagerWindow {
                                     RightTab::Quest => dirty |= self.show_quest_tab(ui, &mut cfg),
                                     RightTab::Misc => dirty |= self.show_misc_tab(ui, &mut cfg),
                                     RightTab::Misc2 => dirty |= self.show_misc2_tab(ui, &mut cfg),
-                                    RightTab::Options => dirty |= self.show_options_tab(ui, &mut cfg),
+                                    RightTab::Options => {
+                                        dirty |= self.show_options_tab(ui, &mut cfg)
+                                    }
                                     RightTab::Bots => self.show_bots_tab(ui, &mut cfg, &mut dirty),
                                     RightTab::Info => self.show_info_tab(ui, &cfg),
                                 }
@@ -503,7 +505,9 @@ impl BotManagerWindow {
                                     RightTab::Quest => dirty |= self.show_quest_tab(ui, &mut cfg),
                                     RightTab::Misc => dirty |= self.show_misc_tab(ui, &mut cfg),
                                     RightTab::Misc2 => dirty |= self.show_misc2_tab(ui, &mut cfg),
-                                    RightTab::Options => dirty |= self.show_options_tab(ui, &mut cfg),
+                                    RightTab::Options => {
+                                        dirty |= self.show_options_tab(ui, &mut cfg)
+                                    }
                                     RightTab::Bots => self.show_bots_tab(ui, &mut cfg, &mut dirty),
                                     RightTab::Info => self.show_info_tab(ui, &cfg),
                                 }
@@ -581,9 +585,10 @@ impl BotManagerWindow {
                 self.selected.clear();
                 self.anchor = None;
                 self.active_bot_file.clear();
-                let name = path
-                    .file_name()
-                    .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+                let name = path.file_name().map_or_else(
+                    || path.display().to_string(),
+                    |n| n.to_string_lossy().into_owned(),
+                );
                 self.status = match note {
                     Some(n) if !n.is_empty() => format!("Loaded: {name} ({n})"),
                     _ => format!("Loaded: {name}"),

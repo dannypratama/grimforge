@@ -139,6 +139,7 @@ pub struct ShellOutput {
     pub apply_maid_configs: Vec<(String, MaidRemakeConfig)>,
     pub gbot_dialog_request: Option<GbotDialogRequest>,
     pub open_about: bool,
+    pub toggle_floating_keys_overlay: bool,
     pub(crate) switch_panel: Option<RailPanel>,
     pub(crate) switch_options_sub_tab: Option<panels::OptionsSubTab>,
     pub(crate) open_protocol_recorder: bool,
@@ -165,8 +166,8 @@ pub struct GrimForgeShell {
     dock_open: bool,
     dock_pinned: bool,
     mobile_tabs_open: bool,
-    panel_wide_modes: [bool; 8],
-    mobile_panel_wide_modes: [bool; 8],
+    panel_wide_modes: [bool; 9],
+    mobile_panel_wide_modes: [bool; 9],
     zen_mode: bool,
     dock_open_before_zen: bool,
     show_about: bool,
@@ -233,8 +234,18 @@ impl GrimForgeShell {
             dock_open: false,
             dock_pinned: false,
             mobile_tabs_open: false,
-            panel_wide_modes: RailPanel::ALL.map(RailPanel::default_wide_dock),
-            mobile_panel_wide_modes: [false; 8],
+            panel_wide_modes: [
+                RailPanel::Audit.default_wide_dock(),
+                RailPanel::Loadout.default_wide_dock(),
+                RailPanel::Party.default_wide_dock(),
+                RailPanel::Bot.default_wide_dock(),
+                RailPanel::Packets.default_wide_dock(),
+                RailPanel::Tools.default_wide_dock(),
+                RailPanel::Maid.default_wide_dock(),
+                RailPanel::Options.default_wide_dock(),
+                false,
+            ],
+            mobile_panel_wide_modes: [false; 9],
             zen_mode: false,
             dock_open_before_zen: false,
             show_about: false,
@@ -965,6 +976,11 @@ impl GrimForgeShell {
         output
     }
 
+    /// Syncs Android's live floating-keys overlay visibility into the mobile Quick Command Deck.
+    pub fn set_floating_keys_visible(&mut self, visible: bool) {
+        self.state.floating_keys_visible = visible;
+    }
+
     /// Touch-friendly mobile/Android entry point hosting the full 8-panel GrimForge suite,
     /// collapsible punch-hole-safe Left Rail, multi-tab account switcher, and inline tool hosting.
     #[allow(clippy::too_many_arguments)]
@@ -1465,6 +1481,7 @@ mod tests {
             &NormalizeOptions {
                 captured_at: v["capturedAt"].as_str().unwrap().to_string(),
                 char_page_badges: vec!["7th Upholder".to_string(), "Blade of Awe".to_string()],
+                char_page_badge_details: Vec::new(),
             },
             catalog,
             &prefs,
@@ -1661,6 +1678,7 @@ mod tests {
         let opts = NormalizeOptions {
             captured_at: v["capturedAt"].as_str().unwrap().to_string(),
             char_page_badges: vec!["Blade of Awe".to_string()],
+            char_page_badge_details: Vec::new(),
         };
         shell_a.bridge().load_raw_bundle(
             &raw_a,
@@ -1876,6 +1894,7 @@ mod tests {
             &NormalizeOptions {
                 captured_at: "2026-04-16T00:00:00Z".to_string(),
                 char_page_badges: vec![],
+                char_page_badge_details: Vec::new(),
             },
             catalog,
             &prefs,
@@ -2123,6 +2142,7 @@ mod tests {
             &NormalizeOptions {
                 captured_at: "2026-12-26T00:00:00Z".to_string(),
                 char_page_badges: vec!["11 Years Played".to_string()],
+                char_page_badge_details: Vec::new(),
             },
             catalog,
             &prefs,
@@ -2193,6 +2213,7 @@ mod tests {
             &NormalizeOptions {
                 captured_at: "2026-12-26T00:00:00Z".to_string(),
                 char_page_badges: vec!["11 Years Played".to_string()],
+                char_page_badge_details: Vec::new(),
             },
             catalog,
             &prefs,
@@ -2271,6 +2292,7 @@ mod tests {
             &NormalizeOptions {
                 captured_at: "2026-12-28T00:00:00Z".to_string(),
                 char_page_badges: vec!["11 Years Played".to_string()],
+                char_page_badge_details: Vec::new(),
             },
             catalog,
             &prefs,

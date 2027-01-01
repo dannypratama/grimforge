@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Canonical GrimForge release version (independent of upstream `Cargo.toml` crate version).
-pub const GRIMFORGE_RELEASE_VERSION: &str = "0.12.0";
+pub const GRIMFORGE_RELEASE_VERSION: &str = "1.0.0";
 
 /// Official GitHub Releases API endpoint for GrimForge.
 pub const GRIMFORGE_RELEASES_API: &str =
@@ -120,18 +120,20 @@ pub fn parse_github_release_json(raw_json: &str) -> Result<GitHubReleaseSummary,
         return Err(format!("unrecognized semver tag '{}'", raw.tag_name));
     }
 
-    // Pick Windows x64 zip/exe asset if present.
+    // Pick Windows x64 zip/exe asset if present (excluding headless archive).
     let windows_asset = raw
         .assets
         .iter()
         .find(|a| {
             let low = a.name.to_ascii_lowercase();
-            low.contains("windows") && (low.ends_with(".zip") || low.ends_with(".exe"))
+            low.contains("windows")
+                && !low.contains("headless")
+                && (low.ends_with(".zip") || low.ends_with(".exe"))
         })
         .or_else(|| {
             raw.assets.iter().find(|a| {
                 let low = a.name.to_ascii_lowercase();
-                low.ends_with(".zip") || low.ends_with(".exe")
+                !low.contains("headless") && (low.ends_with(".zip") || low.ends_with(".exe"))
             })
         });
 
@@ -292,6 +294,10 @@ mod tests {
             "prerelease": false,
             "assets": [
                 {
+                    "name": "grimforge-headless-v0.11.0-windows-x64.zip",
+                    "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/grimforge-headless-v0.11.0-windows-x64.zip"
+                },
+                {
                     "name": "grimforge-v0.11.0-windows-x64.zip",
                     "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/grimforge-v0.11.0-windows-x64.zip"
                 },
@@ -338,6 +344,10 @@ mod tests {
             "draft": false,
             "prerelease": false,
             "assets": [
+                {
+                    "name": "grimforge-headless-v0.11.0-windows-x64.zip",
+                    "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/grimforge-headless-v0.11.0-windows-x64.zip"
+                },
                 {
                     "name": "grimforge-v0.11.0-windows-x64.zip",
                     "browser_download_url": "https://github.com/dannypratama/grimforge/releases/download/v0.11.0/grimforge-v0.11.0-windows-x64.zip"

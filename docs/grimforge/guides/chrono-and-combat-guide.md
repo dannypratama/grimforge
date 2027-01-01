@@ -1,6 +1,6 @@
 # Chronomancer Selection, Combat Models & Ultra Strategy Guide
 
-A concise, clean-room player guide covering **HeroMart Chronomancers**, **AQW's 8 class stat models**, **DoT & consumable math**, and **Multi-Comp Ultra Boss strategies** built into **GrimForge v0.11**.
+A concise, clean-room player guide covering **HeroMart Chronomancers**, **AQW's 8 class stat models**, **DoT & consumable math**, and **Multi-Comp Ultra Boss strategies** built into **GrimForge (`v1.0.0`)**.
 
 ---
 

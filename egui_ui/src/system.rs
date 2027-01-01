@@ -281,12 +281,22 @@ fn current_cpu_time_us() -> u64 {
     utime.saturating_add(stime).saturating_mul(10_000)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "android")))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "linux",
+    target_os = "android"
+)))]
 fn current_rss_bytes() -> u64 {
     0
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "android")))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "linux",
+    target_os = "android"
+)))]
 fn current_cpu_time_us() -> u64 {
     0
 }

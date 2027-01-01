@@ -15,13 +15,13 @@
   "minLevel": 30,
   "targetFaction": { "name": "Arcangrove", "targetRank": 10 },
   "map": "arcangrove",
-  "cell": "LeftBack",
-  "pad": "Left",
-  "quests": [794, 795],
+  "cell": "Back",
+  "pad": "Down",
+  "quests": [794, 797, 798, 800],
   "drops": [],
   "steps": [
-    { "type": "ensureMap", "map": "arcangrove", "cell": "LeftBack", "pad": "Left" },
-    { "type": "ensureCell", "cell": "LeftBack", "pad": "Left" },
+    { "type": "ensureMap", "map": "arcangrove", "cell": "Back", "pad": "Down" },
+    { "type": "ensureCell", "cell": "Back", "pad": "Down" },
     { "type": "kill", "monster": "*" }
   ]
 }

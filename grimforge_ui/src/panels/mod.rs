@@ -6,6 +6,7 @@ mod bot_panel;
 mod codex;
 mod loadout;
 mod maid;
+mod mobile_quick;
 mod options;
 mod packets;
 pub(crate) mod party;
@@ -49,6 +50,36 @@ pub enum AuditTab {
     BookOfLore,
     Gaps,
     Builder,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum BookOfLoreSubTab {
+    #[default]
+    BadgesAndYears,
+    AccountValue,
+    IodaAdvisor,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum GoalsSubTab {
+    #[default]
+    Priorities,
+    FarmsAndPrereqs,
+    Factions,
+    Badges,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum BadgeVaultFilter {
+    #[default]
+    All,
+    Unclaimed,
+    YearsAndUpholder,
+    HeroMart,
+    Lqs,
+    BonusPackage,
+    Support,
+    Epic,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -285,6 +316,16 @@ pub struct PanelState {
     pub codex_acronym_category: Option<grimforge_core::AcronymCategory>,
     pub logs_filter: String,
     pub log_tab: LogTab,
+    pub bol_sub_tab: BookOfLoreSubTab,
+    pub bol_badge_filter: BadgeVaultFilter,
+    pub bol_badge_search: String,
+    pub goals_sub_tab: GoalsSubTab,
+    pub farmable_badges_hide_owned: bool,
+    pub quick_cell: String,
+    pub quick_pad: String,
+    pub quick_map_input: String,
+    pub quick_map_private: bool,
+    pub floating_keys_visible: bool,
 }
 
 impl Default for PanelState {
@@ -372,6 +413,16 @@ impl Default for PanelState {
             codex_acronym_category: None,
             logs_filter: String::new(),
             log_tab: LogTab::Debug,
+            bol_sub_tab: BookOfLoreSubTab::BadgesAndYears,
+            bol_badge_filter: BadgeVaultFilter::All,
+            bol_badge_search: String::new(),
+            goals_sub_tab: GoalsSubTab::Priorities,
+            farmable_badges_hide_owned: false,
+            quick_cell: "Enter".to_string(),
+            quick_pad: "Spawn".to_string(),
+            quick_map_input: String::new(),
+            quick_map_private: false,
+            floating_keys_visible: false,
         }
     }
 }
@@ -651,6 +702,11 @@ pub fn show_dock_panel(
                                             locale,
                                             s,
                                             output,
+                                        );
+                                    }
+                                    RailPanel::Quick => {
+                                        mobile_quick::show(
+                                            ctx, ui, bot, catalog, bridge, state, s, output,
                                         );
                                     }
                                     _ => {}

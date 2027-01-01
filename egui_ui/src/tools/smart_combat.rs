@@ -132,10 +132,7 @@ impl SmartCombatWindow {
                         } else {
                             prof.name.clone()
                         };
-                        if ui
-                            .selectable_label(idx == self.selected_idx, lbl)
-                            .clicked()
-                        {
+                        if ui.selectable_label(idx == self.selected_idx, lbl).clicked() {
                             self.selected_idx = idx;
                             self.last_selected_for_buf = None;
                         }
@@ -178,8 +175,13 @@ impl SmartCombatWindow {
                 self.last_selected_for_buf = None;
                 self.dirty = true;
             }
-            if theme::danger_button(ui, "Delete", can_edit && self.profiles.len() > 1, [54.0, 20.0])
-                .clicked()
+            if theme::danger_button(
+                ui,
+                "Delete",
+                can_edit && self.profiles.len() > 1,
+                [54.0, 20.0],
+            )
+            .clicked()
             {
                 self.profiles.remove(self.selected_idx);
                 if self.selected_idx >= self.profiles.len() {
@@ -304,8 +306,13 @@ impl SmartCombatWindow {
                 self.last_selected_for_buf = None;
                 self.dirty = true;
             }
-            if theme::danger_button(ui, "Delete", can_edit && self.profiles.len() > 1, [54.0, 20.0])
-                .clicked()
+            if theme::danger_button(
+                ui,
+                "Delete",
+                can_edit && self.profiles.len() > 1,
+                [54.0, 20.0],
+            )
+            .clicked()
             {
                 self.profiles.remove(self.selected_idx);
                 if self.selected_idx >= self.profiles.len() {
@@ -394,7 +401,9 @@ impl SmartCombatWindow {
                 if ui
                     .add(
                         TextEdit::singleline(&mut self.aliases_buf)
-                            .hint_text("Optional comma-separated aliases (e.g. Chrono ShadowHunter)")
+                            .hint_text(
+                                "Optional comma-separated aliases (e.g. Chrono ShadowHunter)",
+                            )
                             .desired_width((ui.available_width() - 4.0).max(80.0)),
                     )
                     .changed()
@@ -524,7 +533,11 @@ impl SmartCombatWindow {
             }
         }
         if save_clicked {
-            match self.bot.smart_combat_store.save_profiles(self.profiles.clone()) {
+            match self
+                .bot
+                .smart_combat_store
+                .save_profiles(self.profiles.clone())
+            {
                 Ok(()) => {
                     self.dirty = false;
                     self.bot.smart_combat.lock().reset();
@@ -611,8 +624,7 @@ fn edit_rules_list(ui: &mut Ui, mode: RotationMode, rules: &mut Vec<SmartRule>) 
                     changed |= skill_combo(ui, ("sc_rule_skill", idx), &mut rule.skill_idx);
                     changed |= logic_combo(ui, ("sc_rule_logic", idx), &mut rule.match_any);
                     if mode == RotationMode::Priority {
-                        changed |=
-                            theme::checkbox(ui, &mut rule.stop_if_unready, "Wait").changed();
+                        changed |= theme::checkbox(ui, &mut rule.stop_if_unready, "Wait").changed();
                     }
                     if ui.small_button("+ Cond").clicked() {
                         rule.conditions.push(SmartCondition::default());
@@ -621,8 +633,7 @@ fn edit_rules_list(ui: &mut Ui, mode: RotationMode, rules: &mut Vec<SmartRule>) 
                     if idx > 0 && ui.small_button("^").on_hover_text("Move up").clicked() {
                         move_up = Some(idx);
                     }
-                    if idx + 1 < total
-                        && ui.small_button("v").on_hover_text("Move down").clicked()
+                    if idx + 1 < total && ui.small_button("v").on_hover_text("Move down").clicked()
                     {
                         move_down = Some(idx);
                     }
@@ -788,9 +799,7 @@ fn edit_conditions_list(
                 .width(100.0)
                 .show_ui(ui, |ui| {
                     for &k in ConditionKind::ALL {
-                        changed |= ui
-                            .selectable_value(&mut cond.kind, k, k.label())
-                            .changed();
+                        changed |= ui.selectable_value(&mut cond.kind, k, k.label()).changed();
                     }
                 });
 
@@ -814,9 +823,7 @@ fn edit_conditions_list(
                 .width(44.0)
                 .show_ui(ui, |ui| {
                     for &op in CompareOp::ALL {
-                        changed |= ui
-                            .selectable_value(&mut cond.op, op, op.label())
-                            .changed();
+                        changed |= ui.selectable_value(&mut cond.op, op, op.label()).changed();
                     }
                 });
 
@@ -830,7 +837,11 @@ fn edit_conditions_list(
                 changed |= ui.add(DragValue::new(&mut cond.value).speed(1)).changed();
             }
 
-            if ui.small_button("x").on_hover_text("Remove condition").clicked() {
+            if ui
+                .small_button("x")
+                .on_hover_text("Remove condition")
+                .clicked()
+            {
                 remove_cond = Some(c_idx);
             }
         });

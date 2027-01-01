@@ -1,8 +1,9 @@
 //! Telemetry normalizer and dated snapshot differ.
 
 use crate::types::{
-    BoostCategory, BoostMap, EnhLevelUpgrade, EquipmentSlot, ItemLocation, NormalizedFaction,
-    NormalizedItem, NormalizedSnapshot, RankUpgrade, SnapshotDiff, TelemetrySource,
+    BoostCategory, BoostMap, CharPageBadge, EnhLevelUpgrade, EquipmentSlot, ItemLocation,
+    NormalizedFaction, NormalizedItem, NormalizedSnapshot, RankUpgrade, SnapshotDiff,
+    TelemetrySource,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -34,6 +35,7 @@ pub struct RawTelemetryBundle {
 pub struct NormalizeOptions {
     pub captured_at: String,
     pub char_page_badges: Vec<String>,
+    pub char_page_badge_details: Vec<CharPageBadge>,
 }
 
 fn coerce_bool(value: Option<&Value>) -> bool {
@@ -325,6 +327,7 @@ pub fn normalize_telemetry(
         is_member,
         created_at,
         char_page_badges: options.char_page_badges.clone(),
+        char_page_badge_details: options.char_page_badge_details.clone(),
         missing_sources,
         items,
         factions,

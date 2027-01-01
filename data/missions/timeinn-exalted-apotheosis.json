@@ -16,12 +16,14 @@
   "targetItems": ["Exalted Apotheosis"],
   "map": "timeinn",
   "cell": "r3",
-  "pad": "Left",
+  "pad": "Bottom",
   "quests": [8225],
   "drops": ["Exalted Node"],
   "steps": [
-    { "type": "ensureMap", "map": "timeinn", "cell": "r3", "pad": "Left" },
-    { "type": "ensureCell", "cell": "r3", "pad": "Left" },
-    { "type": "kill", "monster": "*" }
+    { "type": "ensureMap", "map": "timeinn", "cell": "r3", "pad": "Bottom" },
+    { "type": "ensureCell", "cell": "r3", "pad": "Bottom" },
+    { "type": "acceptQuest", "questId": 8225 },
+    { "type": "kill", "monster": "*" },
+    { "type": "completeQuest", "questId": 8225 }
   ]
 }

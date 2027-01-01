@@ -1638,6 +1638,8 @@ mod runtime {
         let Some(tab) = tabs.get_mut(active_idx) else {
             return TabBarAction::None;
         };
+        tab.grimforge
+            .set_floating_keys_visible(tab.ui.floating_keys_visible());
         let mobile_out = tab.grimforge.show_mobile(
             egui_ctx,
             ui,
@@ -1647,6 +1649,9 @@ mod runtime {
             rail_collapsed,
             &all_tab_snapshots,
         );
+        if mobile_out.shell.toggle_floating_keys_overlay {
+            tab.ui.toggle_floating_keys_visible();
+        }
         tab.ui.set_docked_tool(mobile_out.shell.hosted_tool);
         tab.ui.show_tool_windows(egui_ctx);
 

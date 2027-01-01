@@ -25,6 +25,8 @@ pub enum RailPanel {
     Tools,
     Maid,
     Options,
+    /// Android-exclusive forged AQW Quick Command Deck (Bank, Cell/Pad Jump, Bot/Maid/AA, Travel).
+    Quick,
 }
 
 impl RailPanel {
@@ -58,6 +60,7 @@ impl RailPanel {
             Self::Tools => 5,
             Self::Maid => 6,
             Self::Options => 7,
+            Self::Quick => 8,
         }
     }
 
@@ -82,6 +85,7 @@ impl RailPanel {
             Self::Tools => s.rail_tools,
             Self::Maid => s.rail_maid,
             Self::Options => s.rail_options,
+            Self::Quick => s.rail_quick,
         }
     }
 
@@ -95,6 +99,7 @@ impl RailPanel {
             Self::Tools => s.title_tools,
             Self::Maid => s.title_maid,
             Self::Options => s.title_options,
+            Self::Quick => s.title_quick,
         }
     }
 }
@@ -416,6 +421,18 @@ fn draw_panel_icon(painter: &Painter, c: Pos2, panel: RailPanel, color: Color32)
                 painter.circle_filled(pos2(c.x + knob_x, c.y + dy), 2.0, color);
             }
         }
+        // Lightning bolt crest (Android Quick Command Deck)
+        RailPanel::Quick => {
+            let bolt = vec![
+                pos2(c.x + 1.5, c.y - 7.5),
+                pos2(c.x - 4.5, c.y + 0.5),
+                pos2(c.x - 0.5, c.y + 0.5),
+                pos2(c.x - 2.0, c.y + 7.5),
+                pos2(c.x + 4.5, c.y - 1.0),
+                pos2(c.x + 0.5, c.y - 1.0),
+            ];
+            painter.add(egui::Shape::closed_line(bolt, st));
+        }
     }
 }
 
@@ -646,6 +663,23 @@ pub fn show_mobile_left_rail(
                     .show(ui, |ui| {
                         ui.vertical_centered(|ui| {
                             ui.spacing_mut().item_spacing.y = 4.0;
+                            // Android-exclusive Hero Quick Command Deck at top of mobile rail
+                            if rail_button(
+                                ui,
+                                RailPanel::Quick,
+                                dock_open && active_panel == RailPanel::Quick,
+                                auto_attack_running,
+                                s,
+                            ) {
+                                interaction.clicked_panel = Some(RailPanel::Quick);
+                            }
+                            let (top_div, _) =
+                                ui.allocate_exact_size(vec2(52.0, 2.0), Sense::hover());
+                            let ty = top_div.center().y;
+                            ui.painter().line_segment(
+                                [pos2(top_div.left(), ty), pos2(top_div.right(), ty)],
+                                Stroke::new(1.0, AqwPalette::GOLD_TRIM),
+                            );
                             for panel in RailPanel::UPPER_GROUP {
                                 if rail_button(
                                     ui,

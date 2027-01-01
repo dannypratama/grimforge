@@ -14,12 +14,13 @@ use crate::storage::StorageRoot;
 use chrono::Utc;
 use egui::Context;
 use grimforge_core::{
-    AccountPreferences, ActiveServerBoosts, AuditInput, AuditReport, EnhanceableSlot,
-    EnhancementPlan, EnhancementStep, EnhancementTier, GameCatalog, GearReadiness, GearSlot,
-    LoadoutBundle, LoadoutPreset, NormalizeOptions, NormalizedSnapshot, PlanEnhancementsInput,
-    PresetKey, ProtectionPolicySummary, ProtocolRecordLog, RawTelemetryBundle, RoleKey,
-    SolveLoadoutsInput, audit_account, embedded_catalog, normalize_telemetry,
-    parse_artix_calendar_html, plan_enhancements, solve_loadouts,
+    AccountPreferences, ActiveServerBoosts, AuditInput, AuditReport, BookOfLoreReport,
+    CharPageBadge, EnhanceableSlot, EnhancementPlan, EnhancementStep, EnhancementTier, GameCatalog,
+    GearReadiness, GearSlot, LoadoutBundle, LoadoutPreset, NormalizeOptions, NormalizedSnapshot,
+    PlanEnhancementsInput, PresetKey, ProtectionPolicySummary, ProtocolRecordLog,
+    RawTelemetryBundle, RoleKey, SolveLoadoutsInput, audit_account, embedded_book_of_lore,
+    embedded_catalog, evaluate_book_of_lore, normalize_telemetry, parse_artix_calendar_html,
+    plan_enhancements, solve_loadouts,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::game::state::PlayerSnapshot;
@@ -38,6 +39,7 @@ pub struct AccountAnalysis {
     pub enhancements: EnhancementPlan,
     pub loadouts: LoadoutBundle,
     pub audit: AuditReport,
+    pub book_of_lore: BookOfLoreReport,
 }
 
 /// Severity level for non-blocking viewport Toast notifications (`OSS-17`).
@@ -75,6 +77,21 @@ pub trait FlashTransport: Send + Sync + 'static {
         username: &str,
         obj_data: Option<&Map<String, Value>>,
     ) -> Vec<String>;
+    fn fetch_charpage_badge_details(
+        &self,
+        client: Option<&reqwest::blocking::Client>,
+        username: &str,
+        obj_data: Option<&Map<String, Value>>,
+    ) -> Vec<CharPageBadge> {
+        self.fetch_charpage_badges(client, username, obj_data)
+            .into_iter()
+            .map(|title| CharPageBadge {
+                title,
+                category: String::new(),
+                description: String::new(),
+            })
+            .collect()
+    }
 }
 
 /// Production [`FlashTransport`] backed by `Arc<grimlite_bot::Bot>`.
@@ -143,6 +160,15 @@ impl FlashTransport for BotTransport {
         obj_data: Option<&Map<String, Value>>,
     ) -> Vec<String> {
         fetch_charpage_badges_http(client, username, obj_data)
+    }
+
+    fn fetch_charpage_badge_details(
+        &self,
+        client: Option<&reqwest::blocking::Client>,
+        username: &str,
+        obj_data: Option<&Map<String, Value>>,
+    ) -> Vec<CharPageBadge> {
+        fetch_charpage_badge_details_http(client, username, obj_data)
     }
 }
 
@@ -2148,6 +2174,10 @@ fn run_lightweight_inventory_resync(
         .as_ref()
         .map(|a| a.snapshot.char_page_badges.clone())
         .unwrap_or_default();
+    let badge_details = prev_analysis
+        .as_ref()
+        .map(|a| a.snapshot.char_page_badge_details.clone())
+        .unwrap_or_default();
 
     let username = prev_analysis
         .as_ref()
@@ -2167,6 +2197,7 @@ fn run_lightweight_inventory_resync(
         &NormalizeOptions {
             captured_at: Utc::now().to_rfc3339(),
             char_page_badges: badges,
+            char_page_badge_details: badge_details,
         },
     ));
     let prev_snap = shared.inner.lock().previous_snapshot.clone();
@@ -2238,11 +2269,18 @@ fn build_analysis(
         loadouts: &loadouts,
         enhancements: &enhancements,
     });
+    let book_of_lore = evaluate_book_of_lore(
+        &snapshot,
+        preferences,
+        embedded_book_of_lore(),
+        &std::collections::HashMap::new(),
+    );
     AccountAnalysis {
         snapshot,
         enhancements,
         loadouts,
         audit,
+        book_of_lore,
     }
 }
 
@@ -2357,24 +2395,44 @@ fn parse_charpage_ccid(html: &str) -> Option<i64> {
     None
 }
 
-fn parse_charpage_badges_json(raw: &str) -> Vec<String> {
+fn parse_charpage_badge_details_json(raw: &str) -> Vec<CharPageBadge> {
     let Ok(Value::Array(items)) = serde_json::from_str::<Value>(raw) else {
         return Vec::new();
     };
-    let mut badges = Vec::new();
+    let mut badges: Vec<CharPageBadge> = Vec::new();
     for entry in items {
         if let Some(title) = entry.get("sTitle").and_then(Value::as_str) {
             let clean = title.trim();
-            if !clean.is_empty()
-                && !badges
-                    .iter()
-                    .any(|b: &String| b.eq_ignore_ascii_case(clean))
-            {
-                badges.push(clean.to_string());
+            if !clean.is_empty() && !badges.iter().any(|b| b.title.eq_ignore_ascii_case(clean)) {
+                let category = entry
+                    .get("sCategory")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .unwrap_or_default()
+                    .to_string();
+                let description = entry
+                    .get("sDesc")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .unwrap_or_default()
+                    .to_string();
+                badges.push(CharPageBadge {
+                    title: clean.to_string(),
+                    category,
+                    description,
+                });
             }
         }
     }
     badges
+}
+
+#[cfg(test)]
+fn parse_charpage_badges_json(raw: &str) -> Vec<String> {
+    parse_charpage_badge_details_json(raw)
+        .into_iter()
+        .map(|b| b.title)
+        .collect()
 }
 
 fn extract_objdata_ccid(obj_data: Option<&Map<String, Value>>) -> Option<i64> {
@@ -2403,11 +2461,11 @@ fn url_encode_query(input: &str) -> String {
     out
 }
 
-fn fetch_charpage_badges_http(
+fn fetch_charpage_badge_details_http(
     client: Option<&reqwest::blocking::Client>,
     username: &str,
     obj_data: Option<&Map<String, Value>>,
-) -> Vec<String> {
+) -> Vec<CharPageBadge> {
     let Some(client) = client else {
         return Vec::new();
     };
@@ -2432,7 +2490,7 @@ fn fetch_charpage_badges_http(
             && resp.status().is_success()
             && let Some(body) = read_response_bounded(resp, MAX_HTTP_RESPONSE_BYTES)
         {
-            let parsed = parse_charpage_badges_json(&body);
+            let parsed = parse_charpage_badge_details_json(&body);
             if !parsed.is_empty() {
                 return parsed;
             }
@@ -2440,6 +2498,17 @@ fn fetch_charpage_badges_http(
     }
 
     Vec::new()
+}
+
+fn fetch_charpage_badges_http(
+    client: Option<&reqwest::blocking::Client>,
+    username: &str,
+    obj_data: Option<&Map<String, Value>>,
+) -> Vec<String> {
+    fetch_charpage_badge_details_http(client, username, obj_data)
+        .into_iter()
+        .map(|b| b.title)
+        .collect()
 }
 
 const BOOK_OF_LORE_CANDIDATES: &[&str] = &[
@@ -2634,46 +2703,58 @@ fn run_sync_worker(
     let inv_raw = get_game_object_raw(transport, "world.myAvatar.items").unwrap_or_default();
     let house_raw = get_game_object_raw(transport, "world.myAvatar.houseitems").unwrap_or_default();
 
-    let existing_badges = shared
+    let (existing_badges, existing_badge_details) = shared
         .inner
         .lock()
         .analysis
         .as_ref()
         .filter(|a| a.snapshot.username.eq_ignore_ascii_case(&username))
-        .map(|a| a.snapshot.char_page_badges.clone())
+        .map(|a| {
+            (
+                a.snapshot.char_page_badges.clone(),
+                a.snapshot.char_page_badge_details.clone(),
+            )
+        })
         .unwrap_or_default();
 
     let now = Utc::now();
     let char_page_enabled = preferences.char_page.enabled;
-    let char_page_badges = if !char_page_enabled {
-        existing_badges
-    } else if fetch_charpage {
+    let (char_page_badges, char_page_badge_details) = if !char_page_enabled && !force_refresh_badges
+    {
+        (existing_badges, existing_badge_details)
+    } else if fetch_charpage || force_refresh_badges {
         let cached = if force_refresh_badges {
             None
         } else {
-            shared.storage.load_charpage_cache(&username, now)
+            shared
+                .storage
+                .load_charpage_cache(&username, now)
+                .filter(|hit| !hit.badge_details.is_empty() || hit.badges.is_empty())
         };
         if let Some(hit) = cached {
-            hit.badges
+            (hit.badges, hit.badge_details)
         } else {
-            let fetched =
-                transport.fetch_charpage_badges(http_client, &username, obj_data.as_ref());
-            if !fetched.is_empty() {
+            let fetched_details =
+                transport.fetch_charpage_badge_details(http_client, &username, obj_data.as_ref());
+            if !fetched_details.is_empty() {
+                let titles: Vec<String> = fetched_details.iter().map(|b| b.title.clone()).collect();
                 let ccid = extract_objdata_ccid(obj_data.as_ref());
-                if let Err(err) =
-                    shared
-                        .storage
-                        .save_charpage_cache(&username, ccid, fetched.clone(), now)
-                {
+                if let Err(err) = shared.storage.save_charpage_cache_with_details(
+                    &username,
+                    ccid,
+                    titles.clone(),
+                    fetched_details.clone(),
+                    now,
+                ) {
                     tracing::warn!("Failed saving CharPage cache for {username}: {err}");
                 }
-                fetched
+                (titles, fetched_details)
             } else {
-                existing_badges
+                (existing_badges, existing_badge_details)
             }
         }
     } else {
-        existing_badges
+        (existing_badges, existing_badge_details)
     };
     let badge_count = char_page_badges.len();
 
@@ -2699,6 +2780,7 @@ fn run_sync_worker(
         &NormalizeOptions {
             captured_at: now.to_rfc3339(),
             char_page_badges,
+            char_page_badge_details,
         },
     ));
 
@@ -4387,6 +4469,7 @@ mod tests {
             &NormalizeOptions {
                 captured_at: "2026-12-15T00:00:00Z".to_string(),
                 char_page_badges: Vec::new(),
+                char_page_badge_details: Vec::new(),
             },
         ));
         let analysis = Arc::new(build_analysis(snap, None, &catalog, &prefs));
@@ -4658,6 +4741,7 @@ mod tests {
             &NormalizeOptions {
                 captured_at: "2026-12-10T00:00:00Z".to_string(),
                 char_page_badges: Vec::new(),
+                char_page_badge_details: Vec::new(),
             },
         );
         storage
@@ -5102,6 +5186,7 @@ mod tests {
             &NormalizeOptions {
                 captured_at: "2026-12-12T00:00:00Z".to_string(),
                 char_page_badges: Vec::new(),
+                char_page_badge_details: Vec::new(),
             },
         );
         storage

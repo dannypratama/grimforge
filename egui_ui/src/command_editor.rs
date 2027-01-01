@@ -126,11 +126,7 @@ impl CommandEditorWindow {
                         ui.add_space(3.0);
                         ui.horizontal(|ui| {
                             if !err_msg.is_empty() {
-                                ui.label(
-                                    RichText::new(&err_msg)
-                                        .small()
-                                        .color(Palette::DANGER),
-                                );
+                                ui.label(RichText::new(&err_msg).small().color(Palette::DANGER));
                             }
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
@@ -166,15 +162,13 @@ impl CommandEditorWindow {
                                 EditTarget::Drop { draft, .. } => {
                                     ui.label("Drop Item Name:");
                                     ui.add(
-                                        TextEdit::singleline(draft)
-                                            .desired_width(f32::INFINITY),
+                                        TextEdit::singleline(draft).desired_width(f32::INFINITY),
                                     );
                                 }
                                 EditTarget::Item { draft, .. } => {
                                     ui.label("Unbank / Bank Item Name:");
                                     ui.add(
-                                        TextEdit::singleline(draft)
-                                            .desired_width(f32::INFINITY),
+                                        TextEdit::singleline(draft).desired_width(f32::INFINITY),
                                     );
                                 }
                             });
@@ -211,8 +205,8 @@ fn apply_target(target: &mut EditTarget, cfg: &mut BotConfig) -> Result<(), Stri
             unknown_json,
         } => {
             if let BotCommand::Unknown { raw, .. } = draft {
-                let parsed: serde_json::Value = serde_json::from_str(unknown_json)
-                    .map_err(|e| format!("Invalid JSON: {e}"))?;
+                let parsed: serde_json::Value =
+                    serde_json::from_str(unknown_json).map_err(|e| format!("Invalid JSON: {e}"))?;
                 *raw = parsed;
             }
             if *index < cfg.commands.len() {
@@ -721,17 +715,11 @@ fn render_command_fields(ui: &mut Ui, cmd: &mut BotCommand, unknown_json: &mut S
                 });
                 ui.end_row();
                 ui.label("Mode:");
-                theme::dropdown(
-                    ui,
-                    "edit_special_mode",
-                    format!("{mode:?}"),
-                    120.0,
-                    |ui| {
-                        ui.selectable_value(mode, SpecialMode::Start, "Start");
-                        ui.selectable_value(mode, SpecialMode::Stop, "Stop");
-                        ui.selectable_value(mode, SpecialMode::Switch, "Switch");
-                    },
-                );
+                theme::dropdown(ui, "edit_special_mode", format!("{mode:?}"), 120.0, |ui| {
+                    ui.selectable_value(mode, SpecialMode::Start, "Start");
+                    ui.selectable_value(mode, SpecialMode::Stop, "Stop");
+                    ui.selectable_value(mode, SpecialMode::Switch, "Switch");
+                });
                 ui.end_row();
             }
             BotCommand::Statement {

@@ -5,7 +5,7 @@
 use crate::actions;
 use crate::bridge::{AccountAnalysis, FlashBridge, ToastLevel};
 use crate::i18n::Strings;
-use crate::panels::{AuditTab, PanelState};
+use crate::panels::{AuditTab, BadgeVaultFilter, BookOfLoreSubTab, GoalsSubTab, PanelState};
 use crate::rail::RailPanel;
 use crate::theme::{
     AqwPalette, StatusIcon, aqw_card, aqw_checkbox, aqw_collapsible_header, aqw_collapsible_toggle,
@@ -21,16 +21,16 @@ use egui::{
 };
 use grimforge_core::catalog::{ClassTier, MissionStep};
 use grimforge_core::{
-    AdaptiveCombatTier, BotAdaptContext, CombatMode, CombatRole, DailySkipReason, DropRateEntry,
-    EnhanceableSlot, EquipmentSlot, EvaluatedPrereqNode, GameCatalog, HardFarmCategory,
-    HardFarmFilter, ItemLocation, MissionCategory, MissionReadiness, PrerequisiteCategory,
-    PresetKey, Priority, SnapshotDiff, TaskCadence, TipAction, TriState, YearsSource,
-    active_seasonal_reminders, compile_daily_bundle, compile_mission_spec, compute_bag_breakdown,
-    compute_est_resets, embedded_hard_farms, evaluate_boost_stack_opportunities,
-    evaluate_daily_tasks, evaluate_hard_farms, evaluate_mission_readiness,
-    evaluate_near_cap_alerts, evaluate_prerequisite_tree, export_ai_context_prompt_with_goal,
-    format_active_duration, format_countdown, format_rate_per_hour, matches_with_acronyms,
-    parse_and_compile_ai_plan, set_story_completed,
+    AdaptiveCombatTier, BadgeCategory, BadgeClaimStatus, BotAdaptContext, CombatMode, CombatRole,
+    DailySkipReason, DropRateEntry, EnhanceableSlot, EquipmentSlot, EvaluatedPrereqNode,
+    GameCatalog, HardFarmCategory, HardFarmFilter, ItemLocation, MissionCategory, MissionReadiness,
+    PrerequisiteCategory, PresetKey, Priority, SnapshotDiff, TaskCadence, TipAction, TriState,
+    YearsSource, active_seasonal_reminders, compile_daily_bundle, compile_mission_spec,
+    compute_bag_breakdown, compute_est_resets, embedded_hard_farms,
+    evaluate_boost_stack_opportunities, evaluate_daily_tasks, evaluate_hard_farms,
+    evaluate_mission_readiness, evaluate_near_cap_alerts, evaluate_prerequisite_tree,
+    export_ai_context_prompt_with_goal, format_active_duration, format_countdown,
+    format_rate_per_hour, matches_with_acronyms, parse_and_compile_ai_plan, set_story_completed,
 };
 use grimlite_bot::Bot;
 use grimlite_bot::host::FlashArg;
@@ -1283,7 +1283,55 @@ fn show_book_of_lore_tab(
     s: &Strings,
 ) {
     let report = &data.audit;
+    let bol = &data.book_of_lore;
     let busy = bridge.is_busy();
+
+    // 3-Sub-Tab Navigation Bar inside Book of Lore
+    let badges_label = if bol.unclaimed_mapped_count > 0 {
+        format!("{} ({})", s.bol_tab_badges, bol.unclaimed_mapped_count)
+    } else {
+        s.bol_tab_badges.to_string()
+    };
+    aqw_tab_bar(
+        ui,
+        &[
+            (BookOfLoreSubTab::BadgesAndYears, badges_label.as_str()),
+            (BookOfLoreSubTab::AccountValue, s.bol_tab_value),
+            (BookOfLoreSubTab::IodaAdvisor, s.bol_tab_ioda),
+        ],
+        &mut state.bol_sub_tab,
+        24.0,
+    );
+    ui.add_space(6.0);
+
+    match state.bol_sub_tab {
+        BookOfLoreSubTab::BadgesAndYears => {
+            show_bol_badges_and_years(ctx, ui, bot, catalog, bridge, data, state, wide, s, busy);
+        }
+        BookOfLoreSubTab::AccountValue => {
+            show_bol_account_value(ctx, ui, bot, catalog, bridge, data, state, wide, s, busy);
+        }
+        BookOfLoreSubTab::IodaAdvisor => {
+            show_bol_ioda_advisor(ui, report, wide, s);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_bol_badges_and_years(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    wide: bool,
+    s: &Strings,
+    busy: bool,
+) {
+    let report = &data.audit;
+    let bol = &data.book_of_lore;
     let owned_lower: HashSet<String> = data
         .snapshot
         .items
@@ -1498,7 +1546,619 @@ fn show_book_of_lore_tab(
                 });
             }
         } else {
-            // IoDA Anti-Regret Advisor & Filtered Picks
+            // Badge Vault & Unclaimed Shop Scanner
+            section_header(ui, s.sec_badge_vault);
+
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.horizontal_wrapped(|ui| {
+                    pill(
+                        ui,
+                        &format!("{} Badges", bol.total_badges),
+                        AqwPalette::GOLD_SOFT,
+                    );
+                    if bol.unclaimed_mapped_count > 0 {
+                        pill(
+                            ui,
+                            &format!("{} {}", bol.unclaimed_mapped_count, s.bol_unclaimed),
+                            AqwPalette::LATENCY_YELLOW,
+                        );
+                    }
+                    ui.add_enabled_ui(!busy, |ui| {
+                        if aqw_secondary_btn(ui, s.btn_load_charpage_badges, false, 22.0).clicked()
+                        {
+                            actions::force_refresh_badges(ctx, bot, catalog, bridge, state);
+                        }
+                    });
+                });
+
+                if bol.badge_vault.is_empty() {
+                    wrap_label(
+                        ui,
+                        RichText::new(s.bol_badges_not_loaded)
+                            .size(11.5)
+                            .color(AqwPalette::TEXT_SECONDARY),
+                    );
+                } else {
+                    let search_w = ui.available_width().max(120.0);
+                    aqw_text_input(
+                        ui,
+                        &mut state.bol_badge_search,
+                        s.bol_badge_search_hint,
+                        search_w,
+                    );
+
+                    let count_cat =
+                        |k: &str| -> usize { bol.category_counts.get(k).copied().unwrap_or(0) };
+                    let filters: [(BadgeVaultFilter, String); 8] = [
+                        (
+                            BadgeVaultFilter::All,
+                            format!("{} ({})", s.bol_filter_all, bol.total_badges),
+                        ),
+                        (
+                            BadgeVaultFilter::Unclaimed,
+                            format!(
+                                "{} ({})",
+                                s.bol_filter_unclaimed, bol.unclaimed_mapped_count
+                            ),
+                        ),
+                        (
+                            BadgeVaultFilter::YearsAndUpholder,
+                            format!(
+                                "{} ({})",
+                                s.bol_filter_years,
+                                count_cat("years_and_upholder")
+                            ),
+                        ),
+                        (
+                            BadgeVaultFilter::HeroMart,
+                            format!("{} ({})", s.bol_filter_heromart, count_cat("heromart")),
+                        ),
+                        (
+                            BadgeVaultFilter::Lqs,
+                            format!("{} ({})", s.bol_filter_lqs, count_cat("lqs")),
+                        ),
+                        (
+                            BadgeVaultFilter::BonusPackage,
+                            format!("{} ({})", s.bol_filter_bonus, count_cat("bonus_package")),
+                        ),
+                        (
+                            BadgeVaultFilter::Support,
+                            format!("{} ({})", s.bol_filter_support, count_cat("support")),
+                        ),
+                        (
+                            BadgeVaultFilter::Epic,
+                            format!("{} ({})", s.bol_filter_epic, count_cat("epic")),
+                        ),
+                    ];
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                        for (flt, lbl) in &filters {
+                            let active = state.bol_badge_filter == *flt;
+                            if aqw_secondary_btn(ui, lbl, active, 21.0).clicked() {
+                                state.bol_badge_filter = *flt;
+                            }
+                        }
+                    });
+
+                    let query = state.bol_badge_search.trim().to_ascii_lowercase();
+                    let filtered: Vec<_> = bol
+                        .badge_vault
+                        .iter()
+                        .filter(|entry| {
+                            let cat_ok = match state.bol_badge_filter {
+                                BadgeVaultFilter::All => true,
+                                BadgeVaultFilter::Unclaimed => {
+                                    entry.status == BadgeClaimStatus::Unclaimed
+                                }
+                                BadgeVaultFilter::YearsAndUpholder => {
+                                    entry.category == BadgeCategory::YearsAndUpholder
+                                }
+                                BadgeVaultFilter::HeroMart => {
+                                    entry.category == BadgeCategory::HeroMart
+                                }
+                                BadgeVaultFilter::Lqs => entry.category == BadgeCategory::Lqs,
+                                BadgeVaultFilter::BonusPackage => {
+                                    entry.category == BadgeCategory::BonusPackage
+                                }
+                                BadgeVaultFilter::Support => {
+                                    entry.category == BadgeCategory::Support
+                                }
+                                BadgeVaultFilter::Epic => entry.category == BadgeCategory::Epic,
+                            };
+                            if !cat_ok {
+                                return false;
+                            }
+                            if query.is_empty() {
+                                return true;
+                            }
+                            entry.title.to_ascii_lowercase().contains(&query)
+                                || entry.raw_category.to_ascii_lowercase().contains(&query)
+                                || entry.description.to_ascii_lowercase().contains(&query)
+                                || entry
+                                    .highlight
+                                    .as_deref()
+                                    .is_some_and(|h| h.to_ascii_lowercase().contains(&query))
+                        })
+                        .collect();
+
+                    if filtered.is_empty() {
+                        wrap_label(
+                            ui,
+                            RichText::new(s.bol_no_matching_badges)
+                                .size(11.5)
+                                .color(AqwPalette::TEXT_MUTED),
+                        );
+                    } else {
+                        for entry in filtered {
+                            let (status_txt, status_col) = match entry.status {
+                                BadgeClaimStatus::Unclaimed => {
+                                    (s.bol_unclaimed, AqwPalette::LATENCY_YELLOW)
+                                }
+                                BadgeClaimStatus::Claimed => {
+                                    (s.bol_claimed, AqwPalette::ONLINE_GREEN)
+                                }
+                                BadgeClaimStatus::BadgeOwned => {
+                                    (s.bol_badge_owned, AqwPalette::TEXT_SECONDARY)
+                                }
+                            };
+                            let border_col = if entry.status == BadgeClaimStatus::Unclaimed {
+                                AqwPalette::LATENCY_YELLOW
+                            } else {
+                                AqwPalette::BORDER_CTRL
+                            };
+                            let frame = egui::Frame::new()
+                                .fill(AqwPalette::BG_INPUT)
+                                .stroke(Stroke::new(1.0, border_col))
+                                .corner_radius(CornerRadius::same(3))
+                                .inner_margin(Margin::same(7));
+                            let target_w = (ui.available_width() - frame.total_margin().sum().x)
+                                .floor()
+                                .max(60.0);
+                            frame.show(ui, |ui| {
+                                ui.set_width(target_w);
+                                ui.set_max_width(target_w);
+                                ui.spacing_mut().item_spacing.y = 3.0;
+                                ui.horizontal_wrapped(|ui| {
+                                    pill(ui, status_txt, status_col);
+                                    ui.label(
+                                        RichText::new(&entry.title)
+                                            .size(11.5)
+                                            .strong()
+                                            .color(Color32::WHITE),
+                                    );
+                                    if !entry.raw_category.is_empty() {
+                                        pill(ui, &entry.raw_category, AqwPalette::TEXT_MUTED);
+                                    }
+                                });
+                                if let Some(hl) = &entry.highlight {
+                                    wrap_label(
+                                        ui,
+                                        RichText::new(hl).size(11.0).color(AqwPalette::GOLD_SOFT),
+                                    );
+                                } else if !entry.description.is_empty() {
+                                    wrap_label(
+                                        ui,
+                                        RichText::new(&entry.description)
+                                            .size(11.0)
+                                            .color(AqwPalette::TEXT_SECONDARY),
+                                    );
+                                }
+                                if let Some(matched) = &entry.matched_item {
+                                    wrap_label(
+                                        ui,
+                                        RichText::new(format!("Item: {matched}"))
+                                            .size(10.5)
+                                            .color(AqwPalette::ONLINE_GREEN),
+                                    );
+                                }
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing = vec2(5.0, 3.0);
+                                    if let Some(sid) = entry.recorded_shop_id
+                                        && aqw_secondary_btn(
+                                            ui,
+                                            &format!("{} #{sid}", s.btn_open_shop),
+                                            false,
+                                            20.0,
+                                        )
+                                        .clicked()
+                                    {
+                                        bot.spawn_flash_action(
+                                            "loadShop",
+                                            vec![FlashArg::from(sid as i32)],
+                                        );
+                                    }
+                                    if let Some(map) = &entry.map
+                                        && aqw_map_jump_btn(ui, map).clicked()
+                                    {
+                                        bot.spawn_flash_action(
+                                            "joinMap",
+                                            vec![
+                                                FlashArg::from(map.as_str()),
+                                                FlashArg::from("Enter"),
+                                                FlashArg::from("Spawn"),
+                                            ],
+                                        );
+                                    }
+                                    if entry.status != BadgeClaimStatus::Claimed
+                                        && aqw_secondary_btn(ui, s.btn_open_bol, false, 20.0)
+                                            .clicked()
+                                    {
+                                        actions::open_book_of_lore(ctx, bot, bridge);
+                                    }
+                                    if let Some(cat) = catalog.map(Arc::as_ref) {
+                                        if entry.manually_claimed {
+                                            if aqw_secondary_btn(
+                                                ui,
+                                                s.btn_unmark_claimed,
+                                                false,
+                                                20.0,
+                                            )
+                                            .clicked()
+                                            {
+                                                state.preferences.claimed_badges.retain(|b| {
+                                                    !b.eq_ignore_ascii_case(&entry.title)
+                                                });
+                                                bridge.recompute_with_preferences(
+                                                    cat,
+                                                    &state.preferences,
+                                                );
+                                            }
+                                        } else if entry.status != BadgeClaimStatus::Claimed
+                                            && aqw_secondary_btn(
+                                                ui,
+                                                s.btn_mark_claimed,
+                                                false,
+                                                20.0,
+                                            )
+                                            .clicked()
+                                        {
+                                            if !state
+                                                .preferences
+                                                .claimed_badges
+                                                .iter()
+                                                .any(|b| b.eq_ignore_ascii_case(&entry.title))
+                                            {
+                                                state
+                                                    .preferences
+                                                    .claimed_badges
+                                                    .push(entry.title.clone());
+                                            }
+                                            bridge.recompute_with_preferences(
+                                                cat,
+                                                &state.preferences,
+                                            );
+                                        }
+                                    }
+                                });
+                            });
+                        }
+                    }
+                }
+            });
+        }
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_bol_account_value(
+    ctx: &Context,
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    catalog: Option<&Arc<GameCatalog>>,
+    bridge: &FlashBridge,
+    data: &AccountAnalysis,
+    state: &PanelState,
+    wide: bool,
+    s: &Strings,
+    busy: bool,
+) {
+    let bol = &data.book_of_lore;
+
+    responsive_two_columns(ui, wide, |ui, col| {
+        if col == 0 {
+            // 1. Wheel of Doom -> WIoDA Tracker
+            section_header(ui, s.sec_wheel_of_doom);
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                let wod = &bol.wheel_of_doom;
+                ui.horizontal_wrapped(|ui| {
+                    pill(
+                        ui,
+                        &format!("{} / {} TP", wod.treasure_potions, wod.target),
+                        if wod.ready_for_wioda {
+                            AqwPalette::ONLINE_GREEN
+                        } else {
+                            AqwPalette::GOLD_SOFT
+                        },
+                    );
+                    ui.label(
+                        RichText::new(format!("{:.1}%", wod.percent))
+                            .size(11.5)
+                            .strong()
+                            .color(Color32::WHITE),
+                    );
+                    if aqw_map_jump_btn(ui, "doom").clicked() {
+                        bot.spawn_flash_action(
+                            "joinMap",
+                            vec![
+                                FlashArg::from("doom"),
+                                FlashArg::from("Enter"),
+                                FlashArg::from("Spawn"),
+                            ],
+                        );
+                    }
+                });
+                let frac = (wod.percent / 100.0).clamp(0.0, 1.0);
+                ui.add(
+                    egui::ProgressBar::new(frac)
+                        .fill(if wod.ready_for_wioda {
+                            AqwPalette::ONLINE_GREEN
+                        } else {
+                            AqwPalette::GOLD_SOFT
+                        })
+                        .desired_height(10.0),
+                );
+                if wod.ready_for_wioda {
+                    wrap_label(
+                        ui,
+                        RichText::new(s.bol_wioda_ready)
+                            .size(11.5)
+                            .color(AqwPalette::ONLINE_GREEN),
+                    );
+                } else {
+                    wrap_label(
+                        ui,
+                        RichText::new(format!("{} {}", wod.remaining, s.bol_wioda_remaining))
+                            .size(11.5)
+                            .color(AqwPalette::TEXT_SECONDARY),
+                    );
+                }
+            });
+
+            ui.add_space(6.0);
+
+            // 2. Free 1,500 AC/Year & Honourable Hero Tracker
+            section_header(ui, s.sec_free_ac_tracker);
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 5.0;
+                if bol.honourable_hero.badges_owned.is_empty() {
+                    wrap_label(
+                        ui,
+                        RichText::new(s.bol_honourable_none)
+                            .size(11.5)
+                            .color(AqwPalette::TEXT_SECONDARY),
+                    );
+                } else {
+                    ui.horizontal_wrapped(|ui| {
+                        pill(
+                            ui,
+                            &format!(
+                                "{} ({})",
+                                s.bol_honourable_owned,
+                                bol.honourable_hero.badges_owned.len()
+                            ),
+                            AqwPalette::ONLINE_GREEN,
+                        );
+                        if let Some(yr) = bol.honourable_hero.latest_year {
+                            pill(ui, &format!("Latest: {yr}"), AqwPalette::GOLD_SOFT);
+                        }
+                    });
+                }
+                for ev in &bol.honourable_hero.free_ac_calendar {
+                    aqw_inset_box(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            pill(ui, &format!("+{} ACs", ev.amount), AqwPalette::GOLD_SOFT);
+                            ui.label(
+                                RichText::new(&ev.event_name)
+                                    .size(11.5)
+                                    .strong()
+                                    .color(Color32::WHITE),
+                            );
+                        });
+                        wrap_label(
+                            ui,
+                            RichText::new(&ev.note)
+                                .size(11.0)
+                                .color(AqwPalette::TEXT_SECONDARY),
+                        );
+                    });
+                }
+            });
+
+            ui.add_space(6.0);
+
+            // 3. Membership & Total AC Milestones
+            section_header(ui, s.sec_member_ac_milestones);
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 5.0;
+                if bol.membership_ac_milestones.is_empty() {
+                    wrap_label(
+                        ui,
+                        RichText::new(s.bol_member_ac_empty)
+                            .size(11.5)
+                            .color(AqwPalette::TEXT_SECONDARY),
+                    );
+                    ui.add_enabled_ui(!busy, |ui| {
+                        if aqw_secondary_btn(ui, s.btn_load_charpage_badges, false, 22.0).clicked()
+                        {
+                            actions::force_refresh_badges(ctx, bot, catalog, bridge, state);
+                        }
+                    });
+                } else {
+                    for ms in &bol.membership_ac_milestones {
+                        aqw_inset_box(ui, |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                pill(ui, &ms.kind, AqwPalette::GOLD_SOFT);
+                                ui.label(
+                                    RichText::new(&ms.title)
+                                        .size(11.5)
+                                        .strong()
+                                        .color(Color32::WHITE),
+                                );
+                            });
+                            if !ms.description.is_empty() {
+                                wrap_label(
+                                    ui,
+                                    RichText::new(&ms.description)
+                                        .size(11.0)
+                                        .color(AqwPalette::TEXT_SECONDARY),
+                                );
+                            }
+                        });
+                    }
+                    if aqw_secondary_btn(ui, s.btn_open_bol, false, 22.0).clicked() {
+                        actions::open_book_of_lore(ctx, bot, bridge);
+                    }
+                }
+            });
+        } else {
+            // 4. Bonus Package Advisor ($9.95+)
+            section_header(ui, s.sec_bonus_packages);
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 5.0;
+                if let Some(next_pick) = &bol.recommended_bonus_package {
+                    aqw_inset_box(ui, |ui| {
+                        wrap_label(
+                            ui,
+                            RichText::new(format!("{}: {next_pick}", s.bol_bonus_next_pick))
+                                .size(11.5)
+                                .strong()
+                                .color(AqwPalette::GOLD_SOFT),
+                        );
+                    });
+                } else {
+                    wrap_label(
+                        ui,
+                        RichText::new(s.bol_bonus_all_top_owned)
+                            .size(11.5)
+                            .color(AqwPalette::ONLINE_GREEN),
+                    );
+                }
+
+                for pkg in &bol.bonus_packages {
+                    aqw_inset_box(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        ui.horizontal_wrapped(|ui| {
+                            pill(
+                                ui,
+                                &format!("Tier {}", pkg.tier),
+                                if pkg.tier == "S" {
+                                    AqwPalette::GOLD_SOFT
+                                } else {
+                                    AqwPalette::TEXT_SECONDARY
+                                },
+                            );
+                            pill(
+                                ui,
+                                if pkg.owned { s.bol_claimed } else { "PICK" },
+                                if pkg.owned {
+                                    AqwPalette::ONLINE_GREEN
+                                } else {
+                                    AqwPalette::LATENCY_YELLOW
+                                },
+                            );
+                            ui.label(
+                                RichText::new(&pkg.name)
+                                    .size(11.5)
+                                    .strong()
+                                    .color(Color32::WHITE),
+                            );
+                        });
+                        wrap_label(
+                            ui,
+                            RichText::new(format!("{} — {}", pkg.role, pkg.why))
+                                .size(11.0)
+                                .color(AqwPalette::TEXT_SECONDARY),
+                        );
+                        if let Some(matched) = &pkg.matched_by {
+                            wrap_label(
+                                ui,
+                                RichText::new(matched)
+                                    .size(10.5)
+                                    .color(AqwPalette::ONLINE_GREEN),
+                            );
+                        }
+                    });
+                }
+            });
+
+            ui.add_space(6.0);
+
+            // 5. Free Valencia Codes Checklist (/join museum)
+            section_header(ui, s.sec_valencia_codes);
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 5.0;
+                ui.horizontal_wrapped(|ui| {
+                    wrap_label(
+                        ui,
+                        RichText::new(s.bol_valencia_hint)
+                            .size(11.5)
+                            .color(AqwPalette::TEXT_SECONDARY),
+                    );
+                    if aqw_map_jump_btn(ui, "museum").clicked() {
+                        bot.spawn_flash_action(
+                            "joinMap",
+                            vec![
+                                FlashArg::from("museum"),
+                                FlashArg::from("Enter"),
+                                FlashArg::from("Spawn"),
+                            ],
+                        );
+                    }
+                });
+                for vc in &bol.valencia_codes {
+                    aqw_inset_box(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            pill(
+                                ui,
+                                if vc.owned {
+                                    s.bol_claimed
+                                } else {
+                                    s.bol_unclaimed
+                                },
+                                if vc.owned {
+                                    AqwPalette::ONLINE_GREEN
+                                } else {
+                                    AqwPalette::LATENCY_YELLOW
+                                },
+                            );
+                            ui.label(
+                                RichText::new(&vc.code)
+                                    .size(12.0)
+                                    .strong()
+                                    .monospace()
+                                    .color(AqwPalette::GOLD_SOFT),
+                            );
+                            if aqw_secondary_btn(ui, "Copy", false, 20.0).clicked() {
+                                ui.ctx().copy_text(vc.code.clone());
+                                bridge.push_toast(
+                                    ToastLevel::Info,
+                                    format!("Copied code: {}", vc.code),
+                                );
+                            }
+                        });
+                        wrap_label(
+                            ui,
+                            RichText::new(&vc.reward_hint)
+                                .size(11.0)
+                                .color(AqwPalette::TEXT_SECONDARY),
+                        );
+                    });
+                }
+            });
+        }
+    });
+}
+
+fn show_bol_ioda_advisor(
+    ui: &mut Ui,
+    report: &grimforge_core::AuditReport,
+    wide: bool,
+    s: &Strings,
+) {
+    responsive_two_columns(ui, wide, |ui, col| {
+        if col == 0 {
             section_header(ui, s.sec_ioda);
             aqw_card(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
@@ -1521,13 +2181,11 @@ fn show_book_of_lore_tab(
                         }
                     });
                 }
-
-                ui.label(
-                    RichText::new(s.sec_ioda_picks)
-                        .size(10.5)
-                        .strong()
-                        .color(AqwPalette::GOLD_SOFT),
-                );
+            });
+        } else {
+            section_header(ui, s.sec_ioda_picks);
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
                 if report.ioda_advice.filtered_picks.is_empty() {
                     wrap_label(
                         ui,
@@ -1619,17 +2277,66 @@ fn show_gaps_tab(
     output: &mut ShellOutput,
 ) {
     let report = &data.audit;
+    let missing_farmable_badges = data
+        .book_of_lore
+        .farmable_badges
+        .iter()
+        .filter(|b| !b.owned)
+        .count();
+    let badges_tab_lbl = if missing_farmable_badges > 0 {
+        format!("{} ({missing_farmable_badges})", s.goals_tab_badges)
+    } else {
+        s.goals_tab_badges.to_string()
+    };
+
+    aqw_tab_bar(
+        ui,
+        &[
+            (GoalsSubTab::Priorities, s.goals_tab_priorities),
+            (GoalsSubTab::FarmsAndPrereqs, s.goals_tab_farms),
+            (GoalsSubTab::Factions, s.goals_tab_factions),
+            (GoalsSubTab::Badges, badges_tab_lbl.as_str()),
+        ],
+        &mut state.goals_sub_tab,
+        24.0,
+    );
+    ui.add_space(6.0);
+
+    match state.goals_sub_tab {
+        GoalsSubTab::FarmsAndPrereqs => {
+            if let Some(cat) = catalog {
+                responsive_two_columns(ui, wide, |ui, col| {
+                    if col == 0 {
+                        show_hard_farm_calculator_section(ui, bot, cat, data, state, s);
+                    } else {
+                        show_prerequisite_tree_section(
+                            ui, bot, cat, bridge, data, state, s, output,
+                        );
+                    }
+                });
+            }
+            return;
+        }
+        GoalsSubTab::Factions => {
+            if let Some(cat) = catalog {
+                state.faction_roadmap_expanded = true;
+                show_faction_roadmap_section(ui, bot, cat, bridge, data, state, s);
+            }
+            return;
+        }
+        GoalsSubTab::Badges => {
+            show_farmable_badges_section(ui, bot, data, state, wide, s);
+            return;
+        }
+        GoalsSubTab::Priorities => {}
+    }
 
     responsive_two_columns(ui, wide, |ui, col| {
         if col == 0 {
             if let Some(cat) = catalog {
-                show_prerequisite_tree_section(ui, bot, cat, bridge, data, state, s, output);
+                show_next_best_bot_card(ui, bot, cat, bridge, data, state, s, output);
                 ui.add_space(6.0);
-                show_hard_farm_calculator_section(ui, bot, cat, data, state, s);
-                ui.add_space(6.0);
-                show_faction_roadmap_section(ui, bot, cat, bridge, data, state, s);
             }
-        } else {
             section_header(ui, s.sec_missing_classes);
             aqw_card(ui, |ui| {
                 if report.missing_core_classes.is_empty() {
@@ -1673,7 +2380,7 @@ fn show_gaps_tab(
                     }
                 }
             });
-
+        } else {
             section_header(ui, s.sec_account_tips);
             aqw_card(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
@@ -1804,6 +2511,122 @@ fn show_gaps_tab(
                     });
                 }
             });
+        }
+    });
+}
+
+fn show_farmable_badges_section(
+    ui: &mut Ui,
+    bot: &Arc<Bot>,
+    data: &AccountAnalysis,
+    state: &mut PanelState,
+    wide: bool,
+    s: &Strings,
+) {
+    let all = &data.book_of_lore.farmable_badges;
+    let total = all.len();
+    let owned_count = all.iter().filter(|b| b.owned).count();
+
+    section_header(ui, s.sec_farmable_badges);
+    aqw_card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        ui.horizontal_wrapped(|ui| {
+            pill(
+                ui,
+                &format!("{owned_count} / {total} Owned"),
+                if owned_count >= total && total > 0 {
+                    AqwPalette::ONLINE_GREEN
+                } else {
+                    AqwPalette::GOLD_SOFT
+                },
+            );
+            aqw_checkbox(
+                ui,
+                &mut state.farmable_badges_hide_owned,
+                s.lbl_hide_owned_badges,
+            );
+        });
+        wrap_label(
+            ui,
+            RichText::new(s.farmable_badges_intro)
+                .size(11.5)
+                .color(AqwPalette::TEXT_SECONDARY),
+        );
+    });
+
+    ui.add_space(6.0);
+
+    let groups: [(&str, &str); 3] = [
+        ("epic_hero", "EPIC HERO (ENDGAME)"),
+        ("core_story", "CORE & STORYLINE"),
+        ("forge_ultra", "FORGE & ULTRA"),
+    ];
+
+    responsive_two_columns(ui, wide, |ui, col| {
+        let slice = if col == 0 { &groups[..1] } else { &groups[1..] };
+        for &(cat_key, heading) in slice {
+            let items: Vec<_> = all
+                .iter()
+                .filter(|b| b.category == cat_key)
+                .filter(|b| !state.farmable_badges_hide_owned || !b.owned)
+                .collect();
+            if items.is_empty() {
+                continue;
+            }
+            section_header(ui, heading);
+            aqw_card(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 5.0;
+                for fb in items {
+                    aqw_inset_box(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        ui.horizontal_wrapped(|ui| {
+                            pill(
+                                ui,
+                                if fb.owned { "OWNED" } else { "MISSING" },
+                                if fb.owned {
+                                    AqwPalette::ONLINE_GREEN
+                                } else {
+                                    AqwPalette::LATENCY_YELLOW
+                                },
+                            );
+                            if fb.member_only {
+                                pill(ui, "Member", AqwPalette::GOLD_SOFT);
+                            }
+                            ui.label(
+                                RichText::new(&fb.title)
+                                    .size(12.0)
+                                    .strong()
+                                    .color(Color32::WHITE),
+                            );
+                            if !fb.owned && aqw_map_jump_btn(ui, &fb.map).clicked() {
+                                bot.spawn_flash_action(
+                                    "joinMap",
+                                    vec![
+                                        FlashArg::from(fb.map.as_str()),
+                                        FlashArg::from("Enter"),
+                                        FlashArg::from("Spawn"),
+                                    ],
+                                );
+                            }
+                        });
+                        wrap_label(
+                            ui,
+                            RichText::new(&fb.hint)
+                                .size(11.0)
+                                .color(AqwPalette::TEXT_SECONDARY),
+                        );
+                        if let Some(matched) = &fb.matched_by {
+                            wrap_label(
+                                ui,
+                                RichText::new(matched)
+                                    .size(10.5)
+                                    .color(AqwPalette::ONLINE_GREEN),
+                            );
+                        }
+                    });
+                }
+            });
+            ui.add_space(6.0);
         }
     });
 }

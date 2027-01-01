@@ -83,6 +83,7 @@ fn validates_and_compiles_every_embedded_mission_spec() {
                 .iter()
                 .filter_map(|x| x.as_str().map(ToOwned::to_owned))
                 .collect(),
+            char_page_badge_details: Vec::new(),
         },
     );
     let preferences = AccountPreferences::for_username("hero_alpha");

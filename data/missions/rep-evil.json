@@ -13,14 +13,14 @@
   "recommendedPreset": "rep",
   "minLevel": 20,
   "targetFaction": { "name": "Evil", "targetRank": 10 },
-  "map": "castleundead",
-  "cell": "Enter",
-  "pad": "Spawn",
+  "map": "swordhavenbridge",
+  "cell": "Bridge",
+  "pad": "Left",
   "quests": [364],
   "drops": [],
   "steps": [
-    { "type": "ensureMap", "map": "castleundead", "cell": "Enter", "pad": "Spawn" },
-    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureMap", "map": "swordhavenbridge", "cell": "Bridge", "pad": "Left" },
+    { "type": "ensureCell", "cell": "Bridge", "pad": "Left" },
     { "type": "kill", "monster": "*" }
   ]
 }

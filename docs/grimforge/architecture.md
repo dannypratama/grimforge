@@ -57,10 +57,13 @@ flowchart LR
 | **`catalog.rs`** | `embedded_catalog()`, `parse_game_catalog()` | Embeds and validates all curated `data/*.json` catalogs via `OnceLock`, checking referential integrity, prerequisite DAG acyclicity, and `verified: bool` provenance. |
 | **`telemetry.rs`** | `normalize_telemetry()`, `diff_snapshots()` | Coerces AQW Flash mixed boolean/numeric fields, parses `sMeta` boosts (filtering traps), maps `sES` slots, and computes deterministic snapshot diffs. |
 | **`enhancements.rs`** | `plan_enhancements()` | Evaluates all 4 Enhanceable Slots (`ar`, `Weapon`, `he`, `ba`), protects active Forge procs, selects Standard → Awe → Forge recipes per class/combat mode, and gates Auto-Enhance strictly on `verified: true`. |
-| **`loadout.rs`** | `solve_loadouts()` | Solves multiplicative `max(dmgAll) × max(racial)` boost stacks across Inventory + Bank with Pareto pruning, slot-economy packing, and AC-only protection policies. |
+| **`acronyms.rs`** | `embedded_acronyms()`, `matches_with_acronyms()` | Expands 137 curated AQW community shorthand aliases across lookup, hard-farms, and Codex search. |
+| **`book_of_lore.rs`** | `evaluate_book_of_lore()` | Pure Book of Lore & Account Value evaluator: Badge Vault (category/unclaimed matching), Wheel of Doom WIoDA tracker (`Treasure Potion / 1,000`), Bonus Package Advisor, Free 1,500 AC/yr & Honourable Hero tracker, Valencia Codes checklist, and Membership/AC milestones. |
+| **`swf_patch.rs`** | `patch_host_swf_title()` | Runtime in-place SWF constant-pool login title patcher (live AQW release title with gold `GrimForge` fallback). |
+| **`loadout.rs`** | `solve_loadouts()` | Full-5-Slot multi-objective solver (`Weapon`, `Armor`, `Helm`, `Cape`, `Pet`) maximizing multiplicative `max(dmgAll) × max(racial)` boost stacks across Inventory + Bank with Pareto pruning, slot-economy packing, and AC-only protection policies. |
 | **`auditor.rs`** | `audit_account()`, `render_audit_markdown()` | Estimates account age, audits Book of Lore Years Played milestones (6–15 years), enhancement gaps, missing meta classes, IoDA anti-regret picks, and Account-Aware Secrets. |
 | **`prerequisites.rs`** | `evaluate_prerequisites()` | Evaluates Endgame Tri-State Dependency Trees (`Satisfied`, `Missing`, `ManualCheck`) across levels, classes, items, reps, Legion, and story overrides. |
-| **`hard_farms.rs`** | `evaluate_hard_farms()`, `HardFarmFilter` | Hard-Farm Material Calculator (14 iconic recipes) summing Inv + Bank with OSS-05 Wiki suffix normalization and OSS-04 collection filters. |
+| **`hard_farms.rs`** | `evaluate_hard_farms()`, `HardFarmFilter` | Hard-Farm Material Calculator (32 iconic recipes) summing Inv + Bank with OSS-05 Wiki suffix normalization and OSS-04 collection filters. |
 | **`lookup.rs`** | `build_unified_lookup()`, `render_packet_preset()` | Merges verified shops, mission quests, curated advisory IDs, and live `ProtocolRecordLog` captures (`Live-Verified` vs `Advisory`) + safe `%xt%zm%` packet presets. |
 | **`updater.rs`** | `GRIMFORGE_RELEASE_VERSION`, `parse_github_release_json()`, `parse_sha256_for_asset()` | Single Source of Truth release version, semver comparison, and `SHA256SUMS.txt` verification parser for GitHub Releases. |
 | **`war_room.rs`** | `evaluate_ultra_consumables()`, `format_lfg_callout()` | Powers the Ultra War Room: 4-player comps, consumable stock status (`Ready`, `Low`, `InBank`, `Missing`), Scroll of Enrage warnings, and 1-click LFG callouts. |
@@ -68,7 +71,7 @@ flowchart LR
 | **`session.rs`** | `SessionMonitor`, `parse_live_packet_event()`, `evaluate_near_cap_alerts()` | AFK-aware live Gold/XP/Rep/Drop-rate telemetry, geometric CDF ETA calculations, and Gold/stack Near-Cap alerts (excluding Rank 10 classes & bank). |
 | **`protocol_recorder.rs`** | `ProtocolRecorderLog` | Parses live `world.shopinfo`, `world.questTree`, and `world.myAvatar.items` payloads to collect verified protocol IDs without guesswork. |
 | **`gbot.rs`** | `patch_gbot()`, `compile_mission_spec()`, `validate_gbot()`, `normalize_gbot()` | Strict `.gbot` validator & normalizer, idempotent `GRIMFORGE_PREFLIGHT` injection, class rotation patching, and declarative `MissionSpec` compilation. |
-| **`bot_pack.rs`** | `extract_bot_pack_metadata()`, `parse_conversion_report_csv()` | Extracts metadata, categories, quest IDs, runner notes, and completion tags from local/community `.gbot` packs without mutating source files. |
+| **`bot_pack.rs`** | `extract_bot_pack_metadata()`, `parse_conversion_report_csv()`, `BotPackManifest`, `evaluate_bot_pack_update()` | Extracts metadata, categories, quest IDs, runner notes, and completion tags from local/community `.gbot` packs, plus `GrimForge-Pack` (`bot-pack-latest`, 1,367 `.gbot` scripts) manifest parsing and update checks. |
 | **`bot_resolver.rs`** | `resolve_recommended_bots()` | Matches audit gaps and prerequisite nodes to curated `bot-links.json` or indexed local `.gbot` files (prioritizing quest IDs over map names). |
 | **`story_resume.rs`** | `prune_completed_story_segments()` | Safely prunes already-completed story quest segments while preserving external jump targets. |
 | **`relogin.rs`** | `ReloginGuard`, `build_relogin_server_tiers()` | Disconnect-only tiered Auto-Relogin planner (never fires while InGame or manually stopped). |
@@ -79,8 +82,9 @@ flowchart LR
 
 ## 3. Native UI Shell, Async Bridge & Runtime Guards (`grimforge_ui/src/`)
 
-- **`lib.rs` (`GrimForgeShell`) & `rail.rs`:** Desktop (`64px`) & collapsible notch-safe Android (`74dp`) Left Rail + per-panel Compact (`480px`) / Wide (`760px`) slide-over dock hosting all 8 panels (`Audit`, `Loadout`, `Party`, `Bot`, `Packets`, `Tools`, `Maid`, `Options`), Zen Mode (`Ctrl+F12`), live session packet interceptor (auto-unregistered on `Drop`), and zero-clone 60 FPS cached rendering.
-- **`release_checker.rs`:** Non-blocking 24h TTL GitHub Release update checker with SHA-256 verification and Left Rail badge indicator (notify-only).
+- **`lib.rs` (`GrimForgeShell`), `rail.rs` & `panels/mobile_quick.rs`:** Desktop (`64px`) & collapsible notch-safe Android (`74dp`) Left Rail + per-panel Compact (`480px`) / Wide (`760px`) slide-over dock hosting all 8 panels (`Audit`, `Loadout`, `Ultra & Party`, `Bot`, `Packets`, `Tools`, `Maid`, `Options`), Android-exclusive **Quick Command Deck** (`RailPanel::Quick`), Zen Mode (`Ctrl+F12`), live session packet interceptor (auto-unregistered on `Drop`), and zero-clone 60 FPS cached rendering.
+- **`release_checker.rs`:** Non-blocking 24h TTL GitHub Release update checker with SHA-256 verification and Left Rail badge indicator (Desktop notify-only + Android verified in-app APK updater for signed zero-uninstall updates).
+- **`bot_pack_downloader.rs` & `host_swf.rs`:** Non-blocking `GrimForge-Pack` manifest check, streaming zip download with progress, SHA-256 verification, safe zip-slip-guarded atomic extraction (1,367 `.gbot` scripts), and runtime SWF login title patch loader.
 - **`bridge.rs` (`FlashBridge`):**
   - One dedicated `grimforge-worker` thread per account tab with `generation` cancellation, RAII `BusyGuard` / `WorkerSlotGuard`, non-blocking `Drop`, and `wait_until` polling.
   - Hardened blocking HTTP client (`timeout(6s)`, `Policy::limited(5)`, versioned User-Agent, `2 MiB` response body cap) for optional Artix Calendar and CharPage badge fetches.
@@ -89,7 +93,7 @@ flowchart LR
 - **`storage.rs` (`StorageRoot`) & `bot_pack_index.rs`:**
   - Per-account isolation under `%APPDATA%/GrimForge/accounts/<sanitized>_<8hex>/` (never committed to Git).
   - All disk writes (`preferences.json`, `last_snapshot.json.gz`, 12h CharPage & Calendar caches, `bot_recovery.json`, `bot_pack_index.json`, and Markdown exports) use atomic `tempfile::NamedTempFile::new_in(parent)` + `persist()` so Windows overwrites never fail or leave corrupt files.
-- **`theme.rs`, `brand.rs`, `i18n.rs`, `panels/`:** Authentic AQW obsidian/gold/crimson widgets (`aqw_primary_btn`, `aqw_secondary_btn`, `aqw_pill`, `responsive_two_columns`, pixel-measured `kv_row`), `OnceLock` `BlackChancery` font loader, embedded brand artwork, complete `en-US` / `id-ID` localization, and 8 modular panels + inline Codex guide.
+- **`theme.rs`, `brand.rs`, `i18n.rs`, `panels/`:** Authentic AQW obsidian/gold/crimson widgets (`aqw_primary_btn`, `aqw_secondary_btn`, `aqw_pill`, `responsive_two_columns`, pixel-measured `kv_row`), `OnceLock` `BlackChancery` font loader, embedded brand artwork, complete `en-US` / `id-ID` localization, and 8 modular panels + Android Quick Command Deck + inline 14-chapter categorized Codex.
 
 ---
 
@@ -124,7 +128,9 @@ All catalog files carry explicit provenance metadata (`source`, `verified`, `ver
 | `data/secrets.json` | Account-Aware Secrets & high-ROI shortcuts with declarative ownership predicates |
 | `data/ioda-picks.json` | IoDA anti-regret rules & curated high-ROI picks filtered against owned items |
 | `data/prerequisites.json` | Tri-State Endgame Dependency Trees (Forge, Endgame Classes, +51% Weapons, Ultras) |
-| `data/hard-farms.json` | 14 iconic AQW hard-farm & merge material recipes (`OSS-03`/`04`) |
+| `data/acronyms.json` | 137 AQW community shorthand aliases for lookup, hard-farms, and Codex search |
+| `data/book-of-lore.json` | 28 badge claim mappings, 27 farmable badges, 4 Bonus Package picks, 5 Valencia Codes, and 3 Free AC calendar events |
+| `data/hard-farms.json` | 32 iconic AQW hard-farm & merge material recipes (`OSS-03`/`04`) |
 | `data/lookup-index.json` & `data/packet-presets.json` | Curated Quest/Shop advisory lookup index (`OSS-19`) and safe QoL/crafting packet presets (`OSS-20`) |
 | `data/ultras.json` | Ultra Boss War Room 4-player comps, consumable requirements, and taunt rotation charts |
 | `data/dailies-weeklies.json` | Actionable daily/weekly checklists and one-click mission links |

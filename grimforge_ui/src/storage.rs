@@ -10,7 +10,7 @@ use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use grimforge_core::{
-    AccountPreferences, ActiveServerBoosts, BotPackManifest, GitHubReleaseSummary,
+    AccountPreferences, ActiveServerBoosts, BotPackManifest, CharPageBadge, GitHubReleaseSummary,
     NormalizedSnapshot,
 };
 use serde::{Deserialize, Serialize};
@@ -51,6 +51,8 @@ pub struct CharPageCacheEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ccid: Option<i64>,
     pub badges: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub badge_details: Vec<CharPageBadge>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -436,12 +438,24 @@ impl StorageRoot {
         badges: Vec<String>,
         fetched_at: DateTime<Utc>,
     ) -> Result<PathBuf, String> {
+        self.save_charpage_cache_with_details(username, ccid, badges, Vec::new(), fetched_at)
+    }
+
+    pub fn save_charpage_cache_with_details(
+        &self,
+        username: &str,
+        ccid: Option<i64>,
+        badges: Vec<String>,
+        badge_details: Vec<CharPageBadge>,
+        fetched_at: DateTime<Utc>,
+    ) -> Result<PathBuf, String> {
         let path = self.charpage_cache_path(username);
         let entry = CharPageCacheEntry {
             schema_version: STORAGE_SCHEMA_VERSION,
             fetched_at: fetched_at.to_rfc3339(),
             ccid,
             badges,
+            badge_details,
         };
         let bytes = serde_json::to_vec_pretty(&entry)
             .map_err(|e| format!("Failed to serialize CharPage cache: {e}"))?;
@@ -803,6 +817,7 @@ mod tests {
             &NormalizeOptions {
                 captured_at: "2026-12-15T00:00:00Z".to_string(),
                 char_page_badges: vec!["Blade of Awe".to_string()],
+                char_page_badge_details: Vec::new(),
             },
         );
         storage.save_last_snapshot("Hero Alpha", &snap).unwrap();

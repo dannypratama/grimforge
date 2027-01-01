@@ -57,12 +57,60 @@
       "priority": "critical"
     },
     {
+      "years": 12,
+      "badgeName": "12 Years Played",
+      "rewards": ["TimeWalker / 12-Year Badge Shop"],
+      "checkAnyItem": ["TimeWalker", "Timewalker", "12th Birthday", "ChronoLord", "TimeWalker's Blade"],
+      "highlight": "12-Year veteran badge shop (0 AC collector set)",
+      "priority": "low"
+    },
+    {
+      "years": 13,
+      "badgeName": "13 Years Played",
+      "rewards": ["13-Year Badge Shop (0 AC Veteran Set)"],
+      "checkAnyItem": ["13th Birthday", "Shadowed", "Darkovian", "Thirteenth", "Golden 13th"],
+      "highlight": "13-Year veteran badge shop (0 AC collector set & bankable gear)",
+      "priority": "low"
+    },
+    {
+      "years": 14,
+      "badgeName": "14 Years Played",
+      "rewards": ["Prime Chaos Dragon of Time Set"],
+      "checkAnyItem": ["Prime Chaos Dragon of Time", "Prime Chaos Dragon", "Chaos Dragon of Time"],
+      "highlight": "14-Year veteran badge shop (Prime Chaos Dragon of Time set)",
+      "priority": "low"
+    },
+    {
       "years": 15,
       "badgeName": "15 Years Played",
       "rewards": ["Milestone IoDA (+1 Bonus IoDA on first 6 redemptions)"],
       "checkAnyItem": ["Epic Item of Digital Awesomeness", "Bonus Item of Digital Awesomeness", "Golden Item of Digital Awesomeness", "Platinum Item of Digital Awesomeness", "Malignant DoomKnight", "Malignant Doomknight", "Gift Twilly"],
       "highlight": "Free Milestone IoDA + Bonus IoDA - check IoDA anti-regret guide first!",
       "priority": "critical"
+    },
+    {
+      "years": 16,
+      "badgeName": "16 Years Played",
+      "rewards": ["16-Year Badge Shop (0 AC Veteran Set)"],
+      "checkAnyItem": ["16th Birthday", "16 Years Played"],
+      "highlight": "16-Year veteran Book of Lore achievement shop (0 AC items)",
+      "priority": "low"
+    },
+    {
+      "years": 17,
+      "badgeName": "17 Years Played",
+      "rewards": ["17-Year Badge Shop (0 AC Veteran Set)"],
+      "checkAnyItem": ["17th Birthday", "17 Years Played"],
+      "highlight": "17-Year veteran Book of Lore achievement shop (0 AC items)",
+      "priority": "low"
+    },
+    {
+      "years": 18,
+      "badgeName": "18 Years Played",
+      "rewards": ["18-Year Badge Shop (0 AC Veteran Set)"],
+      "checkAnyItem": ["18th Birthday", "18 Years Played"],
+      "highlight": "18-Year veteran Book of Lore achievement shop (0 AC items)",
+      "priority": "low"
     }
   ],
   "upholderBadgeYears": {

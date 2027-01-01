@@ -398,7 +398,9 @@ impl TravelsWindow {
                         format!("strQuests{i}")
                     };
                     let path = format!("world.myAvatar.objData.{key}");
-                    if let Ok(raw) = flash.call_str("getGameObject", &[FlashArg::from(path.as_str())]) {
+                    if let Ok(raw) =
+                        flash.call_str("getGameObject", &[FlashArg::from(path.as_str())])
+                    {
                         let cur = raw.trim().trim_matches('"');
                         if !cur.is_empty() && cur != "null" && cur != "undefined" {
                             let zs = "Z".repeat(cur.len());
@@ -461,30 +463,28 @@ impl TravelsWindow {
                     ui.spacing_mut().item_spacing.x = spacing;
                     for &t in TravelTab::ALL {
                         let active = self.tab == t;
-                        let btn = egui::Button::new(
-                            RichText::new(t.label())
-                                .size(11.5)
-                                .strong()
-                                .color(if active {
+                        let btn =
+                            egui::Button::new(RichText::new(t.label()).size(11.5).strong().color(
+                                if active {
                                     Color32::WHITE
                                 } else {
                                     theme::Palette::TEXT_MUTED
-                                }),
-                        )
-                        .fill(if active {
-                            theme::Palette::ACCENT_SELECT
-                        } else {
-                            theme::Palette::BG_SURFACE
-                        })
-                        .stroke(egui::Stroke::new(
-                            1.0,
-                            if active {
-                                theme::Palette::BORDER_FOCUS
+                                },
+                            ))
+                            .fill(if active {
+                                theme::Palette::ACCENT_SELECT
                             } else {
-                                theme::Palette::BORDER_SUBTLE
-                            },
-                        ))
-                        .corner_radius(egui::CornerRadius::same(4));
+                                theme::Palette::BG_SURFACE
+                            })
+                            .stroke(egui::Stroke::new(
+                                1.0,
+                                if active {
+                                    theme::Palette::BORDER_FOCUS
+                                } else {
+                                    theme::Palette::BORDER_SUBTLE
+                                },
+                            ))
+                            .corner_radius(egui::CornerRadius::same(4));
                         if ui.add_sized([tab_w, 22.0], btn).clicked() {
                             self.tab = t;
                         }
@@ -558,40 +558,45 @@ impl TravelsWindow {
                     theme::card(ui, title, |ui| {
                         // Row 1: Preset Name + Fill from Current location
                         ui.horizontal(|ui| {
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui
-                                    .add_sized([56.0, 20.0], egui::Button::new("Current"))
-                                    .on_hover_text("Fill Map, Cell, and Pad from current location")
-                                    .clicked()
-                                {
-                                    let snap = self.bot.player_snapshot();
-                                    if !snap.map.is_empty() {
-                                        self.draft_map = snap.map.clone();
-                                        if self.draft_name.trim().is_empty() {
-                                            self.draft_name = format!(
-                                                "{} ({})",
-                                                snap.map,
-                                                if snap.cell.is_empty() {
-                                                    "Enter"
-                                                } else {
-                                                    snap.cell.as_str()
-                                                }
-                                            );
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui
+                                        .add_sized([56.0, 20.0], egui::Button::new("Current"))
+                                        .on_hover_text(
+                                            "Fill Map, Cell, and Pad from current location",
+                                        )
+                                        .clicked()
+                                    {
+                                        let snap = self.bot.player_snapshot();
+                                        if !snap.map.is_empty() {
+                                            self.draft_map = snap.map.clone();
+                                            if self.draft_name.trim().is_empty() {
+                                                self.draft_name = format!(
+                                                    "{} ({})",
+                                                    snap.map,
+                                                    if snap.cell.is_empty() {
+                                                        "Enter"
+                                                    } else {
+                                                        snap.cell.as_str()
+                                                    }
+                                                );
+                                            }
+                                        }
+                                        if !snap.cell.is_empty() {
+                                            self.draft_cell = snap.cell;
+                                        }
+                                        if !snap.pad.is_empty() {
+                                            self.draft_pad = snap.pad;
                                         }
                                     }
-                                    if !snap.cell.is_empty() {
-                                        self.draft_cell = snap.cell;
-                                    }
-                                    if !snap.pad.is_empty() {
-                                        self.draft_pad = snap.pad;
-                                    }
-                                }
-                                ui.add(
-                                    TextEdit::singleline(&mut self.draft_name)
-                                        .hint_text("Preset name")
-                                        .desired_width(f32::INFINITY),
-                                );
-                            });
+                                    ui.add(
+                                        TextEdit::singleline(&mut self.draft_name)
+                                            .hint_text("Preset name")
+                                            .desired_width(f32::INFINITY),
+                                    );
+                                },
+                            );
                         });
 
                         // Row 2: Map | Cell | Pad
@@ -742,8 +747,8 @@ impl TravelsWindow {
                                                                     RichText::new(sub)
                                                                         .size(10.0)
                                                                         .color(
-                                                                            theme::Palette::TEXT_MUTED,
-                                                                        ),
+                                                                        theme::Palette::TEXT_MUTED,
+                                                                    ),
                                                                 )
                                                                 .truncate()
                                                                 .selectable(false)
@@ -834,7 +839,10 @@ impl TravelsWindow {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let has_pkt = !pkt_view.is_empty();
                     if ui
-                        .add_enabled(has_pkt, egui::Button::new("Copy").min_size(egui::vec2(52.0, 21.0)))
+                        .add_enabled(
+                            has_pkt,
+                            egui::Button::new("Copy").min_size(egui::vec2(52.0, 21.0)),
+                        )
                         .clicked()
                     {
                         ui.ctx().copy_text(pkt_view.clone());
@@ -866,7 +874,11 @@ impl TravelsWindow {
                 .add_enabled_ui(!is_busy, |ui| {
                     theme::primary_button(
                         ui,
-                        if is_busy { "Working..." } else { "Bypass All Storylines" },
+                        if is_busy {
+                            "Working..."
+                        } else {
+                            "Bypass All Storylines"
+                        },
                         [ui.available_width(), 24.0],
                     )
                 })
@@ -992,7 +1004,11 @@ fn parse_presets_json(raw: &str) -> Option<Vec<TravelPreset>> {
             out.push(TravelPreset {
                 name: if name.is_empty() { map.clone() } else { name },
                 map,
-                cell: if cell.is_empty() { "Enter".into() } else { cell },
+                cell: if cell.is_empty() {
+                    "Enter".into()
+                } else {
+                    cell
+                },
                 pad: if pad.is_empty() { "Spawn".into() } else { pad },
             });
         }

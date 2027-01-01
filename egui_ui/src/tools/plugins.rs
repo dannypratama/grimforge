@@ -396,7 +396,16 @@ fn render_nodes(
                 on_reorder,
                 items,
             } => {
-                render_list_node(ui, bot, plugin_id, id, *height, on_reorder.as_deref(), items, values);
+                render_list_node(
+                    ui,
+                    bot,
+                    plugin_id,
+                    id,
+                    *height,
+                    on_reorder.as_deref(),
+                    items,
+                    values,
+                );
             }
             UiNode::Label {
                 text,

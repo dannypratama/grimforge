@@ -164,6 +164,17 @@ pub struct NormalizedFaction {
     pub rep: i64,
 }
 
+/// Rich metadata for a single badge fetched from `CharPage/Badges?ccid={id}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CharPageBadge {
+    pub title: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub description: String,
+}
+
 /// Dated, cleaned snapshot of a single account's progression state.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -178,6 +189,8 @@ pub struct NormalizedSnapshot {
     pub is_member: Option<bool>,
     pub created_at: Option<String>,
     pub char_page_badges: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub char_page_badge_details: Vec<CharPageBadge>,
     pub missing_sources: Vec<TelemetrySource>,
     pub items: Vec<NormalizedItem>,
     pub factions: Vec<NormalizedFaction>,
@@ -313,6 +326,9 @@ pub struct AccountPreferences {
     /// Years-Played Book of Lore milestones explicitly marked as claimed by the player.
     #[serde(default)]
     pub claimed_milestones: Vec<u16>,
+    /// Book of Lore badge titles explicitly marked as claimed by the player.
+    #[serde(default)]
+    pub claimed_badges: Vec<String>,
     /// Optional explicit override for Undead Legion membership detection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub legion_member_override: Option<bool>,
@@ -345,6 +361,7 @@ impl AccountPreferences {
             loadout_policy: LoadoutPolicy::default(),
             quickstart_dismissed: false,
             claimed_milestones: Vec::new(),
+            claimed_badges: Vec::new(),
             legion_member_override: None,
             fetch_live_server_boosts: true,
             completed_stories: Vec::new(),

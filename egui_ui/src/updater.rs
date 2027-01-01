@@ -1,7 +1,10 @@
 //! Shared in-app GitHub Release update confirmation dialog & About update section.
 
 use crate::theme::{self, Palette};
-use egui::{Align2, Color32, Context, CornerRadius, Margin, OpenUrl, Order, RichText, ScrollArea, Stroke, Ui};
+use egui::{
+    Align2, Color32, Context, CornerRadius, Margin, OpenUrl, Order, RichText, ScrollArea, Stroke,
+    Ui,
+};
 use grimlite_bot::updater::{AppFlavor, AppUpdater, GITHUB_RELEASES_PAGE, UpdateStatus};
 use std::time::Duration;
 
@@ -221,11 +224,17 @@ pub fn show_update_dialog(ctx: &Context, updater: &AppUpdater) {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        if ui.add_sized([68.0, 24.0], egui::Button::new("Later")).clicked() {
+                                        if ui
+                                            .add_sized([68.0, 24.0], egui::Button::new("Later"))
+                                            .clicked()
+                                        {
                                             updater.dismiss();
                                         }
                                         if ui
-                                            .add_sized([92.0, 24.0], egui::Button::new("Skip Version"))
+                                            .add_sized(
+                                                [92.0, 24.0],
+                                                egui::Button::new("Skip Version"),
+                                            )
                                             .clicked()
                                         {
                                             updater.skip_version(&info.version);
@@ -261,9 +270,11 @@ pub fn show_update_dialog(ctx: &Context, updater: &AppUpdater) {
                             );
                             ui.add_space(6.0);
                             ui.label(
-                                RichText::new("Please wait while the update package is downloaded.")
-                                    .small()
-                                    .color(Palette::TEXT_MUTED),
+                                RichText::new(
+                                    "Please wait while the update package is downloaded.",
+                                )
+                                .small()
+                                .color(Palette::TEXT_MUTED),
                             );
                         }
                         UpdateStatus::Installing | UpdateStatus::ReadyToRestart => {
@@ -313,11 +324,7 @@ pub fn show_update_dialog(ctx: &Context, updater: &AppUpdater) {
                                     .color(Palette::DANGER),
                             );
                             ui.add_space(6.0);
-                            ui.label(
-                                RichText::new(message)
-                                    .small()
-                                    .color(Palette::TEXT_PRIMARY),
-                            );
+                            ui.label(RichText::new(message).small().color(Palette::TEXT_PRIMARY));
                             ui.add_space(10.0);
                             ui.horizontal(|ui| {
                                 if theme::primary_button(ui, "Open Releases Page", [132.0, 24.0])
@@ -329,7 +336,10 @@ pub fn show_update_dialog(ctx: &Context, updater: &AppUpdater) {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        if ui.add_sized([68.0, 24.0], egui::Button::new("Close")).clicked() {
+                                        if ui
+                                            .add_sized([68.0, 24.0], egui::Button::new("Close"))
+                                            .clicked()
+                                        {
                                             updater.dismiss();
                                         }
                                     },

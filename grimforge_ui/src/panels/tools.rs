@@ -458,6 +458,7 @@ pub fn show(
                 ToolsSubTab::SmartCombat,
                 ToolsSubTab::Plugins,
                 ToolsSubTab::Hotkeys,
+                #[cfg(target_os = "android")]
                 ToolsSubTab::FloatingKeys,
             ],
         ),

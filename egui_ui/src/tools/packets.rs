@@ -859,7 +859,9 @@ impl PacketsWindows {
                                         crate::theme::list_row(ui, idx, false, 0, |ui| {
                                             ui.horizontal(|ui| {
                                                 let mut enabled = rule.enabled;
-                                                if crate::theme::checkbox(ui, &mut enabled, "").changed() {
+                                                if crate::theme::checkbox(ui, &mut enabled, "")
+                                                    .changed()
+                                                {
                                                     self.bot.tamper.set_enabled(rule.id, enabled);
                                                 }
                                                 ui.label(

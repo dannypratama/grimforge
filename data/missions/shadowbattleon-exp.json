@@ -13,13 +13,13 @@
   "recommendedPreset": "exp_cp",
   "minLevel": 50,
   "map": "shadowbattleon",
-  "cell": "Enter",
-  "pad": "Spawn",
+  "cell": "r11",
+  "pad": "Left",
   "quests": [9421, 9422, 9426],
   "drops": ["A Whisper"],
   "steps": [
-    { "type": "ensureMap", "map": "shadowbattleon", "cell": "Enter", "pad": "Spawn" },
-    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureMap", "map": "shadowbattleon", "cell": "r11", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r11", "pad": "Left" },
     { "type": "kill", "monster": "*" }
   ]
 }

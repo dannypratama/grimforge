@@ -15,13 +15,13 @@
   "minLevel": 45,
   "targetItems": ["Blinding Light of Destiny"],
   "map": "battleunderb",
-  "cell": "Enter",
-  "pad": "Spawn",
+  "cell": "r2",
+  "pad": "Left",
   "quests": [2082, 2083],
   "drops": ["Bone Dust", "Undead Essence", "Undead Energy"],
   "steps": [
-    { "type": "ensureMap", "map": "battleunderb", "cell": "Enter", "pad": "Spawn" },
-    { "type": "ensureCell", "cell": "Enter", "pad": "Spawn" },
+    { "type": "ensureMap", "map": "battleunderb", "cell": "r2", "pad": "Left" },
+    { "type": "ensureCell", "cell": "r2", "pad": "Left" },
     { "type": "kill", "monster": "*" }
   ]
 }

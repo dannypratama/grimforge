@@ -801,7 +801,13 @@ pub fn segmented_options(
 
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        painter.rect(rect, CornerRadius::same(3), Palette::BG_INPUT, Stroke::new(1.0, Palette::BORDER_CONTROL), egui::StrokeKind::Inside);
+        painter.rect(
+            rect,
+            CornerRadius::same(3),
+            Palette::BG_INPUT,
+            Stroke::new(1.0, Palette::BORDER_CONTROL),
+            egui::StrokeKind::Inside,
+        );
 
         let seg_w = rect.width() / count as f32;
         let seg_rect = |i: usize| -> egui::Rect {
@@ -815,7 +821,13 @@ pub fn segmented_options(
         };
 
         let active_rect = seg_rect(*selected).shrink(1.5);
-        painter.rect(active_rect, CornerRadius::same(2), Palette::ACCENT_SELECT, Stroke::new(1.0, Palette::GOLD), egui::StrokeKind::Inside);
+        painter.rect(
+            active_rect,
+            CornerRadius::same(2),
+            Palette::ACCENT_SELECT,
+            Stroke::new(1.0, Palette::GOLD),
+            egui::StrokeKind::Inside,
+        );
 
         let font = egui::FontId::proportional(11.5);
         for (i, label) in options.iter().enumerate() {
@@ -1603,7 +1615,11 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, text: impl Into<WidgetText>) ->
 
         let border = Stroke::new(
             1.5,
-            if hovered { Palette::GOLD_BRIGHT } else { Palette::GOLD },
+            if hovered {
+                Palette::GOLD_BRIGHT
+            } else {
+                Palette::GOLD
+            },
         );
 
         painter.rect(
@@ -1617,9 +1633,18 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, text: impl Into<WidgetText>) ->
         // Crisp white checkmark when checked
         if t > 0.05 {
             let check_color = Palette::GOLD_SOFT.gamma_multiply(if enabled { t } else { t * 0.5 });
-            let p1 = egui::pos2(box_rect.left() + box_size * 0.24, box_rect.top() + box_size * 0.53);
-            let p2 = egui::pos2(box_rect.left() + box_size * 0.43, box_rect.top() + box_size * 0.72);
-            let p3 = egui::pos2(box_rect.left() + box_size * 0.77, box_rect.top() + box_size * 0.30);
+            let p1 = egui::pos2(
+                box_rect.left() + box_size * 0.24,
+                box_rect.top() + box_size * 0.53,
+            );
+            let p2 = egui::pos2(
+                box_rect.left() + box_size * 0.43,
+                box_rect.top() + box_size * 0.72,
+            );
+            let p3 = egui::pos2(
+                box_rect.left() + box_size * 0.77,
+                box_rect.top() + box_size * 0.30,
+            );
             painter.add(egui::Shape::line(
                 vec![p1, p2, p3],
                 Stroke::new(1.8, check_color),

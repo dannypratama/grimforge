@@ -254,6 +254,7 @@ fn self_audit_all_26_builtin_missions_compile_normalize_and_pass_v2() {
         &NormalizeOptions {
             captured_at: v["capturedAt"].as_str().unwrap().to_string(),
             char_page_badges: vec![],
+            char_page_badge_details: Vec::new(),
         },
     );
     let prefs = AccountPreferences::for_username(bundle.username);

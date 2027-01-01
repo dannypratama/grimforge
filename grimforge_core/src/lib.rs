@@ -5,6 +5,7 @@
 pub mod acronyms;
 pub mod ai_bridge;
 pub mod auditor;
+pub mod book_of_lore;
 pub mod bot_pack;
 pub mod bot_resolver;
 pub mod catalog;
@@ -61,6 +62,14 @@ pub use auditor::{
     AccountCounts, ApplicableSecret, AuditInput, AuditReport, DynamicTip, IodaAdvice,
     IodaPickSummary, MissingCoreClass, OwnedMetaClass, TipAction, UnclaimedMilestone, YearsSource,
     audit_account, render_audit_markdown,
+};
+pub use book_of_lore::{
+    BadgeCategory, BadgeClaimStatus, BadgeMappingEntry, BadgeVaultEntry, BonusPackageAdviceEntry,
+    BonusPackageStatus, BookOfLoreCatalog, BookOfLoreReport, FarmableBadgeEntry,
+    FarmableBadgeStatus, FreeAcEventEntry, HonourableHeroSummary, MembershipAcMilestone,
+    ValenciaCodeEntry, ValenciaCodeStatus, WIODA_TREASURE_POTION_TARGET, WheelOfDoomProgress,
+    classify_badge_category, classify_badge_category_with_desc, embedded_book_of_lore,
+    evaluate_book_of_lore,
 };
 pub use bot_pack::{
     BotPackEntry, BotPackManifest, BotPackSearchFilter, BotPackStatusFilter, BotPackUpdateDecision,
@@ -149,10 +158,10 @@ pub use synergy::{
 };
 pub use telemetry::{NormalizeOptions, RawTelemetryBundle, diff_snapshots, normalize_telemetry};
 pub use types::{
-    AccountPreferences, BoostCategory, BoostMap, CombatMode, CombatRole, ENHANCEABLE_SLOTS,
-    EnhanceableSlot, EnhancementOverride, EquipmentSlot, ItemLocation, LoadoutPolicy, MonsterRace,
-    NormalizedFaction, NormalizedItem, NormalizedSnapshot, Priority, RoleClassPreferences,
-    SnapshotDiff, TelemetrySource,
+    AccountPreferences, BoostCategory, BoostMap, CharPageBadge, CombatMode, CombatRole,
+    ENHANCEABLE_SLOTS, EnhanceableSlot, EnhancementOverride, EquipmentSlot, ItemLocation,
+    LoadoutPolicy, MonsterRace, NormalizedFaction, NormalizedItem, NormalizedSnapshot, Priority,
+    RoleClassPreferences, SnapshotDiff, TelemetrySource,
 };
 pub use updater::{
     GRIMFORGE_RELEASE_VERSION, GRIMFORGE_RELEASES_API, GRIMFORGE_RELEASES_PAGE,

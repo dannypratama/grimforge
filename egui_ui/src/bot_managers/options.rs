@@ -56,8 +56,8 @@ impl BotManagerWindow {
                 }
                 ui.horizontal(|ui| {
                     ui.label("Delay");
-                    dirty |= theme::num_input(ui, &mut cfg.relog_delay, 1000..=20_000, 62.0)
-                        .changed();
+                    dirty |=
+                        theme::num_input(ui, &mut cfg.relog_delay, 1000..=20_000, 62.0).changed();
                     ui.label("ms");
                 });
             });
@@ -104,12 +104,8 @@ impl BotManagerWindow {
                         }
 
                         let cb_w = (ui.available_width() - spacing * 0.5).floor().max(40.0);
-                        let resp = theme::dropdown(
-                            ui,
-                            "bot_opt_boost_cb",
-                            selected_label,
-                            cb_w,
-                            |ui| {
+                        let resp =
+                            theme::dropdown(ui, "bot_opt_boost_cb", selected_label, cb_w, |ui| {
                                 if available_boosts.is_empty() {
                                     ui.label(
                                         RichText::new("Click ↻ to load inventory boosts")
@@ -124,8 +120,7 @@ impl BotManagerWindow {
                                         &item.name,
                                     );
                                 }
-                            },
-                        );
+                            });
                         if available_boosts.get(self.boost_selected_idx).is_some() {
                             resp.response.clone().on_hover_text(selected_label);
                         }
@@ -158,8 +153,11 @@ impl BotManagerWindow {
                                     ui.add_sized(
                                         [row_w, 18.0],
                                         egui::Label::new(
-                                            RichText::new(format!("• {} ({})", boost.name, boost.id))
-                                                .small(),
+                                            RichText::new(format!(
+                                                "• {} ({})",
+                                                boost.name, boost.id
+                                            ))
+                                            .small(),
                                         )
                                         .truncate(),
                                     );
@@ -210,8 +208,9 @@ impl BotManagerWindow {
                 });
                 ui.add_space(3.0);
                 ui.separator();
-                dirty |= crate::theme::checkbox(ui, &mut cfg.restart_upon_death, "Restart upon death")
-                    .changed();
+                dirty |=
+                    crate::theme::checkbox(ui, &mut cfg.restart_upon_death, "Restart upon death")
+                        .changed();
                 dirty |= crate::theme::checkbox(ui, &mut cfg.restart_on_afk, "Restart bot on AFK")
                     .changed();
                 dirty |= crate::theme::checkbox(
@@ -224,20 +223,27 @@ impl BotManagerWindow {
 
             // Column 2: Game Options (unified with standalone Game Options window via `bot.options`)
             group_box(&mut cols[1], "Game Options", |ui| {
-                let c1 = crate::theme::checkbox(ui, &mut cfg.infinite_attack_range, "Infinite attack range")
-                    .changed();
+                let c1 = crate::theme::checkbox(
+                    ui,
+                    &mut cfg.infinite_attack_range,
+                    "Infinite attack range",
+                )
+                .changed();
                 let c2 = crate::theme::checkbox(ui, &mut cfg.provoke_monsters, "Provoke monsters")
                     .changed();
-                let c3 = crate::theme::checkbox(ui, &mut cfg.enemy_magnet, "Enemy magnet").changed();
+                let c3 =
+                    crate::theme::checkbox(ui, &mut cfg.enemy_magnet, "Enemy magnet").changed();
                 let c4 = crate::theme::checkbox(ui, &mut cfg.lag_killer, "Lag killer").changed();
-                let c5 = crate::theme::checkbox(ui, &mut cfg.hide_players, "Hide players").changed();
+                let c5 =
+                    crate::theme::checkbox(ui, &mut cfg.hide_players, "Hide players").changed();
                 if c5 {
                     hide_players_toggled = true;
                 }
-                let c6 = crate::theme::checkbox(ui, &mut cfg.disable_animations, "Disable FX / Anims")
-                    .changed();
-                let c7 = crate::theme::checkbox(ui, &mut cfg.skip_cutscenes, "Skip cutscenes")
-                    .changed();
+                let c6 =
+                    crate::theme::checkbox(ui, &mut cfg.disable_animations, "Disable FX / Anims")
+                        .changed();
+                let c7 =
+                    crate::theme::checkbox(ui, &mut cfg.skip_cutscenes, "Skip cutscenes").changed();
 
                 // Walk speed (checkbox locks numeric input while active, matching chkWalkSpeed)
                 let mut c8 = false;
@@ -260,8 +266,8 @@ impl BotManagerWindow {
                     c9 |= crate::theme::checkbox(ui, &mut cfg.follow_check, "Follow").changed();
                     ui.add_enabled_ui(!cfg.follow_check, |ui| {
                         let w = ui.available_width().max(80.0);
-                        c9 |= theme::text_input(ui, &mut cfg.follow_name, "Player name", w)
-                            .changed();
+                        c9 |=
+                            theme::text_input(ui, &mut cfg.follow_name, "Player name", w).changed();
                     });
                 });
 
@@ -299,10 +305,8 @@ impl BotManagerWindow {
         if opt_changed {
             self.bot.options.sync_from_bot_config(cfg);
             if hide_players_toggled {
-                self.bot.spawn_flash_action(
-                    "setHidePlayers",
-                    vec![FlashArg::Bool(cfg.hide_players)],
-                );
+                self.bot
+                    .spawn_flash_action("setHidePlayers", vec![FlashArg::Bool(cfg.hide_players)]);
             }
         }
 

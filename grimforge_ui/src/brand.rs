@@ -23,7 +23,7 @@ pub const WORDMARK_GOLD_PNG: &[u8] =
 pub const APP_NAME: &str = "GrimForge";
 /// Single Source of Truth release version mirrored from `grimforge_core::GRIMFORGE_RELEASE_VERSION`.
 pub const RELEASE_VERSION: &str = GRIMFORGE_RELEASE_VERSION;
-pub const AUTHOR_DISPLAY: &str = "Danny Pratama (@dannypratamaf)";
+pub const AUTHOR_DISPLAY: &str = "Danny Pratama (@dannypratama)";
 pub const REPO_DISPLAY: &str = "github.com/dannypratama/grimforge";
 pub const REPO_URL: &str = "https://github.com/dannypratama/grimforge";
 pub const RELEASES_URL: &str = GRIMFORGE_RELEASES_PAGE;

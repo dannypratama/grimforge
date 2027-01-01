@@ -75,7 +75,6 @@ impl GameOptionsWindow {
     }
 
     fn show_window(&mut self, ctx: &Context) {
-
         let mut opts = self.bot.options.get();
         let mut open = self.open;
         let mut changed = false;

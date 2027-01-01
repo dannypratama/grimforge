@@ -55,8 +55,8 @@ android {
         applicationId = "com.grimforge.client"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1200
-        versionName = "0.12.0"
+        versionCode = 10000
+        versionName = "1.0.0"
         buildConfigField("String", "OFFICIAL_SIGNING_SHA256", "\"$officialSigningSha256\"")
         ndk {
             abiFilters += listOf("arm64-v8a")

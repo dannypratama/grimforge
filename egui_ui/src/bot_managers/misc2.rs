@@ -165,9 +165,7 @@ impl BotManagerWindow {
                         theme::dropdown(ui, "misc2_load_bot_cb", &current_label, cb_w, |ui| {
                             if choices.is_empty() {
                                 ui.label(
-                                    egui::RichText::new("No .gbot files found")
-                                        .small()
-                                        .weak(),
+                                    egui::RichText::new("No .gbot files found").small().weak(),
                                 );
                             }
                             for (idx, (fname, rel)) in choices.iter().enumerate() {

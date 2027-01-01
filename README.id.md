@@ -29,6 +29,7 @@
 </p>
 
 <p>
+  <a href="https://dannypratama.github.io/grimforge/">Website Resmi</a> &nbsp;·&nbsp;
   <a href="https://github.com/dannypratama/grimforge/releases/latest">Download Rilis Terbaru</a> &nbsp;·&nbsp;
   <a href="docs/grimforge/guides/grimlite-quickstart.md">Panduan Cepat</a> &nbsp;·&nbsp;
   <a href="docs/grimforge/README.md">Dokumentasi</a> &nbsp;·&nbsp;
@@ -56,12 +57,11 @@ Semuanya berjalan **native, offline, dan deterministik**:
 
 | Panel / Modul | Kegunaan |
 | :--- | :--- |
-| **Audit Akun & Daily Hub** | 1 klik sinkronisasi langsung (`Inventory`, `Bank`, `House`, `Factions`, `CharPage`) untuk cek milestone Book of Lore, celah `EnhLvl`, Dependency Tree Endgame, **Kalkulator Material 32 Hard-Farm** (hitung gabungan Inv + Bank + filter koleksi), **roadmap 47 Faction**, rekomendasi IoDA anti-nyesel, hitung mundur reset EST, dan Artix 4x Boost Stacker. |
-| **Smart Loadout & Auto-Bank** | Menghitung tumpukan boost paling optimal (`max(dmgAll) × max(racial)`) dari Inventory & Bank, melindungi class/pet/reagent favorit saat merapikan item AC ke bank, serta Auto-Match ras monster di map aktif. |
-| **Enhancement Advisor** | Merekomendasikan resep Standard → Awe → 19 Forge per class & peran tempur, serta Auto-Enhance khusus shop terverifikasi dengan pengaman room aktif, Gold, dan status non-combat. |
-| **Smart Bot Library & Pengaman** | Mengindeks koleksi `.gbot` lokal/komunitas (termasuk folder SAF Android), mengompilasi misi bawaan atau menambal `.gbot` sesuai class yang kamu miliki, validasi/normalisasi `.gbot` sebelum dijalankan, Story Resume, Live Farm Monitor (ETA 90% CDF & peringatan Near-Cap), serta Auto-Relogin bertingkat khusus saat disconnect. |
-| **Ultra War Room & Party Multi-Tab** | Strategi multi-comp 4 pemain untuk Ultra Boss, pelacak stok consumable & Scroll of Enrage, jadwal rotasi taunt, 1-klik LFG callout, dan kirim konfigurasi **Maid Remake** langsung ke tab akun lain. |
-| **Power Tools & Engine Grimlite Ri** | Pencarian Quest & Shop ID yang paham akronim (`Live-Verified` vs `Advisory`), Preset Packet `%xt%` aman, Precision Fast Travel, Live Protocol Recorder, Packet Sniffer/Spammer/Tamperer, plugin Lua 5.4, **Zen Mode (`Ctrl+F12`)**, dan **GrimForge Codex**. |
+| **Audit Akun, Book of Lore & Account Value** | 1 klik sinkronisasi langsung (`Inventory`, `Bank`, `House`, `Factions`, `CharPage`) dengan milestone **1–18 Years Played**, **Badge Vault** (filter kategori/unclaimed + `Load CharPage Badges` on-demand), **Account Value** (tracker Wheel of Doom WIoDA `Treasure Potion / 1.000`, Bonus Package Advisor, Free 1.500 AC/tahun & Honourable Hero, checklist Valencia Codes, milestone Membership/AC), **IoDA Advisor**, **21 Dependency Tree Endgame**, **Kalkulator Material 32 Hard-Farm**, **roadmap 47 Faction**, hitung mundur reset EST, dan Artix 4x Boost Stacker. |
+| **Smart Loadout 5-Slot, Forge BiS & Enhance All** | Menghitung tumpukan boost paling optimal (`max(dmgAll) × max(racial)`) di seluruh **5 slot** (Weapon, Armor, Helm, Cape, Pet) lintas Inventory & Bank, melindungi item favorit saat Auto-Bank AC, rekomendasi resep **Forge BiS 2025/2026** untuk **66 class terkurasi**, deteksi otomatis Forge yang sudah terbuka, dan **1-klik Enhance All** dengan pengaman room, Gold, dan proteksi Forge. |
+| **1-Klik GrimForge-Pack, Builder v2 & Server Sniper** | **1-Klik GrimForge-Pack Manager** bawaan (**1.367** skrip `.gbot` teroptimasi, ~3,1 MB zip, 9 kategori `01`–`09`, `bot-pack-latest`, verifikasi SHA-256, Windows & Android), indeks `.gbot` lokal/SAF, **26 misi bawaan**, **Multi-Stage Mission Builder v2** & kompilator AI Strategy, universal `.gbot` patcher, validasi/normalisasi ketat, Story Resume, Live Farm Monitor (ETA 90% CDF & Near-Cap), Auto-Relogin bertingkat saat disconnect, dan **Server Sniper** (auto-retry server penuh). |
+| **Ultra War Room & Party Multi-Tab** | Strategi multi-comp 4 pemain untuk **13 Ultra Boss**, pelacak stok consumable & Scroll of Enrage, jadwal rotasi taunt, 1-klik LFG callout, dan kirim konfigurasi **Maid Remake** langsung ke tab akun lain. |
+| **Android Quick Deck & Power Tools** | **Android Quick Command Deck** eksklusif (`RailPanel::Quick` — kontrol sentuh hero 2×2, toggle Floating Keys, Cell/Pad Jump, 1-tap Hot Maps), Tool Launcher berkategori, pencarian Quest & Shop ID (**137 akronim AQW**, `Live-Verified` vs `Advisory`), Preset Packet `%xt%` aman, Precision Fast Travel, Live Protocol Recorder, plugin Lua 5.4, **Zen Mode (`Ctrl+F12`)**, dan **14 bab GrimForge Codex**. |
 | **Update Terverifikasi (Desktop & Android)** | Notifikasi rilis GitHub otomatis lengkap dengan verifikasi `SHA256SUMS.txt` — plus **in-app APK updater** di Android untuk update langsung tanpa perlu uninstall. |
 
 ---
@@ -88,11 +88,12 @@ Semuanya berjalan **native, offline, dan deterministik**:
    Pastikan nilai hash cocok dengan yang tertera di `SHA256SUMS.txt`.
 3. Ekstrak file `.zip` lalu jalankan **`GrimForge.exe`**.
 4. Login ke akun AQW kamu, lalu klik **`Sync`** di Left Rail untuk menjalankan Audit Akun & Loadout pertamamu.
+5. Buka **`Bot` → `Bot Manager`** dan klik **`Install`** pada panel **GrimForge-Pack Manager** untuk mengunduh **1.367** skrip `.gbot` teroptimasi (~3,1 MB, terverifikasi SHA-256).
 
 ### Android (`arm64-v8a`)
 1. Unduh `grimforge-*-android-arm64-v8a.apk` dari halaman [**Releases**](https://github.com/dannypratama/grimforge/releases/latest).
 2. Pasang APK (aktifkan izin *"Pasang aplikasi tidak dikenal"* pada browser/file manager jika diminta).
-3. Ketuk tombol Left Rail untuk membuka 8 panel GrimForge, memilih folder `.gbot` via SAF, dan kontrol sentuh.
+3. Ketuk tombol Left Rail untuk membuka 8 panel GrimForge, **Quick Command Deck** (`RailPanel::Quick`), **1-Klik GrimForge-Pack Manager** (1.367 skrip `.gbot`, ~3,1 MB), memilih folder `.gbot` via SAF, dan kontrol sentuh.
 4. Versi berikutnya yang ditandatangani dengan keystore resmi bisa langsung diperbarui lewat **in-app APK updater** (dengan verifikasi SHA-256 otomatis) tanpa perlu uninstall aplikasi lama.
 
 > Lihat [docs/grimforge/guides/grimlite-quickstart.md](docs/grimforge/guides/grimlite-quickstart.md) untuk panduan lengkapnya.
@@ -109,10 +110,7 @@ Baca [SECURITY.md](SECURITY.md) untuk langkah verifikasi lengkap dan cara melapo
 
 ---
 
-<details>
-<summary><strong>Build dari Source Code &amp; Cek Pengembangan</strong></summary>
-
-<br />
+## Build dari Source Code & Cek Pengembangan
 
 Membutuhkan **Rust** (versi terkunci di [`rust-toolchain.toml`](rust-toolchain.toml)), **Git dengan submodule**, serta **MSVC Build Tools + LLVM/Clang (`LIBCLANG_PATH`)** di Windows.
 
@@ -135,8 +133,6 @@ cargo fmt --check -p grimforge_core -p grimforge_ui
 cargo clippy --no-deps -p grimforge_core -p grimforge_ui --all-targets -- -D warnings
 cargo test -p grimforge_core -p grimforge_ui -p grimlite_bot -p grimlite_egui
 ```
-
-</details>
 
 <details>
 <summary><strong>Arsitektur Workspace</strong></summary>
@@ -165,7 +161,8 @@ GrimForge dibuat dan dikelola oleh **Danny Pratama (`@dannypratama`)** dan diban
 - [**Grimlite-Li**](https://github.com/Grimlite-Li) & **grimlite-li-swf** — Arsitektur dasar bot dan host SWF ActionScript 3.
 - [**ruffle-aqw**](https://github.com/muktiarafi/ruffle-aqw) (dengan patch **Mugetsu** dan **Turu**) — Runtime Ruffle khusus AQW dan hook socket.
 - [**Ruffle**](https://github.com/ruffle-rs/ruffle) — Emulator Flash Player open-source berbasis Rust (MIT / Apache-2.0).
-- [**egui**](https://github.com/emilk/egui) & [**wgpu**](https://github.com/gfx-rs/wgpu) — Stack GUI dan rendering GPU (MIT / Apache-2.0).
+- [**egui**](https://github.com/emilk/egui), [**wgpu**](https://github.com/gfx-rs/wgpu), **Vello**, **lyon**, **gc-arena**, **mlua** (Lua 5.4), dan **mimalloc** — Stack UI, rendering, scripting, dan manajemen memori inti.
+- **Riset Komunitas AQW (Clean-Room):** Terinspirasi dari dokumentasi mekanisme AQW publik dan proyek open-source termasuk AQWikiTools (`R41CY`), `aqw-lodestar` (`andreassolli`), `aqw-utils` & AQW Hub (`Shell1010`), Grimoire Exodus (`UnknownSecurity`), Grimlite Rev (`GentleGanku`), Skua (`auqw`), `side-quest-world` (`surelle-ha`), OpenAQW (`YnneadAQW`), Solaris AQW, AQWG, dan AQW Lorepedia.
 
 ## Lisensi & Penafian
 

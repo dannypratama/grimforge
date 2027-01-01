@@ -84,9 +84,7 @@ impl BotManagerWindow {
                                     format!("[{name}]"),
                                     None,
                                 )
-                                .on_hover_text(
-                                    "Click to select • Double-click to add Goto Label",
-                                );
+                                .on_hover_text("Click to select • Double-click to add Goto Label");
                                 if resp.double_clicked() {
                                     self.label_name = name.clone();
                                     goto_clicked = Some(name.clone());
@@ -160,9 +158,8 @@ impl BotManagerWindow {
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 1.0;
                             for (row_idx, &token) in LOG_REFERENCES.iter().enumerate() {
-                                let resp =
-                                    theme::list_text_row(ui, row_idx, false, 0, token, None)
-                                        .on_hover_text("Click to insert into log text");
+                                let resp = theme::list_text_row(ui, row_idx, false, 0, token, None)
+                                    .on_hover_text("Click to insert into log text");
                                 if resp.clicked() {
                                     self.log_text.push_str(token);
                                 }
@@ -321,7 +318,6 @@ impl BotManagerWindow {
         });
         dirty
     }
-
 }
 
 const LOG_REFERENCES: &[&str] = &[

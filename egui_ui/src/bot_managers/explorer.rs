@@ -240,8 +240,8 @@ impl BotManagerWindow {
                                 } else {
                                     self.last_scrolled_idx = None;
                                 }
-                                let should_scroll_to_active = cmds_locked
-                                    && self.last_scrolled_idx != Some(active_idx);
+                                let should_scroll_to_active =
+                                    cmds_locked && self.last_scrolled_idx != Some(active_idx);
 
                                 let q = self.search_text.trim().to_lowercase();
                                 let mut shown = 0;

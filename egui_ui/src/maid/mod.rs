@@ -3,7 +3,9 @@ use crate::show_detached_window_sized;
 use crate::theme;
 use egui::{Color32, Context, Key, RichText, ScrollArea, TextEdit, Ui};
 use grimlite_bot::Bot;
-use grimlite_bot::maid::{MaidConfig, MaidPreset, SpecialAnimTrigger, TriggerParity, UltraBossMode};
+use grimlite_bot::maid::{
+    MaidConfig, MaidPreset, SpecialAnimTrigger, TriggerParity, UltraBossMode,
+};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -379,12 +381,15 @@ impl MaidWindow {
                         .hint_text("Anim msg (e.g. gather)")
                         .desired_width(input_w),
                 );
-                let enter_pressed =
-                    resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                let enter_pressed = resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                 if (theme::primary_button(ui, "Add", [46.0, 22.0]).clicked() || enter_pressed)
                     && !self.special_msg_draft.trim().is_empty()
                 {
-                    let text = self.special_msg_draft.trim().replace(',', "").to_ascii_lowercase();
+                    let text = self
+                        .special_msg_draft
+                        .trim()
+                        .replace(',', "")
+                        .to_ascii_lowercase();
                     if !text.is_empty() && !triggers.iter().any(|t| t.text == text) {
                         triggers.push(SpecialAnimTrigger {
                             text,

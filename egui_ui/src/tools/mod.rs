@@ -151,9 +151,8 @@ impl ToolsWindows {
         self.floating_keys.show_overlay(ctx);
 
         let child_keys: Vec<Key> = ctx.data_mut(|d| {
-            let buf = d.get_temp_mut_or_default::<Vec<Key>>(egui::Id::new(
-                "grimlite_child_pressed_keys",
-            ));
+            let buf =
+                d.get_temp_mut_or_default::<Vec<Key>>(egui::Id::new("grimlite_child_pressed_keys"));
             std::mem::take(buf)
         });
 

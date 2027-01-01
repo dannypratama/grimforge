@@ -356,7 +356,8 @@ impl AccountsWindow {
                         } else {
                             "No matching accounts."
                         };
-                        let disabled_hint = (!q.is_empty()).then_some("Clear search filter to reorder");
+                        let disabled_hint =
+                            (!q.is_empty()).then_some("Clear search filter to reorder");
 
                         let accounts = &self.accounts;
                         let selected_accounts = &self.selected_accounts;
