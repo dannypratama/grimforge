@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GrimForge - AQW Companion &amp; Client</title>
+    <meta
+      name="description"
+      content="Bare-metal Rust + wgpu AdventureQuest Worlds client and offline progression engine for Windows and Android. 1-click Account Audit, 5-Slot Loadout Solver, 1,367 verified .gbot scripts, Server Sniper, and Ultra Boss War Room."
+    />
+    <meta
+      name="keywords"
+      content="GrimForge, AQW client, AdventureQuest Worlds, Rust AQW client, Grimlite Ri, Ruffle AQW, AQW bot pack, gbot scripts, AQW Android APK, AQW Loadout Solver, AQW Ultra Boss guide, Forge enhancements"
+    />
+    <meta name="author" content="Danny Pratama" />
+    <meta name="application-name" content="GrimForge" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0A0A0A" />
+
+    <!-- Icons & Web App Manifest (relative so Vite rewrites cleanly for subpath deploys) -->
+    <link rel="icon" href="favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="assets/brand/grimforge-emblem-256.png" />
+    <link rel="apple-touch-icon" href="assets/brand/grimforge-emblem-256.png" />
+    <link rel="manifest" href="site.webmanifest" />
+
+    <!-- Canonical & Hreflang -->
+    <link rel="canonical" href="https://dannypratama.github.io/grimforge/" />
+    <link rel="alternate" hreflang="en" href="https://dannypratama.github.io/grimforge/" />
+    <link rel="alternate" hreflang="id" href="https://dannypratama.github.io/grimforge/" />
+    <link rel="alternate" hreflang="x-default" href="https://dannypratama.github.io/grimforge/" />
+
+    <!-- LCP Hero Image Preload -->
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      href="assets/illustrations/forge-gate-closed.webp"
+      fetchpriority="high"
+    />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="GrimForge" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="id_ID" />
+    <meta property="og:url" content="https://dannypratama.github.io/grimforge/" />
+    <meta property="og:title" content="GrimForge - AQW Companion &amp; Client" />
+    <meta
+      property="og:description"
+      content="100% Native Rust + wgpu AQW client for Windows x64 and Android arm64. Zero Electron bloat, 100% local, open-source GPL-3.0, SHA-256 verified."
+    />
+    <meta property="og:image" content="https://dannypratama.github.io/grimforge/og-image.png" />
+    <meta
+      property="og:image:secure_url"
+      content="https://dannypratama.github.io/grimforge/og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="GrimForge — Forged in Rust. Native AQW Client for Windows and Android"
+    />
+
+    <!-- Twitter / Social Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="GrimForge - AQW Companion &amp; Client" />
+    <meta
+      name="twitter:description"
+      content="100% Native Rust + wgpu AQW client for Windows x64 and Android arm64. Zero Electron bloat, 100% local, open-source GPL-3.0."
+    />
+    <meta name="twitter:image" content="https://dannypratama.github.io/grimforge/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="GrimForge — Forged in Rust. Native AQW Client for Windows and Android"
+    />
+
+    <!-- Structured Data (JSON-LD, strictly matching visible page facts) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://dannypratama.github.io/grimforge/#website",
+            "url": "https://dannypratama.github.io/grimforge/",
+            "name": "GrimForge",
+            "description": "Official portal and documentation for GrimForge, the native Rust + wgpu AdventureQuest Worlds client and offline progression companion.",
+            "inLanguage": ["en", "id"]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://dannypratama.github.io/grimforge/#software",
+            "name": "GrimForge",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Windows 10+, Windows 11, Android 8.0+ (arm64-v8a)",
+            "softwareVersion": "1.0.0",
+            "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+            "url": "https://dannypratama.github.io/grimforge/",
+            "screenshot": "https://dannypratama.github.io/grimforge/screenshots/audit.webp",
+            "downloadUrl": "https://github.com/dannypratama/grimforge/releases/latest",
+            "codeRepository": "https://github.com/dannypratama/grimforge",
+            "isAccessibleForFree": true,
+            "author": {
+              "@type": "Person",
+              "name": "Danny Pratama",
+              "url": "https://github.com/dannypratama"
+            },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "100% Native Rust + wgpu rendering with 0% GPU Low Resource Mode",
+              "1-Click Account Audit, Book of Lore Badge Vault, and Account Value scanner",
+              "5-Slot Loadout Solver, Auto-Match Map Race, and Forge Protection Guard",
+              "GrimForge-Pack Manager with 1,367 SHA-256 verified .gbot scripts",
+              "Multi-Comp Ultra Boss War Room and Multi-Tab Maid Remake sync",
+              "Full Android arm64-v8a native suite with Quick Command Deck and in-app APK updater"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://dannypratama.github.io/grimforge/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Why is GrimForge built in Rust instead of Electron or legacy launchers?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Rust compiles directly to a single lightweight native binary with memory safety, single-pass packet parsing, and zero Chromium or Node.js RAM bloat. Paired with the embedded ruffle-aqw + wgpu renderer and 0% GPU Low Resource Mode, it stays smooth across multiple accounts on Windows and Android with zero extra runtimes required."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is GrimForge free and safe to use?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "GrimForge is completely free and open-source under GNU GPL-3.0-or-later. It collects zero telemetry, requires no API keys, and stores all character snapshots strictly on your local device. Always download exclusively from the official GitHub repository and verify SHA256SUMS.txt."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why does Windows Defender sometimes warn on launch?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "GrimForge is an independent open-source binary without a paid EV code-signing certificate, which can trigger SmartScreen warnings on fresh releases. Verify the SHA-256 checksum against the release page and inspect the public GitHub Actions build logs and source code."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do I install and update the ~1,367 .gbot bot pack?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Inside GrimForge (Windows or Android), open Bot -> Bot Manager and use the built-in 1-Click GrimForge-Pack Manager. It downloads and verifies SHA-256 checksums from the separate bot-pack-latest tag so updates stay clean without inflating app download size. You can also mount any custom community folder in Options -> GrimForge."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
+    <!-- Google Fonts: Cinzel / Cinzel Decorative + Plus Jakarta Sans + JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Cinzel+Decorative:wght@700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="/grimforge/assets/index-C4ZsoeIt.js"></script>
+    <link rel="modulepreload" crossorigin href="/grimforge/assets/vendor-react-BpaniaUk.js">
+    <link rel="modulepreload" crossorigin href="/grimforge/assets/vendor-motion-RtI4O7Bz.js">
+    <link rel="stylesheet" crossorigin href="/grimforge/assets/index-ChM_St_a.css">
+  </head>
+  <body class="bg-[#0A0A0A] text-white antialiased selection:bg-[#B81A14] selection:text-[#FFF2A6]">
+    <div id="root"></div>
+  </body>
+</html>
