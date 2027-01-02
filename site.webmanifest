@@ -2,18 +2,18 @@
   "name": "GrimForge — Native Rust AQW Client",
   "short_name": "GrimForge",
   "description": "Open-source native Rust + wgpu AdventureQuest Worlds client & offline progression engine for Windows and Android.",
-  "start_url": "./",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#0A0A0A",
   "theme_color": "#0A0A0A",
   "icons": [
     {
-      "src": "assets/brand/grimforge-emblem-256.png",
+      "src": "/assets/brand/grimforge-emblem-256.png",
       "sizes": "256x256",
       "type": "image/png"
     },
     {
-      "src": "favicon.ico",
+      "src": "/favicon.ico",
       "sizes": "any",
       "type": "image/x-icon"
     }
