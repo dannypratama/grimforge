@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://dannypratama.github.io/grimforge/sitemap.xml
+Sitemap: https://grimforge.indo.dev/sitemap.xml
