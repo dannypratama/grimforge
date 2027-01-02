@@ -145,7 +145,7 @@ Kelompokkan di Landing Page menjadi **6 Pilar Utama** agar mudah dipindai pengun
 
 Kamu bisa langsung paste prompt berikut saat membuka project website baru:
 
-> **Sinkronisasi Website:** Kontrak rilis & handoff final website aktif ada di `d:\Website\2026\grimforge-web\docs\PUBLISH_HANDOFF.md` dengan target URL `https://dannypratama.github.io/grimforge/`.
+> **Sinkronisasi Website:** Kontrak rilis & handoff final website aktif ada di `d:\Website\2026\grimforge-web\docs\PUBLISH_HANDOFF.md` dengan target URL `https://grimforge.indo.dev/`.
 
 > *"Build the official landing page for **GrimForge v1.0.0** (an open-source native Rust/Ruffle AdventureQuest Worlds desktop & Android client + progression companion) using the full brand, color tokens, typography, features, and section architecture defined in `LANDING_PAGE_BRIEF.md`.*
 >

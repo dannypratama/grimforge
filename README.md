@@ -29,7 +29,7 @@
 </p>
 
 <p>
-  <a href="https://dannypratama.github.io/grimforge/">🌐 Official Website</a> &nbsp;·&nbsp;
+  <a href="https://grimforge.indo.dev/">🌐 Official Website</a> &nbsp;·&nbsp;
   <a href="https://github.com/dannypratama/grimforge/releases/latest">⬇️ Download v1.0.0</a> &nbsp;·&nbsp;
   <a href="docs/grimforge/guides/grimlite-quickstart.md">📖 Quickstart</a> &nbsp;·&nbsp;
   <a href="docs/grimforge/README.md">📚 Docs</a> &nbsp;·&nbsp;
